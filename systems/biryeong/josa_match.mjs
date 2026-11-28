@@ -2,7 +2,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 const G = '/home/claude/src/work/biryeong/systems/vault/modules/game/'
 const [{ FLOORS }, { ANNEX_FLOORS }, { HIKE_PATHS }, { SHRINE_AREAS, SIGN_UNREADABLE, SIGN_READ }, { LOCATION_INTRO }] = await Promise.all(['explore.js', 'annex.js', 'hike.js', 'shrineExplore.js', 'locationText.js'].map((f) => import(G + f)))
-const rows = JSON.parse(readFileSync('/home/claude/work/josa_rows.json', 'utf8'))
+const rows = JSON.parse(readFileSync(process.argv[2] || '/home/claude/work/josa_rows.json', 'utf8'))
 const KEYS = ['floors', 'areas', 'rooms', 'spots', 'choices', 'branches']
 const kids = (n) => KEYS.flatMap((k) => (Array.isArray(n?.[k]) ? n[k].map((c) => ({ k, c })) : []))
 const norm = (s) => String(s ?? '').replace(/\{\{npc:[^}]*\}\}/g, '@').replace(/\(NPC\)/g, '').replace(/[\s.。]/g, '').replace(/\*/g, '')
@@ -81,7 +81,7 @@ const introDiff = Object.fromEntries(Object.entries(intro).filter(([k, v]) => no
 out.push({ zone: 'annex', path: ['f3', 'archive', 'fog'], field: 'text', name: '비령 무당의 일지', texts: ['비령 무당이 남긴 일지. 첫 장에 「비령의 서문」이라고 적혀 있다.'] })
 out.push({ zone: 'annex', path: ['f3', 'archive', 'fog', 'fogPreface', 'fogCh4'], remove: true })
 const seen = new Set(); for (let i = out.length - 1; i >= 0; i--) { const k = out[i].path.join('>'); if (seen.has(k)) out.splice(i, 1); else seen.add(k) }
-writeFileSync('/home/claude/work/josa_overrides.json', JSON.stringify({ edits: out, intro: introDiff }, null, 1))
+writeFileSync(process.argv[3] || '/home/claude/work/josa_overrides.json', JSON.stringify({ edits: out, intro: introDiff }, null, 1))
 console.log('바꿀 곳', out.length, '· 소개글', Object.keys(introDiff))
 console.log(miss.join('\n'))
 console.log(Object.keys(LOCATION_INTRO))

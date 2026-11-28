@@ -9,6 +9,40 @@ import { readFileSync } from 'node:fs'
  */
 import { VAULT_EDITS_D06 } from './vaultEdits.mjs' // V.01 보관고를 직접 고쳤던 것(D.06.7~18)을 끼워 넣기로
 export const SOURCE_PATCHES = [
+  // ── V.01 본관 지하: 비령에 없는 장치(문헌보관소 들어가기)를 가리키던 힌트 두 곳을 뺀다 ──
+  { file: 'game/explore.js', edits: [["함부로 마주할 수 있는 게 아니다.\\n\\n‘더 많은’사람을 모아보거나 ‘도깨비불’ 에 대한 정보를 습득한다면 이 안으로 들어갈 수 있을 것 같다. 그런데 어디서, 어떻게? 그 부분은 시간이 해결해줄 부분인듯 하다.'", "함부로 마주할 수 있는 게 아니다.'"], ["          {\n            when: { insight: [20, null] },\n            mode: 'append',\n            text: '이 문을 열어버릴 수 있을 것 같다. 적당한 힘과 적당한 협업이 가능하다면 그대로 부술 수 있을 것 같단 확신이 뇌리에 꽂힌다. 당신과 비슷한 처지의 사람들을 찾아봐야 할 것 같다.',\n          },\n", '']] },
+  // ── V.01 기숙사에서 자면 영력 +50(예전 +100) ──
+  {
+    file: 'game/progress.js',
+    edits: [
+      ['export const SLEEP_SPIRIT = 100', 'export const SLEEP_SPIRIT = 50 // V.01 100 → 50'],
+      ['일어나면 체력·의지력이 가득 차고, 영력이 +100 (최대 500까지만) 오른다.', '일어나면 체력·의지력이 가득 차고, 영력이 +50 (최대 500까지만) 오른다.'],
+      ['/** 푹 자고 일어났을 때 오르는 영력. +100, 단', '/** 푹 자고 일어났을 때 오르는 영력. +50, 단'],
+    ],
+  },
+  { file: 'ui/components/locations/Dormitory.jsx', edits: [['영력이 +100(게이지 최댓값까지)', '영력이 +50(게이지 최댓값까지)']] },
+  // ── V.01 테트리스: 화이트 모드에서도 다크 모드 색 그대로 ──
+  { file: 'ui/components/minigames/Tetris.jsx', edits: [['    <div className="mx-auto w-full max-w-[26rem]">\n      <div className="flex gap-3">', '    <div className="bry-dark-zone mx-auto w-full max-w-[26rem]" data-tetris-dark>\n      <div className="flex gap-3">']] },
+  // ── V.01 고독: (일행) 추가전투에서만 쓴다 · 고독으로 이긴 판은 표시해 클리어 업적에서 뺀다 ──
+  {
+    file: 'game/mbattle.js',
+    edits: [
+      ["  if (e.instantKill) {\n", "  if (e.instantKill) {\n    if (!mb.extraFight) return { error: 'extra-only' } // V.01 본편 · 퇴마 실습에서는 쓸 수 없다\n    mb.godok = true\n"],
+      ["    enemyId: mb.enemy.id,\n", "    enemyId: mb.enemy.id,\n    godok: !!mb.godok, // V.01 고독으로 끝난 판\n"],
+    ],
+  },
+  // ── V.01 사당 탐사 조건을 시트(비령_조사)에 맞춘다: 표지판 안목 10 · 신위전 [천을 걷어본다] 호전 15 ──
+  {
+    file: 'game/shrineExplore.js',
+    edits: [
+      ['export const SHRINE_SIGN_INSIGHT = 20', 'export const SHRINE_SIGN_INSIGHT = 10 // V.01 시트: 안목 10'],
+      ['/** 표지판을 읽을 수 있는가 (안목 20 이상) */', '/** 표지판을 읽을 수 있는가 (안목 10 이상) */'],
+      ["            caption: '(호전 25 이하일 시)',\n            when: { aggression: [null, 25] },", "            caption: '(호전 15 미만일 시)',\n            when: { aggression: [null, 14] }, // V.01 시트: 호전 15 아래 → 망설인다 / 15 이상 → 걷어낸다(겹치지 않게)"],
+    ],
+  },
+  { file: 'ui/components/locations/Shrine.jsx', edits: [['/** 표지판: 안목 20 이상이면', '/** 표지판: 안목 10 이상이면']] },
+  { file: 'game/activities.js', edits: [['// v-B.07: 표지판(안목 20 이상)을', '// v-B.07: 표지판(안목 10 이상 — V.01)을']] },
+  { file: 'game/exploreActions.js', edits: [['//  - 사당 표지판: 안목 20 이상이면', '//  - 사당 표지판: 안목 10 이상이면']] },
   // ── V.01 한 주는 일요일 ~ 토요일: 일요일 0시(KST)에 「지난 주」가 된다(랭킹 · 동아리 주간 · 주간 기록 모두) ──
   {
     file: 'game/activityCounters.js',

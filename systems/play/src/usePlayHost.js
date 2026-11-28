@@ -508,7 +508,7 @@ export function usePlayHost() {
     for (const t of r.logs) { addLog(t); bridge.toast?.('영능력', t) }
     if (r.got.length) persist()
   }
-  const countWin = (enemy) => {
+  const countWin = (enemy, { godok = false } = {}) => {
     bump('battleWins')
     if (!enemy) return
     // vB.03 적의 영능력 빼앗기: 같은 적을 30번(보스는 20번마다) 쓰러뜨리면 그 영능력이 내 것이 된다.
@@ -516,6 +516,8 @@ export function usePlayHost() {
     if (st.player !== playerRef.current) commit(st.player)
     st.logs.forEach(addLog)
     st.got.forEach((id) => bridge.toast('영능력을 빼앗았다', `「${PSYCHICS.find((p) => p.id === id)?.label ?? id}」 — ${enemy.name}에게서 빼앗았다. 전투의 영능력 목록에서 쓸 수 있다.`))
+    // V.01 고독으로 쓰러뜨린 판은 「클리어 업적」(그 적을 깨야 하는 업적)에 들지 않는다 — 영능력 빼앗기(위)에는 든다
+    if (godok) { addLog('(고독으로 쓰러뜨린 판은 적을 깨는 업적에 들지 않는다.)'); return }
     collect('beaten', enemy.id)
     if (enemy.tier) peak('tierMax', enemy.tier)
     if (enemy.role === '보스') { bump('bossWins'); collect('bosses', enemy.id) }
@@ -549,7 +551,7 @@ export function usePlayHost() {
     commit({ ...cur, seen: { ...cur.seen, [enemyId]: (cur.seen?.[enemyId] || 0) + 1 } })
     setBattleUsedItems([])
   }
-  const finishBattle = ({ win, fled, enemy, hp: endHp }) => {
+  const finishBattle = ({ win, fled, enemy, hp: endHp, godok = false }) => {
     if (fled) { bump('fled'); addLog(`${enemy.name}과의 전투에서 물러났다. (보상도 손실도 없다)`); return }
     const cur = playerRef.current
     const special = cur.weaponSpecial?.[equipOf(cur).weapon]
@@ -569,7 +571,7 @@ export function usePlayHost() {
     if (!win) bump('losses')
     { const ab = afterBattleAilment(p, enemy, { lost: !win, hpFrac: (p.hp || 0) / (p.hpMax || 100) }); if (ab.got.length) { p = ab.player; setTimeout(() => gotText(ab.got, ab.player).forEach(addLog), 0) } } // vC.06 몸의 이상
     commit(p)
-    if (win) { bridge.quest('win', enemy?.id); countWin(enemy); addLog(r.granted ? `${enemy.name}을(를) 쓰러뜨렸다! 영력 +${r.granted}, 돈 +${r.granted}냥.` : `${enemy.name}을(를) 쓰러뜨렸다! 돈 +${r.money || 0}냥. (오늘 전투로 얻는 영력 3번은 모두 받았다)`) }
+    if (win) { bridge.quest('win', enemy?.id); countWin(enemy, { godok }); addLog(r.granted ? `${enemy.name}을(를) 쓰러뜨렸다! 영력 +${r.granted}, 돈 +${r.granted}냥.` : `${enemy.name}을(를) 쓰러뜨렸다! 돈 +${r.money || 0}냥. (오늘 전투로 얻는 영력 3번은 모두 받았다)`) }
     else { addLog(`${enemy.name}에게 패했다.${r.lost ? ` 영력 -${r.lost}.` : ''} [쇠약] 모든 육조 스탯이 5할로 줄었다. (6시간)`); wakeInInfirmary() }
   }
   const startSlowFightAction = (enemyId) => guard(() => {
@@ -978,7 +980,7 @@ export function usePlayHost() {
     if (fight.mode === 'room') { // vC.07.3 일행 전투: 보상 · 패배는 혼자 싸울 때와 같다(각자)
       const cur = playerRef.current
       commit({ ...cur, hp: Math.max(result.win ? 1 : 0, Math.min(cur.hpMax, Math.round(result.hp ?? cur.hp))), mp: Math.max(0, Math.min(cur.mpMax, Math.round(result.mp ?? cur.mp))) })
-      finishBattle({ win: !!result.win, fled: !!result.fled, enemy: enemyById(fight.key) ?? fight.enemy })
+      finishBattle({ win: !!result.win, fled: !!result.fled, enemy: enemyById(fight.key) ?? fight.enemy, godok: !!result.godok })
       persist(); return
     }
     if (fight.helper) { // vC.06 돕는 선배: 영력 · 전리품 · 진도 없음, 이기면 냥 2배. 져도 쇠약은 없다.

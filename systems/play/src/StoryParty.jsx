@@ -97,7 +97,7 @@ export function cleanPick(raw, member, boss) {
   out.psychicBring = [...new Set((Array.isArray(raw?.psychics) ? raw.psychics : []).filter((x) => typeof x === 'string' && own.includes(x)))].slice(0, BRING_PSYCHICS)
   return out
 }
-const ITEM_ERR = { already: '이미 효과가 걸려 있다.', 'bad-target': '그 사람에게는 쓸 수 없다.', 'not-your-turn': '이 아이템은 내 차례에만 쓸 수 있다.', busy: '지금은(행동불능 · 도깨비불 충전 중) 아이템을 쓸 수 없다.', 'item-seal': '주머니를 빼앗겨 지금은 아이템을 쓸 수 없다.', 'heal-block': '돌림병 탓에 지금은 회복 아이템이 듣지 않는다.', 'not-brought': '보스 전투에는 가져온 아이템만 쓸 수 있다.', 'not-fighting': '지금은 쓸 수 없다.', 'not-battle-item': '전투에서 쓰는 아이템이 아니다.' }
+const ITEM_ERR = { 'extra-only': '고독은 추가전투에서만 쓸 수 있다. (본편 · 퇴마 실습에서는 쓸 수 없다)', already: '이미 효과가 걸려 있다.', 'bad-target': '그 사람에게는 쓸 수 없다.', 'not-your-turn': '이 아이템은 내 차례에만 쓸 수 있다.', busy: '지금은(행동불능 · 도깨비불 충전 중) 아이템을 쓸 수 없다.', 'item-seal': '주머니를 빼앗겨 지금은 아이템을 쓸 수 없다.', 'heal-block': '돌림병 탓에 지금은 회복 아이템이 듣지 않는다.', 'not-brought': '보스 전투에는 가져온 아이템만 쓸 수 있다.', 'not-fighting': '지금은 쓸 수 없다.', 'not-battle-item': '전투에서 쓰는 아이템이 아니다.' }
 const itemErr = (e) => ITEM_ERR[e] ?? (typeof e === 'string' && e.length > 12 ? e : '지금은 쓸 수 없다.')
 function newMB(enemy, members, size = 3, limit = false) {
   const mb = createMB(partyEnemy(enemy, size, members.length, limit), members)
@@ -343,7 +343,7 @@ export default function StoryParty({ fight, me, player, stats, seen, specials, p
     const mine = v.members.find((m) => m.id === me.id)
     const r = mine?.result
     onFinish({ win: r === 'win', fled: r === 'fled', enemy: { ...enemy, name: v.enemy?.name ?? enemy.name, calmed: !!v.enemy?.calmed }, hp: mine?.php ?? player.hp, mp: mine?.mp ?? player.mp, spiritStolen: mine?.spiritStolen || 0, party: true, withNpc: (v.members || []).some((m) => isNpc(m.id)), helper: !!helper,
-      mb: { reviveUsed: !!mine?.reviveUsed, headbandUsed: !!mine?.headbandUsed, curseUntil: mine?.curseUntil || 0 } })
+      mb: { reviveUsed: !!mine?.reviveUsed, headbandUsed: !!mine?.headbandUsed, curseUntil: mine?.curseUntil || 0 }, godok: !!v.godok })
   }
   // NPC 차례 · 버티기 자동 처리 · 시간 초과
   useEffect(() => {
@@ -411,6 +411,7 @@ export default function StoryParty({ fight, me, player, stats, seen, specials, p
   const startLocal = (members, pid = null) => {
     partyRef.current = pid
     mbRef.current = newMB(enemy, members, size, bossFight)
+    mbRef.current.extraFight = roomFight && !enemy.practice && !enemy.story // V.01 고독은 (일행) 추가전투에서만
     setMode('battle')
     const v = viewOf(mbRef.current, { enemy: mbRef.current.enemy, story: mbRef.current.story, acks: {} })
     setView(v)

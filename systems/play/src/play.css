@@ -30,6 +30,16 @@ html[data-theme="light"] & {
   --pixel-frame: #3a8a58; --pixel-frame-cool: #2f7fa8; --pixel-red: #c9485b;
   color: var(--c-paper);
 }
+/* V.01 테트리스는 화이트 모드에서도 다크 모드와 똑같이 — 밝은 바탕에서 조각이 잘 안 보였다 */
+.bry-dark-zone, html[data-theme="light"] & .bry-dark-zone {
+  --c-ink: #0b1522; --c-ink-raised: #101e2e; --c-ink-muted: #172a3a;
+  --c-gold: #e6cf9c; --c-gold-dim: #806e50; --c-gold-fill: #d5b579;
+  --c-crimson: #d56b69; --c-paper: #efe6ce; --c-mana: #68a9b9; --c-spirit: #d4b078;
+  --c-shade: #07111b; --c-edge: #cfd8cd;
+  --color-ink: var(--c-ink); --color-ink-raised: var(--c-ink-raised); --color-ink-muted: var(--c-ink-muted); --color-gold: var(--c-gold); --color-gold-dim: var(--c-gold-dim); --color-gold-fill: var(--c-gold-fill);
+  --color-crimson: var(--c-crimson); --color-paper: var(--c-paper); --color-mana: var(--c-mana); --color-spirit: var(--c-spirit); --color-shade: var(--c-shade); --color-edge: var(--c-edge);
+  color-scheme: dark; color: var(--c-paper); background: var(--c-ink); border-radius: 8px; padding: 10px;
+}
 html[data-theme="light"] & .flat-btn:not(:disabled) :is(.text-gold, .text-paper, [class*="text-paper/"]) { color: var(--c-ink-raised); }
 .font-serif, .font-myeongjo { font-family: var(--ui-font-family); }
 h1, h2, h3, h4 { letter-spacing: 0; }

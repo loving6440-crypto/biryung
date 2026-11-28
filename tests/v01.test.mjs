@@ -74,7 +74,7 @@ test('V.01: 산출물은 소스에서 다시 만든 것 — 화면 묶음 · 도
   assert.ok(codex.includes('무구보관소에서 무구를 일반 강화(10~12)할 때 쓰는 재료(2·3·4개 필요).'));
   assert.ok(light.includes('.party-call-bell'), '일행 호출 종도 화이트 모드');
   const html = read('index.html');
-  assert.ok(!/\?v=D\.06/.test(html) && html.includes('?v=V.01-4'));
+  assert.ok(!/\?v=D\.06/.test(html) && html.includes('?v=V.01-6'));
 });
 
 test('V.01: 매점 판매가는 개척 터 레벨로 — 같은 터 같은 종류는 같은 값, 터가 어려울수록 비싸다', () => {
@@ -214,4 +214,35 @@ test('V.01: 기록 지킴 — 빈 기록은 올리지도 받지도 않고, 서�
   assert.ok(a.includes('if (!hasProfile(data)) return false;') && a.includes("args.p_base = meta.at || '1970-01-01T00:00:00Z'"));
   assert.equal((a.match(/!hasProfile\(full\.data\) && localHasProfile\(id\)/g) || []).length, 2, '받을 때도 지킨다');
   assert.ok(read('server.js').includes("call('bry_admin_save_restore'"));
+});
+
+test('V.01: 고독은 추가전투에서만 · 고독으로 이긴 판은 클리어 업적에서 뺀다', async () => {
+  const { applyPatches } = await import('../systems/play/patches.mjs');
+  const mb = applyPatches('systems/vault/modules/game/mbattle.js', read('systems/vault/modules/game/mbattle.js'));
+  assert.ok(mb.includes("if (!mb.extraFight) return { error: 'extra-only' }") && mb.includes('godok: !!mb.godok'));
+  const sp = read('systems/play/src/StoryParty.jsx');
+  assert.ok(sp.includes('mbRef.current.extraFight = roomFight && !enemy.practice && !enemy.story') && sp.includes('godok: !!v.godok'));
+  const h = read('systems/play/src/usePlayHost.js');
+  assert.ok(h.includes("if (godok) { addLog('(고독으로 쓰러뜨린 판은 적을 깨는 업적에 들지 않는다.)'); return }"));
+  assert.ok(h.indexOf('noteKill(playerRef.current, enemy') < h.indexOf('if (godok) {'), '영능력 빼앗기는 센다');
+  assert.ok(read('systems/play/src/itemRetune.js').includes('클리어 업적에는 포함되지 않는다.'));
+});
+
+test('V.01: 테트리스는 화이트 모드에서도 다크 모드 색 · 수면 영력 +50 · 사당 조건(안목 10 · 호전 15)', async () => {
+  const { applyPatches } = await import('../systems/play/patches.mjs');
+  assert.ok(applyPatches('systems/vault/modules/ui/components/minigames/Tetris.jsx', read('systems/vault/modules/ui/components/minigames/Tetris.jsx')).includes('bry-dark-zone'));
+  assert.ok(read('systems/play/src/play.css').includes('html[data-theme="light"] & .bry-dark-zone'));
+  assert.ok(applyPatches('systems/vault/modules/game/progress.js', read('systems/vault/modules/game/progress.js')).includes('export const SLEEP_SPIRIT = 50'));
+  const sh = applyPatches('systems/vault/modules/game/shrineExplore.js', read('systems/vault/modules/game/shrineExplore.js'));
+  assert.ok(sh.includes('export const SHRINE_SIGN_INSIGHT = 10') && sh.includes('when: { aggression: [null, 14] }') && sh.includes('when: { aggression: [15, null] }'));
+  const j = JSON.parse(read('systems/biryeong/josa-overrides.json'));
+  const at = (path) => j.edits.find((e) => e.path.join('>') === path);
+  assert.ok(at('right>campsite>campGuide')?.remove, '시트에서 빠진 캠핑장 말 걸기');
+  assert.ok(at('f1>gym').texts[0].includes('빨래 담당') && at('inner>tabletHall>liftBold').texts.at(-1).includes('문지기 도깨비가'));
+});
+
+test('V.01: 본관 지하의 원래 게임 힌트(안내수칙 · 거대한 문) 두 곳을 뺐다', async () => {
+  const { applyPatches } = await import('../systems/play/patches.mjs');
+  const t = applyPatches('systems/vault/modules/game/explore.js', read('systems/vault/modules/game/explore.js'));
+  assert.ok(!t.includes('더 많은’사람을') && !t.includes('적당한 협업') && t.includes('함부로 마주할 수 있는 게 아니다.'));
 });

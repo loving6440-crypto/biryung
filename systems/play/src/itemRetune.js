@@ -89,7 +89,7 @@ export const ITEM_TEXT_FIX = {
   'beginner-godok': { effectText: '일행 전투 중에만: 3라운드 동안 적이 받는 모든 피해가 20% 늘어난다(보스에게도 듣는다).', addTags: [BATTLE_TAG] },
   'nw-centipede-jar': { effectText: '일행 전투 중에만: 2라운드 동안 적이 받는 모든 피해가 20% 늘어난다(보스에게도 듣는다).', addTags: [BATTLE_TAG] },
   'nw-sealed-godok': { effectText: '일행 전투 중에만: 5라운드 동안 적이 받는 모든 피해가 20% 늘어난다(보스에게도 듣는다).', addTags: [BATTLE_TAG] },
-  godok: { effectText: '일행 전투 중에만: [보스]를 포함한 그 어떤 적이든 일격에 처치한다. 대신 함께 싸운 모두가 사흘 동안 저주에 걸린다.', addTags: [BATTLE_TAG] },
+  godok: { effectText: '일행 추가전투 중에만: [보스]를 포함한 그 어떤 적이든 일격에 처치한다. 대신 함께 싸운 모두가 사흘 동안 저주에 걸린다. 본편 · 퇴마 실습에서는 쓸 수 없다. 클리어 업적에는 포함되지 않는다. (적의 영능력을 빼앗는 횟수에는 든다)', addTags: [BATTLE_TAG] },
   'yarn-doll': { addTags: [BATTLE_TAG] }, 'jaeaek-charm': { addTags: [BATTLE_TAG] },
   'nw-mugwort-rope': { party: false, desc: '쑥대를 한지 띠에 꽂아 꼰 금줄. 몸에 둘러 두면 들이치는 기운이 반으로 꺾인다.' },
   'nw-raccoon-tag': { desc: '벽조목 패에 봉인 가루로 너구리 발톱을 붙였다. 쥐고 있으면 날아드는 것이 한 번은 비껴 맞는다.' },
