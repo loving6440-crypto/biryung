@@ -30,8 +30,14 @@ export default function ClubQuests({ clubId }) {
   if (!api?.clubBoard) return null
   const b = api.clubBoard(clubId)
   const claim = (kind, id) => { if (api.clubClaim(clubId, kind, id)) setTick((x) => x + 1) }
+  const st = api.clubStatus?.() ?? { canClaim: true }
   return (
     <div className="mt-4 space-y-4" data-club-quests={clubId}>
+      {!st.canClaim && st.in && (
+        <p className="rounded-lg bg-crimson/15 p-2 text-xs leading-relaxed break-keep text-paper/85 ring-1 ring-crimson/40" data-club-wait>
+          {st.leavingLeft > 0 ? `탈퇴 처리 중 — ${api.clubWaitText(st.leavingLeft)} 남았다.` : `재가입 처리 중 — ${api.clubWaitText(st.joiningLeft)} 뒤에 정식 멤버가 된다.`} 그동안 할일은 채울 수 있지만 보상은 받을 수 없다.
+        </p>
+      )}
       <section className="rounded-lg bg-shade/25 p-3" aria-label="오늘의 할일">
         <p className="mb-2 flex items-baseline justify-between text-sm text-gold"><span>오늘의 할일</span><small className="text-[10px] text-paper/50">매일 0시에 새로 · 보상은 [보상 받기]로</small></p>
         <ul className="space-y-1.5">{b.daily.map((q) => <Row key={q.id} q={q} onClaim={() => claim('daily', q.id)} />)}</ul>

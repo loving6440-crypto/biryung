@@ -35,6 +35,7 @@ function show(id, x, y) {
   if (tags.length) { const s = document.createElement('span'); s.className = 'item-tip-tags'; s.textContent = tags.join(' '); t.append(s) }
   if (it.effectText) { const p = document.createElement('p'); p.className = 'item-tip-eff'; p.textContent = it.effectText; t.append(p) }
   if (it.desc) { const p = document.createElement('p'); p.textContent = it.desc.length > 140 ? `${it.desc.slice(0, 140)}…` : it.desc; t.append(p) }
+  if (it.id === 'bag') { const names = (globalThis.BiryeongBagNames?.() ?? []).filter(Boolean); if (names.length) { const p = document.createElement('p'); p.className = 'item-tip-tags'; p.dataset.bagTags = ''; p.textContent = names.map((n) => `#${n}`).join(' '); t.append(p) } } // V.01 가방 이름
   { const from = it.obtain || globalThis.BIRYEONG_CODEX?.items?.find((x) => x.id === it.id)?.from; if (from) { const p = document.createElement('p'); p.className = 'item-tip-from'; p.textContent = `얻는 곳: ${from.length > 90 ? `${from.slice(0, 90)}…` : from}`; t.append(p) } }
   t.hidden = false
   try { if (!t.matches(':popover-open')) t.showPopover() } catch { /* popover 없음 */ }

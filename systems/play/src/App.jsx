@@ -193,7 +193,7 @@ export default function App() {
       {host.invOpen && createPortal(
         <InventoryModal player={player} inBattle={host.battleActive} reviveOn={host.reviveOn} boostOn={host.boostOn} usedItems={host.battleUsedItems}
           onUse={(id, target, n = 1) => H.useItem(id, target, host.battleActive ? 1 : Math.max(1, Math.floor(n) || 1))} /* vD.02 여러 개는 한 번에(효과를 곱한다) */
-          onDiscard={H.discardItem} onEquip={H.equip} onUnequip={H.unequip} onClaimPending={H.claimInventoryPending} onBag={H.bagAction}
+          onDiscard={H.discardItem} onEquip={H.equip} onUnequip={H.unequip} onClaimPending={H.claimInventoryPending} onBag={H.bagAction} onNameBag={H.nameBagAt} onReorder={H.reorderSlots}
           onClose={() => host.setInvOpen(false)} online={false} />
       , document.getElementById('playPortal') ?? document.body)}
       {/* vD.02.1 응급 처치 상자: 나쁜 상태가 여럿이면 하나를 고른다 */}

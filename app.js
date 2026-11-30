@@ -764,6 +764,7 @@
   function clubAlerts() {
     const api = playApi(); const mine = api?.clubMine?.();
     if (!mine || !api?.clubBoard) return [];
+    if (api.clubStatus && !api.clubStatus().canClaim) return []; // V.01 탈퇴 · 재가입 처리 중에는 보상을 받을 수 없다
     let b; try { b = api.clubBoard(mine); } catch (_) { return []; }
     const d = kstDayNo(), w = kstWeekNo(), out = [];
     const add = (q, daily) => { if (q && q.done && !q.claimed) out.push({ key: `${daily ? `d${d}` : `w${w}`}:${q.id}`, kind: daily ? '오늘의 할일' : '이번주에 할일', label: q.label, reward: q.reward }); };
@@ -832,6 +833,15 @@
     const isMine = c.id === mine;
     if (isMine) api.clubEnsure?.(c.id);
     const b = api.clubBoard(c.id);
+    if (isMine && api.clubStatus) { // V.01 탈퇴 · 재가입 처리 중
+      const st = api.clubStatus();
+      if (!st.canClaim && st.in) {
+        const w = h('section', 'club-alert'); w.dataset.clubWait = '';
+        w.append(h('p', 'club-alert-head', st.leavingLeft > 0 ? `탈퇴 처리 중 — ${api.clubWaitText(st.leavingLeft)} 남았다` : `재가입 처리 중 — ${api.clubWaitText(st.joiningLeft)} 뒤에 정식 멤버`), h('p', '', '그동안 할일은 채울 수 있지만 보상은 받을 수 없다.'));
+        if (st.leavingLeft > 0) w.append(btn('ghost-btn', '탈퇴 취소', () => { api.clubCancelLeave(); renderClubs(); }));
+        panelBody.append(w);
+      }
+    }
     if (isMine) { // V.01 받을 수 있는 보상
       const al = checkClubAlerts();
       if (al.length) {
@@ -853,6 +863,10 @@
     };
     panelBody.append(sec('오늘의 할일', '매일 0시에 새로', b.daily, [b.dailyMeta]));
     panelBody.append(sec('이번주에 할일', `일요일 0시에 새로 · 이번 주 수준 ${b.tier}단계 (스탯 평균 ${b.avg ?? '—'})`, b.weekly, b.weeklyMeta));
+    if (isMine && api.clubLeave && !(api.clubStatus?.().leavingLeft > 0)) { // V.01 탈퇴 신청(24시간 뒤 처리)
+      const lb = btn('ghost-btn club-leave', '동아리 탈퇴 신청', () => { if (!window.confirm('동아리 탈퇴를 신청할까요? 24시간 뒤에 처리되고, 그동안 할일은 채울 수 있지만 보상은 받을 수 없다. 다시 가입하면 그때도 24시간 뒤에 정식 멤버가 된다.')) return; const r = api.clubLeave(); if (r?.error) toast('동아리', r.error); renderClubs(); });
+      lb.dataset.clubLeave = ''; panelBody.append(lb);
+    }
   }
   const dateOnly = (v) => { try { return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date(v)); } catch (_) { return ''; } };
 

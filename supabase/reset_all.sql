@@ -22,6 +22,7 @@ truncate table
   biryeong_private.pw_resets,
   biryeong_private.saves,
   biryeong_private.save_backups,
+  biryeong_private.club_hope_hidden,
   biryeong_private.photos,
   biryeong_private.friends,
   biryeong_private.grants,

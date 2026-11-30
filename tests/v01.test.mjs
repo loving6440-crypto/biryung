@@ -74,7 +74,7 @@ test('V.01: 산출물은 소스에서 다시 만든 것 — 화면 묶음 · 도
   assert.ok(codex.includes('무구보관소에서 무구를 일반 강화(10~12)할 때 쓰는 재료(2·3·4개 필요).'));
   assert.ok(light.includes('.party-call-bell'), '일행 호출 종도 화이트 모드');
   const html = read('index.html');
-  assert.ok(!/\?v=D\.06/.test(html) && html.includes('?v=V.01-6'));
+  assert.ok(!/\?v=D\.06/.test(html) && html.includes('?v=V.01-7'));
 });
 
 test('V.01: 매점 판매가는 개척 터 레벨로 — 같은 터 같은 종류는 같은 값, 터가 어려울수록 비싸다', () => {
@@ -92,7 +92,7 @@ test('V.01: 업데이트 노트 창 대신 동아리 창 — 동아리를 골라
   assert.ok(html.includes('data-menu="clubs"') && !html.includes('data-menu="notes"'));
   assert.ok(app.includes("clubs: () => go('#/clubs')") && app.includes("else if (head === 'clubs') renderClubs();"));
   assert.ok(app.includes('api.clubBoard(c.id)') && app.includes("'club-tabs'"));
-  assert.ok(host.includes('clubList: () => CLUBS.map(') && host.includes('clubMine: () => countsRef.current.club?.id ?? null'));
+  assert.ok(host.includes('clubList: () => CLUBS.map(') && host.includes('clubMine: () => settleClub()?.id ?? null'));
 });
 
 test('V.01: 첫 화면 기밀 문서 — 공지사항이 첫 탭 · 처음부터 열림, 주요 이야기는 옆 탭', () => {
@@ -245,4 +245,48 @@ test('V.01: 본관 지하의 원래 게임 힌트(안내수칙 · 거대한 문)
   const { applyPatches } = await import('../systems/play/patches.mjs');
   const t = applyPatches('systems/vault/modules/game/explore.js', read('systems/vault/modules/game/explore.js'));
   assert.ok(!t.includes('더 많은’사람을') && !t.includes('적당한 협업') && t.includes('함부로 마주할 수 있는 게 아니다.'));
+});
+
+test('V.01: 볍씨 주머니 N개 → 3dN(최대 3N)', async () => {
+  const { applyPatches } = await import('../systems/play/patches.mjs');
+  const t = applyPatches('systems/vault/modules/game/exploreActions.js', read('systems/vault/modules/game/exploreActions.js'));
+  assert.ok(t.includes('for (let i = 0; i < 3; i++) grains += die(o, rng) // V.01 3dN'));
+});
+
+test('V.01: 동아리 탈퇴 · 재가입 24시간(그동안 보상 못 받음) · 관리자 한마디 지우기', async () => {
+  const { clubState, leaveDone, CLUB_WAIT_MS } = await import('../systems/play/src/clubMembership.js');
+  const now = 1e12;
+  assert.equal(clubState({ id: 'craft' }, now).canClaim, true);
+  assert.equal(clubState({ id: 'craft', leaveAt: now - 1000 }, now).canClaim, false);
+  assert.equal(leaveDone({ id: 'craft', leaveAt: now - CLUB_WAIT_MS - 1 }, now), true);
+  assert.equal(clubState({ id: 'craft', activeAt: now + 1000 }, now).canClaim, false);
+  assert.equal(clubState({ id: 'craft', activeAt: now - 1 }, now).canClaim, true);
+  const h = read('systems/play/src/usePlayHost.js');
+  assert.ok(h.includes("const st = clubState(settleClub()); if (!st.canClaim)") && h.includes('activeAt: now + CLUB_WAIT_MS'));
+  assert.ok(read('supabase/v01_patch.sql').includes('function public.bry_admin_club_hide_hope('));
+});
+
+test('V.01: 효과가 비어 있던 완성품 · 도둑이야 조건 · 봉인각 문지기 자리', async () => {
+  const a = read('systems/play/src/ailments.js');
+  assert.ok(a.includes('effectText: `${effText(withBonus(r))}'));
+  const r = read('systems/play/src/itemRetune.js');
+  assert.ok(r.includes("bandage: { effect: { hp: 15 }") && r.includes("'gold-crown': { bonus:"));
+  assert.ok(read('titles2.js').includes("{ count: 'lockerSneaks', n: 3 }") && read('systems/play/src/usePlayHost.js').includes("bump('lockerSneaks')"));
+  const { applyPatches } = await import('../systems/play/patches.mjs');
+  const s = applyPatches('systems/vault/modules/game/shrineExplore.js', read('systems/vault/modules/game/shrineExplore.js'));
+  assert.ok(!s.includes("id: 'keeperTalk'") && s.includes("id: 'getUp'"));
+});
+
+test('V.01: 소지품 · 보관함 칸 옮기기 · 가방 이름', async () => {
+  const { arrange, swapAt, sortIds } = await import('../systems/play/src/slotOrder.js');
+  const s = arrange(['a:0', 'b:0', 'c:0'], [null, 'c:0', null, 'a:0'], 5);
+  assert.deepEqual(s, ['b:0', 'c:0', null, 'a:0', null]);
+  assert.deepEqual(swapAt(s, 0, 2), [null, 'c:0', 'b:0', 'a:0', null]);
+  assert.deepEqual(sortIds(['x', 'y', 'z'], ['z', 'x']), ['z', 'x', 'y']);
+  const { applyPatches } = await import('../systems/play/patches.mjs');
+  const inv = applyPatches('systems/vault/modules/ui/components/InventoryModal.jsx', read('systems/vault/modules/ui/components/InventoryModal.jsx'));
+  assert.ok(inv.includes('data-slot-mode') && inv.includes('data-bag-name-form') && inv.includes('data-kind-legend') && inv.includes('data-bag-pick-bar'));
+  const bag = applyPatches('systems/vault/modules/game/bag.js', read('systems/vault/modules/game/bag.js'));
+  assert.ok(bag.includes('export function nameBag(') && bag.includes('bagNames'));
+  assert.ok(applyPatches('systems/vault/modules/ui/components/Locker.jsx', read('systems/vault/modules/ui/components/Locker.jsx')).includes('data-locker-slot-mode'));
 });

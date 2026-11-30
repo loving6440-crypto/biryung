@@ -2177,6 +2177,7 @@ notify pgrst, 'reload schema';
 --   9) 한 주를 일요일 ~ 토요일로(랭킹 주차) — 이번 주 기록은 그대로 이어진다
 --  10) 비밀번호 잊었을 때 임시 비밀번호(로그인 화면 → 관리자가 전해 준다)
 --  11) 기록 지킴: 빈 기록이 진행한 기록을 덮지 못한다 · 덮기 전 기록을 따로 남겨 관리자가 되돌린다
+--  12) 동아리 탈퇴 · 재가입 처리 중 표시 · 관리자 한마디 지우기
 --  지우는 데이터: 3)의 비본편 줄, 탈퇴 계정의 표, 관리자가 지운 표가 남아 있던 경우 그 줄. 그 밖에는 건드리지 않는다.
 -- ═══════════════════════════════════════════════════════════════════
 begin;
@@ -2712,6 +2713,54 @@ begin
 end $$;
 revoke all on function public.bry_admin_save_restore(text, text, bigint) from public;
 grant execute on function public.bry_admin_save_restore(text, text, bigint), public.bry_admin_save(text, text) to anon, authenticated;
+
+-- ── 12) 동아리: 탈퇴 · 재가입 처리 중 표시 · 관리자 한마디 지우기(V.01) ──────────────
+-- 한마디(가입 신청서의 포부)를 관리자가 지우면, 그 가입(같은 가입 시각)에 한해 목록에서 안 보인다. 다시 가입하면 새 한마디가 보인다.
+create table if not exists biryeong_private.club_hope_hidden (
+  account_id bigint not null references biryeong_private.accounts(id) on delete cascade,
+  joined_at  text not null default '',
+  hidden_at  timestamptz not null default now(),
+  primary key (account_id, joined_at)
+);
+alter table biryeong_private.club_hope_hidden enable row level security;
+revoke all on biryeong_private.club_hope_hidden from public, anon, authenticated;
+
+create or replace function public.bry_club_members(p_token text, p_club text) returns jsonb
+  language plpgsql stable security definer set search_path = biryeong_private, public, extensions as $$
+declare a biryeong_private.accounts := who(p_token); nowms double precision := extract(epoch from now()) * 1000;
+begin
+  return jsonb_build_object('ok', true, 'members', coalesce((
+    select jsonb_agg(m order by (m ->> 'joinedAt')) from (
+      select jsonb_build_object('id', x.username, 'me', x.id = a.id,
+               'name', left(coalesce(nullif(btrim(s.data #>> '{counts,club,name}'), ''), x.display_name), 40),
+               'grade', biryeong_private.save_grade(s.data), 'age', s.data #> '{counts,club,age}',
+               'hope', case when exists (select 1 from club_hope_hidden hh where hh.account_id = x.id and hh.joined_at = coalesce(s.data #>> '{counts,club,joinedAt}', ''))
+                            then '' else left(coalesce(s.data #>> '{counts,club,hope}', ''), 200) end,
+               'joinedAt', s.data #> '{counts,club,joinedAt}',
+               'leaving', (s.data #>> '{counts,club,leaveAt}') is not null,
+               'joining', coalesce((s.data #>> '{counts,club,activeAt}')::double precision, 0) > nowms) as m
+        from saves s join accounts x on x.id = s.account_id
+       where (x.banned_until is null or x.banned_until < now())
+         and s.data #>> '{counts,club,id}' = p_club
+         -- 탈퇴 신청 뒤 24시간이 지난 사람은 (아직 접속하지 않아 기록이 남아 있어도) 빼고 보인다
+         and coalesce((s.data #>> '{counts,club,leaveAt}')::double precision, nowms) + 86400000 > nowms
+       limit 300) q), '[]'::jsonb));
+end $$;
+
+create or replace function public.bry_admin_club_hide_hope(p_token text, p_username text, p_hide boolean default true) returns jsonb
+  language plpgsql security definer set search_path = biryeong_private, public, extensions as $$
+declare a biryeong_private.accounts := adm(p_token); u biryeong_private.accounts; j text;
+begin
+  select * into u from accounts where username = lower(btrim(coalesce(p_username, '')));
+  if not found then return jsonb_build_object('ok', false, 'error', 'not_found'); end if;
+  select coalesce(s.data #>> '{counts,club,joinedAt}', '') into j from saves s where s.account_id = u.id;
+  if p_hide then insert into club_hope_hidden(account_id, joined_at) values (u.id, coalesce(j, '')) on conflict do nothing;
+  else delete from club_hope_hidden where account_id = u.id and joined_at = coalesce(j, ''); end if;
+  perform log(a, 'club_hide_hope', u.username, case when p_hide then '지움' else '되돌림' end);
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.bry_admin_club_hide_hope(text, text, boolean) from public;
+grant execute on function public.bry_admin_club_hide_hope(text, text, boolean), public.bry_club_members(text, text) to anon, authenticated;
 
 -- ── 7) 버전 ───────────────────────────────────────────────────────
 create or replace function public.bry_status() returns jsonb language sql stable security definer set search_path = biryeong_private as $$

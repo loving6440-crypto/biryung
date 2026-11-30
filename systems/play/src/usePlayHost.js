@@ -15,7 +15,7 @@ import * as Beasts from './beasts.js'
 import { sfx as __sfx } from '@vault/game/sfx.js' // vD.06.1 [테마 관리]의 효과음 끄기가 실행 화면에도 닿게
 globalThis.BiryeongSfx = __sfx
 try { if (localStorage.getItem('biryeong-sfx') === 'off') __sfx.setMuted(true) } catch { /* 저장소 없음 */ } // vD.05 신수들의 터: 새끼 신수 기르기
-import { protectBags, putInBag, takeFromBag, bagCount, bagRoom, bagContents, BAG_SLOTS } from '@vault/game/bag.js'
+import { protectBags, putInBag, takeFromBag, bagCount, bagRoom, bagContents, BAG_SLOTS, nameBag, bagName } from '@vault/game/bag.js'
 import { STAT_KEYS, STAT_META, STAT_MAX, STAT_UPGRADE_COST_PER_POINT } from '@vault/game/constants.js'
 import { LESSON_WAIT_MINUTES } from '@vault/game/courseInfo.js'
 import { enemyById } from '@vault/game/battle.js'
@@ -23,6 +23,7 @@ import { SKINS, isSkinOpen } from '@vault/game/skins2048.js'
 import { SKINS_RUNNER, isRunnerSkinOpen } from '@vault/game/skinsRunner.js'
 import { bumpWeekly, bumpDaily, questEvent, markWeeklySet, ensureDaily } from '@vault/game/activityCounters.js'
 import { ensureClubWeek, boardOf, claimClub } from './clubQuests.js'
+import { clubState, leaveDone, waitText, CLUB_WAIT_MS } from './clubMembership.js'
 import { npcEvent, placeView, activeList, acceptQuest, abandonQuest, finishQuest, goalText as npcGoalText } from './npcQuests.js'
 import { buyGardenSeed, plantGardenSeed, harvestGardenPlot } from '@vault/game/garden.js'
 import { HUNT_SITES } from '@vault/game/huntSites.js'
@@ -631,6 +632,22 @@ export function usePlayHost() {
   const unequip = (slot) => { if (battleRef.current) return { error: '전투 중에는 장비를 바꿀 수 없다.' }; const cur = playerRef.current; const was = equipOf(cur)[slot]; const r = unequipSlot(cur, slot); if (r.error) return r; if (!canAddInventory(r.player.inventory)) return { error: '소지품이 가득 찼다. 공간을 확보한 뒤 벗어 주세요.' }; commit(r.player); addLog(`[${itemOf(was).name}]을(를) 벗었다.`); return {} }
   const discardItem = (itemId, qty) => { if (battleRef.current) return { error: '전투 중에는 버릴 수 없다.' }; const r = discardInventoryItem(playerRef.current, itemId, qty); if (r.error) return r; commit(r.player); addLog(`${r.name} ${r.amount}개를 버렸다.`); return r }
   const claimInventoryPending = (id, amount) => { const r = claimPending(playerRef.current, id, amount); if (r.error) { notify(r.error); return r }; commit(r.player); addLog(`수령 대기 물품 ${itemOf(id)?.name ?? id} ${amount}개를 소지품에 넣었다.`); return r }
+  // V.01 가방에 이름 붙이기(한 번만) · 소지품 · 보관함 칸 순서
+  const nameBagAt = (i, name) => {
+    const r = nameBag(playerRef.current, i, name)
+    if (r.error) { notify(r.error); return r }
+    commit(r.player); addLog(`가방${bagCount(r.player) > 1 ? ` ${i + 1}` : ''}에 「#${bagName(r.player, i)}」 이름을 붙였다.`); persist()
+    return { ok: true }
+  }
+  globalThis.BiryeongReorder = (...a) => reorderSlots(...a)
+  globalThis.BiryeongBagNames = () => Array.from({ length: bagCount(playerRef.current) }, (_, i) => bagName(playerRef.current, i))
+  const reorderSlots = (kind, order, grade) => {
+    const cur = playerRef.current
+    const clean = (Array.isArray(order) ? order : []).slice(0, 200).map((k) => (typeof k === 'string' && k.length < 80 ? k : null))
+    if (kind === 'inv') commit({ ...cur, invOrder: clean })
+    else if (kind === 'locker' && grade) commit({ ...cur, lockerOrder: { ...(cur.lockerOrder ?? {}), [grade]: clean } })
+    return { ok: true }
+  }
   const bagAction = (a) => {
     if (battleRef.current) return { error: '전투 중에는 가방을 열 수 없다.' }
     const cur = playerRef.current
@@ -847,6 +864,7 @@ export function usePlayHost() {
     if (kind === 'spendMp') addLog(`의지력 ${payload.amount}을(를) 써서 곧바로 ${payload.reason ?? '시도'}.`)
     if (kind === 'goblinPlay') { bump('goblinPlays'); if (r.win) bump('goblinWins'); addLog(`도깨비들과 ${GOBLIN_GAMES.find((g) => g.id === payload.game)?.name ?? '놀이'} — ${r.win ? '승리' : '패배'}. (${r.notice})`) }
     if (kind === 'ricePouch') addLog(ricePouchText(r.pouches, r.grains))
+    if (kind === 'lockerSneak') bump('lockerSneaks') // V.01 「도둑이야」: 잃어버린 열쇠로 다른 학년 보관함을 연 횟수
     if (kind === 'lockerSneak') addLog(`${payload.grade ?? '다른'}학년 물품보관소를 몰래 열어 [${itemOf('someones-bag')?.name ?? '누군가의 가방'}]을 챙겼다. 열쇠는 부러져 사라졌다.`)
     if (kind === 'shrineSign') bridge.quest('shrineSign', 1)
     if (kind === 'shrineSign' && r.first) { bump('shrineSign'); addLog('사당 표지판 아래의 글자를 읽었다. [사당 탐사]가 열렸다.') }
@@ -864,15 +882,49 @@ export function usePlayHost() {
   // ───── 동아리 (가입 정보는 저장 기록에 담겨 서버로 간다 — 멤버 목록은 서버가 모아 준다 · vD.02.1) ─────
   const [club, setClub] = useState(() => first.counts?.club ?? null)
   globalThis.BiryeongPlayGrade = () => playerRef.current?.grade ?? profileGrade(first.profile) // vD.02.3 동아리 신청서가 본다
+  // V.01 탈퇴 신청 뒤 24시간이 지났으면 동아리에서 뺀다
+  const settleClub = () => {
+    const c = countsRef.current.club
+    if (c && leaveDone(c)) {
+      countsRef.current = { ...countsRef.current, club: null, clubLeftAt: Date.now(), clubLast: c.id }
+      setClub(null); persist(); addLog(`${clubOf(c.id)?.name ?? '동아리'}에서 탈퇴했다.`)
+      try { globalThis.BiryeongAuth?.pushSave?.() } catch { /* 다음 저장 때 */ }
+    }
+    return countsRef.current.club ?? null
+  }
+  const leaveClub = () => {
+    const c = settleClub(); if (!c) return { error: '가입한 동아리가 없다.' }
+    if (c.leaveAt) return { error: '이미 탈퇴를 신청했다.' }
+    const next = { ...c, leaveAt: Date.now() }
+    countsRef.current = { ...countsRef.current, club: next }; setClub(next); persist()
+    try { globalThis.BiryeongAuth?.pushSave?.() } catch { /* 다음 저장 때 */ }
+    addLog(`${clubOf(c.id)?.name ?? '동아리'} 탈퇴를 신청했다. 24시간 뒤에 처리된다. (그동안 할일은 채울 수 있지만 보상은 받을 수 없다)`)
+    return { ok: true }
+  }
+  const cancelLeave = () => {
+    const c = settleClub(); if (!c?.leaveAt) return { error: '탈퇴 신청이 없다.' }
+    const { leaveAt: _l, ...rest } = c
+    countsRef.current = { ...countsRef.current, club: rest }; setClub(rest); persist()
+    try { globalThis.BiryeongAuth?.pushSave?.() } catch { /* 다음 저장 때 */ }
+    addLog(`${clubOf(c.id)?.name ?? '동아리'} 탈퇴 신청을 거두었다.`)
+    return { ok: true }
+  }
+  const hideHope = async (username, hide = true) => { // V.01 관리자: 멤버 목록의 한마디(포부)를 지운다
+    const A = globalThis.BiryeongAuth
+    if (!admin || !A?.call) return { error: '관리자만 할 수 있다.' }
+    try { const r = await A.call('bry_admin_club_hide_hope', { p_username: username, p_hide: hide }); return r?.ok ? { ok: true } : { error: r?.error || '지우지 못했다.' } } catch (e) { return { error: e?.message || '지우지 못했다.' } }
+  }
+  globalThis.BiryeongClubX = () => ({ leave: leaveClub, cancelLeave, state: () => clubState(settleClub()), waitText, isAdmin: !!admin, hideHope })
   const applyClub = async (clubId, name, grade0, age, hope) => {
     const grade = playerRef.current?.grade ?? profileGrade(first.profile) ?? grade0 // vD.02.3 학년은 프로필 학년으로 못 박는다
-    if (countsRef.current.club) return { error: 'already-in-club' }
-    const mine = { id: clubId, name, grade, age, hope, joinedAt: Date.now() }
+    if (settleClub()) return { error: 'already-in-club' }
+    const now = Date.now(), rejoin = (countsRef.current.clubJoins || 0) > 0 || !!countsRef.current.clubLeftAt
+    const mine = { id: clubId, name, grade, age, hope, joinedAt: now, ...(rejoin ? { activeAt: now + CLUB_WAIT_MS } : {}) } // V.01 재가입은 24시간 뒤에 정식 멤버
     countsRef.current = { ...countsRef.current, club: mine, clubJoins: (countsRef.current.clubJoins || 0) + 1 }
     setClub(mine); persist()
     try { globalThis.BiryeongAuth?.pushSave?.() } catch { /* 다음 저장 때 */ } // vD.02.1 가입하자마자 서버에도(멤버 목록에 바로 보이게)
-    addLog(`${clubOf(clubId)?.name ?? '동아리'}에 가입 신청서를 냈다. 가입 완료.`)
-    return { ok: true }
+    addLog(rejoin ? `${clubOf(clubId)?.name ?? '동아리'}에 다시 가입 신청서를 냈다. 24시간 뒤에 정식 멤버가 된다. (그동안 할일은 채울 수 있지만 보상은 받을 수 없다)` : `${clubOf(clubId)?.name ?? '동아리'}에 가입 신청서를 냈다. 가입 완료.`)
+    return { ok: true, rejoin }
   }
   // vD.02.1 멤버 목록은 서버(모두의 저장 기록)에서 — 닿지 않으면 이 브라우저의 내 가입 정보만
   const fetchClubMembers = async (clubId) => {
@@ -1165,8 +1217,9 @@ const openTierNow = () => Math.max(1, Math.min(10, Number(globalThis.BiryeongQue
     // V.01 오른쪽 [동아리] 창(app.js): 동아리 목록 · 내 동아리 — 다른 동아리의 할일은 미리 보기(저장하지 않는다)
     psyProgress: (id) => psyProgressOf(playerRef.current, id), // V.01 도감: 영능력 얻는 방법 진행(n회 / n회)
     clubList: () => CLUBS.map(({ id, name, room, floor }) => ({ id, name, room, floor })),
-    clubMine: () => countsRef.current.club?.id ?? null,
-    clubClaim: (clubId, kind, id) => { const r = claimClub(playerRef.current, clubId, kind, id); if (r.error) { notify(r.error); return false } commit(r.player); addLog(r.log); persist(); return true },
+    clubMine: () => settleClub()?.id ?? null,
+    clubStatus: () => clubState(settleClub()), clubLeave: leaveClub, clubCancelLeave: cancelLeave, clubWaitText: waitText,
+    clubClaim: (clubId, kind, id) => { const st = clubState(settleClub()); if (!st.canClaim) { notify(st.why || '보상을 받을 수 없다.'); return false } const r = claimClub(playerRef.current, clubId, kind, id); if (r.error) { notify(r.error); return false } commit(r.player); addLog(r.log); persist(); return true },
     // vC.06 [현재 상태] 칸: 몸의 이상 + 쇠약
     conditions: () => { const cur = playerRef.current, now = Date.now(); const list = activeAilments(cur, now).map((a) => ({ id: a.id, name: a.def.name, hanja: a.def.hanja, stack: a.stack, max: a.def.max, heavy: a.def.heavy, left: leftText(a.left), effect: a.def.effect, text: a.def.text })); const w = Math.max(cur?.weakUntil || 0, cur?.curseUntil || 0); if (w > now) list.unshift({ id: 'weak', name: WEAK_INFO.name, hanja: WEAK_INFO.hanja, stack: 1, max: 1, heavy: true, left: leftText(w - now), effect: WEAK_INFO.effect, text: WEAK_INFO.text }); for (const [k, t] of Object.entries(cur?.timed ?? {})) if (t.until > now) list.push({ id: `timed-${k}`, good: true, name: '음식의 기운', hanja: '', stack: 1, max: 1, heavy: false, left: leftText(t.until - now), effect: TIMED_LABEL[k]?.(t.v) ?? k, text: '음식을 먹고 기운이 돈다.' }); return list }, // vD.02 음식의 시간 기운도 보인다
     // vB.01: 시간이 드는 행동(느린 싸움 · 수업 대기 · 휴식 · 잠 · 수련 · 제작) 중인가 — 바깥(app.js)이 페이지를 떠나기 전에 묻는다
@@ -1197,7 +1250,7 @@ const openTierNow = () => Math.max(1, Math.min(10, Number(globalThis.BiryeongQue
       buyItem, nurseBuy, buyRecipe, sellToStore, craftItem, endCraft, cookItem, benchCraftAct, knownCraftAct,
       enhance, specialEnhance, tokenExchange, removeSpecial, gardenAction, huntAction, finishHuntBattle, finishBattle,
       investigate, investigateShrine, visitSpot, lockerMove, lockerOpen, exploreAct, holjjak, applyClub, fetchClubMembers, adminGive,
-      meetNpc, lineSeen, giveNpc, equip, unequip, discardItem, claimInventoryPending, bagAction, useItem,
+      meetNpc, lineSeen, giveNpc, equip, unequip, discardItem, claimInventoryPending, bagAction, nameBagAt, reorderSlots, useItem,
     },
     battleProps,
   }

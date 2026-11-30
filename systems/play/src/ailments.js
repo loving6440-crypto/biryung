@@ -216,9 +216,16 @@ const effText = (e) => [
 ].filter(Boolean).join(' · ')
 /** 아이템 표(items.js 의 ITEMS 뒤에 붙는다 — patches.mjs) */
 const PIX = {"ail-snake-pill": {"t": "pill", "p": "green"}, "ail-snake-tang": {"t": "stew", "p": "dgreen"}, "ail-wound-salve": {"t": "jar", "p": "green"}, "ail-wound-wrap": {"t": "patch", "p": "cream"}, "ail-burn-gel": {"t": "drop", "p": "lime"}, "ail-burn-tea": {"t": "cup", "p": "yellow"}, "ail-cold-pack": {"t": "pouch", "p": "tan"}, "ail-warm-soup": {"t": "bowl", "p": "brown"}, "ail-cough-pill": {"t": "pill", "p": "white"}, "ail-cough-tea": {"t": "cup", "p": "red"}, "ail-dizzy-tea": {"t": "cup", "p": "jade"}, "ail-dizzy-candy": {"t": "candy", "p": "gold"}, "ail-purge-charm": {"t": "talisman", "p": "red"}, "ail-purge-cord": {"t": "knot", "p": "crimson"}, "ail-itch-wash": {"t": "bottle", "p": "green"}, "ail-itch-balm": {"t": "jar", "p": "jade"}, "ail-fungus-ash": {"t": "powder", "p": "black"}, "ail-fungus-porridge": {"t": "porridge", "p": "rice"}, "ail-moxa": {"t": "smoke", "p": "gray"}, "ail-dangwi-soup": {"t": "stew", "p": "brown"}, "ail-two-loofah": {"t": "jar", "p": "lime"}, "ail-two-steam": {"t": "pouch", "p": "ember"}, "ail-two-omija": {"t": "cup", "p": "pink"}, "ail-short-needle": {"t": "stake", "p": "gray"}, "ail-short-bind": {"t": "cloth", "p": "white"}, "ail-short-towel": {"t": "cloth", "p": "sky"}, "ail-short-warmer": {"t": "pot", "p": "ember"}, "ail-short-burn": {"t": "flame", "p": "orange"}}
+// V.01 완치만 하던 1단계 약(쌍으로 있는 2단계 약 회복량의 절반)에 작은 회복을 붙인다 — 단계는 그대로(완치 1단계 · 완치+회복 2단계)
+const BONUS = { 'ail-snake-pill': { hp: 15 }, 'ail-wound-salve': { hp: 12 }, 'ail-burn-gel': { mp: 10 }, 'ail-cold-pack': { hp: 10 }, 'ail-cough-pill': { mp: 12 },
+  'ail-dizzy-tea': { mp: 10 }, 'ail-purge-charm': { mp: 15 }, 'ail-itch-wash': { hp: 8 }, 'ail-fungus-ash': { hp: 15 }, 'ail-moxa': { hp: 10 },
+  'ail-two-loofah': { hp: 10 }, 'ail-two-steam': { hp: 10 }, 'ail-two-omija': { mp: 10 },
+  'ail-short-needle': { hp: 5 }, 'ail-short-bind': { hp: 5 }, 'ail-short-towel': { mp: 5 }, 'ail-short-warmer': { hp: 5 }, 'ail-short-burn': { mp: 5 } }
+const withBonus = (r) => ({ ...r.effect, ...(BONUS[r.id] ?? {}) })
 export const AIL_ITEMS_CRAFT = RAW.map((r) => ({
   pixel: PIX[r.id], id: r.id, kind: r.place === 'K' ? 'food' : 'craft', name: r.name, // V.01 조리실에서 달이는 해독환 · 냉차 등은 음식(#음식) — 공작소 물건과 섞이지 않게 price: null, desc: r.desc, tags: ['완성품', '#몸의 이상'], effectText: `${effText(r.effect)} (전투 밖에서)`,
-  effect: { ...(r.effect.cure ? { cureAil: r.effect.cure } : {}), ...(r.effect.shorten ? { shortenAil: r.effect.shorten } : {}), ...(r.effect.hp ? { hp: r.effect.hp } : {}), ...(r.effect.mp ? { mp: r.effect.mp } : {}) },
+  effect: (() => { const e = withBonus(r); return { ...(e.cure ? { cureAil: e.cure } : {}), ...(e.shorten ? { shortenAil: e.shorten } : {}), ...(e.hp ? { hp: e.hp } : {}), ...(e.mp ? { mp: e.mp } : {}) } })(),
+  effectText: `${effText(withBonus(r))} (전투 밖에서, 소지품에서 쓴다)`, // V.01 효과 글이 비어 「별도 사용 효과 없음」으로 보이던 것
   battle: false, party: false,
 }))
 // ── vD.02 양호실에서 파는 물품: 몸의 이상 하나를 낫게 하고, 그 이상에 20분 동안 다시 걸리지 않는다(제작품과 다른 점) ──

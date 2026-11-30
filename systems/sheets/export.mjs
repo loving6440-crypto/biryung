@@ -95,7 +95,7 @@ for (const i of ITEMS) {
   if (i.id === 'crescent-flower') add(i.id, '개척 채집 — 달꽃터(오후에 캐면 초승꽃, 오전에는 그믐꽃)')
   if (i.id === 'fine-woodchip') add(i.id, '개척 채집에 실패했을 때 대신 얻는다')
   if (i.id === 'trap-scraps') add(i.id, '개척 수렵에 실패했을 때 대신 얻는다')
-  if (i.id === 'someones-bag') add(i.id, '카드키로 남의 물품보관함 몰래 열기(본관 3층)')
+  if (i.id === 'someones-bag') add(i.id, '누군가가 잃어버린 열쇠로 다른 학년 물품보관함 몰래 열기(본관 3층)')
   if (LOST_FIND_ITEMS.includes(i.id)) add(i.id, `탐사 중 분실물 줍기 (탐사 지점을 볼 때마다 ${(LOST_FIND_CHANCE * 100 / LOST_FIND_ITEMS.length).toFixed(1)}%)`, '탐사 중 분실물 줍기') // vD.04
 }
 
@@ -110,13 +110,13 @@ const useText = (i) => {
   if (t.includes('무구 강화')) out.push('무구보관소 강화 재료')
   if (t.includes('특수 강화 패')) out.push('무구 특수 강화에 쓰는 패')
   if (t.includes('가방')) out.push('소지품 칸을 늘린다')
-  if (!out.length && t.includes('완성품')) out.push('소지품에서 사용')
+  if (!out.length && (t.includes('완성품') || (i.kind !== 'material' && Object.keys(i.effect ?? {}).length))) out.push('소지품에서 사용') // V.01 몸의 이상 약 등
   if (usedIn[i.id]) { const a = [...usedIn[i.id]]; out.push(`제작 재료 — ${a.slice(0, 6).join(', ')}${a.length > 6 ? ` 등 ${a.length}종` : ''}`) }
   if (!out.length) out.push(i.id.startsWith('seed-') ? '비닐하우스에 심는다' : '아직 쓰이는 곳이 없다(판매 · 보관)')
   return out.join(' / ')
 }
-const kindOf = (i) => (i.tags?.includes('재료') ? '재료' : i.slot === 'weapon' ? '완성품 · 무구' : i.slot === 'body' ? '완성품 · 신체 장비' : i.slot === 'trinket' ? '완성품 · 장신구' : i.tags?.includes('무구 강화') ? '완성품 · 무구 강화재' : i.tags?.includes('특수 강화 패') ? '완성품 · 특수 강화 패' : i.tags?.includes('#개척') ? '완성품 · 개척용' : i.tags?.includes('선물용') ? '도구 · 선물용' : i.tags?.includes('전투 중 사용 가능') ? '완성품 · 전투용' : '완성품 · 소모품')
-const effectOf = (i) => (i.tags?.includes('재료') ? '제작용 재료' : swap(i.effectText) || '효과 없음')
+const kindOf = (i) => (i.tags?.includes('재료') || i.kind === 'material' ? '재료' : i.slot === 'weapon' ? '완성품 · 무구' : i.slot === 'body' ? '완성품 · 신체 장비' : i.slot === 'trinket' ? '완성품 · 장신구' : i.tags?.includes('무구 강화') ? '완성품 · 무구 강화재' : i.tags?.includes('특수 강화 패') ? '완성품 · 특수 강화 패' : i.tags?.includes('#개척') ? '완성품 · 개척용' : i.tags?.includes('선물용') ? '도구 · 선물용' : i.tags?.includes('전투 중 사용 가능') ? '완성품 · 전투용' : '완성품 · 소모품')
+const effectOf = (i) => (i.tags?.includes('재료') || i.kind === 'material' ? '제작용 재료' : swap(i.effectText) || '효과 없음')
 const items = ITEMS.map((i) => ({ id: i.id, name: name(i.id), kind: kindOf(i), tags: (i.tags ?? []).join(' · '), effect: effectOf(i), lore: swap(R.ITEM_RESKIN[i.id]?.desc ?? i.desc), use: useText(i), sourceSimple: [...(srcS[i.id] ?? ['아직 알려진 곳이 없다'])].join(' / '), source: [...(src[i.id] ?? ['아직 습득처 없음 — NPC · 퀘스트로 얻게 될 것. 새 NPC가 정해지면 연결(지금은 관리자 지급)'])].join(' / '), price: i.price ?? null }))
 
 const rec = recipes.map((r) => { const i = byId[r.result]; return { id: r.id, resultId: r.result, tier: r.tier, place: r.place, result: name(r.result), qty: r.yield ?? 1, kind: kindOf(i), effect: effectOf(i), lore: swap(R.ITEM_RESKIN[r.result]?.desc ?? i.desc), use: useText(i), combo: r.inputs.map(([id, n]) => `${name(id)} ×${n}`).join(' + '), parts: r.inputs.length, isNew: r.isNew === 'story' ? `v1.3 본편 — ${r.unlock === 'quest' ? '퀘스트가 가르친다' : `「${QD.foes[r.unlock.slice(5)]?.name}」 격파로 열린다`}` : r.isNew ? (r.result.startsWith('nw-') ? 'v1.5 새 아이템(겹치던 v1.0 제작법 자리)' : 'v1.0 신규') : '기존' } })
