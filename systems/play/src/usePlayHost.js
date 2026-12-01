@@ -160,7 +160,9 @@ export function usePlayHost() {
 
   /** 모든 변경은 여기를 거친다(소지품 칸 수 · 가방 · 영력 상한을 마지막으로 지킨다). */
   const regenAt = useRef(0) // vD.02 시간 기운(1분마다 회복)의 마지막 때
-  const timedRegenDue = (p, now) => ['hpRegen', 'mpRegen'].some((k) => p.timed?.[k]?.until > now) && now - (regenAt.current || 0) >= 60000
+  // V.01 시간 기운은 기록(timedAt)에 남긴 때부터 센다 — 화면을 꺼 두었다 다시 켜도 그동안의 회복이 한꺼번에 들어온다
+  const regenFrom = (p) => p?.timedAt ?? regenAt.current ?? 0
+  const timedRegenDue = (p, now) => ['hpRegen', 'mpRegen'].some((k) => p.timed?.[k]?.until > regenFrom(p)) && now - regenFrom(p) >= 60000
   const commit = useCallback((next) => {
     const prev = playerRef.current
     const safe = syncCodex(clampSpirit(protectBags(prev, limitNewGains(prev, next)))) // 한 번이라도 손에 넣은 아이템은 도감에 남는다
@@ -211,13 +213,19 @@ export function usePlayHost() {
       let np = r.player
       if (cur.resting && !np.resting) { const u = psyCheck(np, PSYCHICS); if (u.got.length) { np = u.player; u.logs.forEach(addLog) } } // V.01 형상 기억: 양호실 10회
       { // vD.02 음식의 시간 기운: 1분마다 체력 · 의지력이 조금씩(전투 중에는 쉰다)
-        const tv = (k) => { const t = np.timed?.[k]; return t && t.until > now ? Number(t.v) || 0 : 0 }
-        const hr = tv('hpRegen'), mr = tv('mpRegen')
-        if ((hr || mr) && !battleRef.current && now - (regenAt.current || 0) >= 60000) {
-          regenAt.current = now
-          const hp = hr ? Math.min(np.hpMax, (np.hp || 0) + hr) : np.hp, mp = mr ? Math.min(np.mpMax, (np.mp || 0) + mr) : np.mp
-          if (hp !== np.hp || mp !== np.mp) np = { ...np, hp, mp }
-        }
+        const from = regenFrom(np) || now
+        const live = (k) => { const t = np.timed?.[k]; return t && t.until > from ? t : null }
+        const ht = live('hpRegen'), mt = live('mpRegen')
+        if ((ht || mt) && !battleRef.current && now - from >= 60000) {
+          // 지난 때부터 지금까지(기운이 끝난 때까지만) 몇 분이 흘렀는지 — 화면이 꺼져 있던 동안도 센다
+          const mins = (t) => (t ? Math.max(0, Math.floor((Math.min(now, t.until) - from) / 60000)) : 0)
+          const hg = ht ? (Number(ht.v) || 0) * mins(ht) : 0, mg = mt ? (Number(mt.v) || 0) * mins(mt) : 0
+          const step = Math.floor((now - from) / 60000) * 60000
+          regenAt.current = from + step
+          const hp = hg ? Math.min(np.hpMax, (np.hp || 0) + hg) : np.hp, mp = mg ? Math.min(np.mpMax, (np.mp || 0) + mg) : np.mp
+          np = { ...np, hp, mp, timedAt: from + step }
+          if (step >= 10 * 60000 && (hg || mg)) addLog(`화면을 꺼 둔 동안에도 음식의 기운이 돌았다.${hg ? ` 체력 +${Math.round(hp - (cur.hp || 0))}` : ''}${mg ? ` 의지력 +${Math.round(mp - (cur.mp || 0))}` : ''}`)
+        } else if (!ht && !mt && np.timedAt) { const { timedAt: _t, ...rest } = np; np = rest }
       }
       if (cur.slowFight && !np.slowFight) { const sid = cur.slowFight.enemyId; np = npcEvent(npcEvent(bumpDaily(bumpWeekly(sid ? questEvent(np, { type: 'kill', id: sid }) : np, 'wins', 1, now), 'wins', 1, now), 'win'), 'kill', sid) } // vC.06 느린 싸움도 승리로 센다
       if (np !== cur) {
@@ -646,6 +654,7 @@ export function usePlayHost() {
     const clean = (Array.isArray(order) ? order : []).slice(0, 200).map((k) => (typeof k === 'string' && k.length < 80 ? k : null))
     if (kind === 'inv') commit({ ...cur, invOrder: clean })
     else if (kind === 'locker' && grade) commit({ ...cur, lockerOrder: { ...(cur.lockerOrder ?? {}), [grade]: clean } })
+    else if (kind === 'bag' && Number.isInteger(grade) && grade >= 0 && grade < bagCount(cur)) { const bo = Array.from({ length: bagCount(cur) }, (_, k) => cur.bagOrder?.[k] ?? null); bo[grade] = clean; commit({ ...cur, bagOrder: bo }) } // V.01 가방 속 칸
     return { ok: true }
   }
   const bagAction = (a) => {
@@ -783,9 +792,11 @@ export function usePlayHost() {
       const t0 = c1.timed?.[k], live = t0 && t0.until > nowT ? t0 : null
       const t = { v: Math.max(Number(e.timed.v) || 0, live?.v || 0), until: Math.max(nowT + (Number(e.timed.min) || 0) * 60000, live?.until || 0) }
       const timed = Object.fromEntries(Object.entries(c1.timed ?? {}).filter(([, x]) => x.until > nowT))
-      commit({ ...c1, timed: { ...timed, [k]: t } })
+      const regenLive = ['hpRegen', 'mpRegen'].some((x) => timed[x]?.until > nowT)
+      const isRegen = k === 'hpRegen' || k === 'mpRegen'
+      commit({ ...c1, timed: { ...timed, [k]: t }, ...(isRegen && !regenLive ? { timedAt: nowT } : {}) }) // V.01 기운이 처음 들 때부터 센다
       parts.push(`${e.timed.min}분 동안 ${TIMED_LABEL[k]?.(t.v) ?? k}`)
-      if (k === 'hpRegen' || k === 'mpRegen') regenAt.current = Date.now()
+      if (isRegen && !regenLive) regenAt.current = nowT
     }
     if (e.revive) { setReviveOn(true); parts.push('전투불능 시 1회 부활 대기') }
     if (e.boost) { setBoostOn(true); parts.push('나의 다음 행동 피해 2배 (1턴)') }

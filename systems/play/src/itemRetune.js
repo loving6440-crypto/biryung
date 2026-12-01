@@ -8,6 +8,8 @@
 const H = 3 // 짧은 기운의 시간(시간)
 export const ITEM_RETUNE = {
   // V.01 쇠약이 6시간으로 줄어 핫바도 「15분으로 단축」
+  // V.01 누군가의 가방: 일반 완성품만
+  'someones-bag': { effect: { randomProduct: true }, effectText: "사용하면 일반 완성품 아이템 중 하나를 랜덤으로 얻는다(중요한 아이템 · 본편 물건은 나오지 않는다). 엄청난 게 들어올 수도 있지만, 시시한 게 들어와도 책임 안 진다." },
   // V.01 효과가 비어 있던 완성품
   bandage: { effect: { hp: 15 }, effectText: '체력 +15 (잔상처를 덮는다)' },
   'gold-crown': { bonus: { insight: 2, comprehension: 2, control: 2 }, effectText: '착용 시 안목 +2 · 이해 +2 · 절제 +2' },

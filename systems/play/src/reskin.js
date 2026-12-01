@@ -60,7 +60,14 @@ import JOSA from '../../biryeong/josa-overrides.json'
     if (e.remove) { at.list.splice(at.i, 1); continue }
     if (e.name) node.name = e.name
     if (e.set) Object.assign(node, e.set) // vC.06: 글 말고 다른 칸(예: 비품실 안내사항의 typeAfter · typeAuto)
-    if (e.texts) { const old = Array.isArray(node[e.field]) ? node[e.field] : node[e.field] != null ? [node[e.field]] : []; node[e.field] = [...e.texts, ...old.filter((x) => typeof x !== 'string')] }
+    if (e.texts) {
+      const old = Array.isArray(node[e.field]) ? node[e.field] : node[e.field] != null ? [node[e.field]] : []
+      const special = old.filter((x) => typeof x !== 'string')
+      // V.01 시트 글 안에 확률 · 조건으로 나오는 특수 글(예: 서적실 「책 에 서 당 장 손 떼」)이 그대로 섞여 있으면 늘 나와 버린다 → 그 줄은 빼고 특수 글은 원래대로 둔다
+      const bare = (t) => String(t ?? '').replace(/\*\*/g, '').replace(/\s+/g, '')
+      const sp = new Set(special.map((x) => bare(x.text)).filter(Boolean))
+      node[e.field] = [...e.texts.filter((t) => !sp.has(bare(t))), ...special]
+    }
   }
 }
 

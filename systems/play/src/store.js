@@ -22,11 +22,17 @@ export function writeHost(patch) {
   const latest = readSave()
   const next = { ...latest }
   for (const k of HOST_KEYS) if (k in patch) next[k] = patch[k]
+  const text = JSON.stringify(next)
   try {
-    localStorage.setItem(saveKey(), JSON.stringify(next))
+    localStorage.setItem(saveKey(), text)
+    window.BiryeongAuth?.markDirty?.() // V.01 바뀐 것은 곧 서버에도 올라간다
     return true
   } catch (err) {
     if (!warned) { warned = true; console.warn('[비령] 저장 실패', err) }
-    return false
+    // V.01 브라우저 저장소가 꽉 찼다 → 지난 기록(playLog)을 줄여 다시 적어 보고, 그래도 안 되면 서버로 곧바로 보낸다
+    try {
+      const slim = { ...next, playLog: Array.isArray(next.playLog) ? next.playLog.slice(-60) : next.playLog }
+      localStorage.setItem(saveKey(), JSON.stringify(slim)); window.BiryeongAuth?.markDirty?.(); return true
+    } catch { window.BiryeongAuth?.markDirty?.(text); return false }
   }
 }

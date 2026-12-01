@@ -74,7 +74,7 @@ test('V.01: 산출물은 소스에서 다시 만든 것 — 화면 묶음 · 도
   assert.ok(codex.includes('무구보관소에서 무구를 일반 강화(10~12)할 때 쓰는 재료(2·3·4개 필요).'));
   assert.ok(light.includes('.party-call-bell'), '일행 호출 종도 화이트 모드');
   const html = read('index.html');
-  assert.ok(!/\?v=D\.06/.test(html) && html.includes('?v=V.01-7'));
+  assert.ok(!/\?v=D\.06/.test(html) && html.includes('?v=V.01-8'));
 });
 
 test('V.01: 매점 판매가는 개척 터 레벨로 — 같은 터 같은 종류는 같은 값, 터가 어려울수록 비싸다', () => {
@@ -289,4 +289,25 @@ test('V.01: 소지품 · 보관함 칸 옮기기 · 가방 이름', async () => 
   const bag = applyPatches('systems/vault/modules/game/bag.js', read('systems/vault/modules/game/bag.js'));
   assert.ok(bag.includes('export function nameBag(') && bag.includes('bagNames'));
   assert.ok(applyPatches('systems/vault/modules/ui/components/Locker.jsx', read('systems/vault/modules/ui/components/Locker.jsx')).includes('data-locker-slot-mode'));
+});
+
+test('V.01: 가방 속 칸 옮기기 · 자동 정렬 · 누군가의 가방 · 시간 기운 · 특수 글 · 서버 맞추기', async () => {
+  const { sortKeys, sortCat } = await import('../systems/play/src/slotOrder.js');
+  const items = { s: { name: '숫돌', kind: 'tool', tags: ['무구 강화'] }, f: { name: '가지전', kind: 'food' }, m: { name: '나뭇잎', kind: 'material' }, g: { name: '흰 검', kind: 'gear', tags: ['무구'] } };
+  const of = (id) => items[id];
+  assert.equal(sortCat(items.s), '강화 패');
+  assert.deepEqual(sortKeys(['m:0', 'f:1', 's:0', 'g:0', 'f:0'], 'cat', of), ['g:0', 's:0', 'f:0', 'f:1', 'm:0']);
+  assert.deepEqual(sortKeys(['m:0', 's:0', 'f:0', 'g:0'], 'name', of), ['f:0', 'm:0', 's:0', 'g:0']);
+  const { applyPatches } = await import('../systems/play/patches.mjs');
+  const inv = applyPatches('systems/vault/modules/ui/components/InventoryModal.jsx', read('systems/vault/modules/ui/components/InventoryModal.jsx'));
+  assert.ok(inv.includes('data-bag-slot-mode') && inv.includes('data-bag-sort') && inv.includes('data-inv-sort') && inv.includes('data-bag-empty-slot'));
+  assert.ok(applyPatches('systems/vault/modules/ui/components/Locker.jsx', read('systems/vault/modules/ui/components/Locker.jsx')).includes('data-locker-sort'));
+  assert.ok(applyPatches('systems/vault/modules/game/bag.js', read('systems/vault/modules/game/bag.js')).includes('bagOrder'));
+  const host = read('systems/play/src/usePlayHost.js');
+  assert.ok(host.includes("kind === 'bag'") && host.includes('timedAt: from + step') && host.includes('const regenFrom'));
+  const ex = applyPatches('systems/vault/modules/game/exploreActions.js', read('systems/vault/modules/game/exploreActions.js'));
+  assert.ok(ex.includes("!it.tags?.includes('중요한 아이템') && !it.tags?.includes('본편')"));
+  assert.ok(read('systems/play/src/reskin.js').includes('e.texts.filter((t) => !sp.has(bare(t)))'));
+  const auth = read('auth.js');
+  assert.ok(auth.includes('function markDirty(') && auth.includes('PUSH_GAP = 40000') && read('systems/play/src/store.js').includes('markDirty'));
 });

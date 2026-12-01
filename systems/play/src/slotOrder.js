@@ -15,3 +15,23 @@ export function sortIds(ids, order) {
   return [...ids].sort((a, b) => (at.has(a) ? at.get(a) : 1e6 + ids.indexOf(a)) - (at.has(b) ? at.get(b) : 1e6 + ids.indexOf(b)))
 }
 
+
+// V.01 자동 정렬 — [분류순]: 정해 둔 분류 순서대로, 같은 분류끼리는 가나다 / [가나다순]: 이름 가나다
+export const SORT_CATS = ['무구', '신체', '장신구', '장비', '강화 패', '도구', '음식', '음료', '공예품', '소모품', '재료', '기타']
+export function sortCat(it) {
+  const t = it?.tags ?? [], k = it?.kind
+  if (k === 'gear') return t.includes('무구') ? '무구' : t.includes('신체') ? '신체' : t.includes('장신구') ? '장신구' : '장비'
+  if (k === 'tool') return t.some((x) => /강화|교환/.test(x)) ? '강화 패' : '도구'
+  return { food: '음식', drink: '음료', craft: '공예품', consumable: '소모품', material: '재료' }[k] ?? '기타'
+}
+const ko = (a, b) => String(a ?? '').localeCompare(String(b ?? ''), 'ko')
+/** keys: 'id' 또는 'id:묶음번호'. itemOf(id) 로 물건을 찾는다. 빈 칸 없이 앞에서부터 채운 새 순서를 돌려준다. */
+export function sortKeys(keys, mode, itemOf) {
+  const split = (k) => { const s = String(k), i = s.lastIndexOf(':'); return i > 0 && /^\d+$/.test(s.slice(i + 1)) ? [s.slice(0, i), Number(s.slice(i + 1))] : [s, 0] }
+  const rank = (it) => { const c = SORT_CATS.indexOf(sortCat(it)); return c < 0 ? SORT_CATS.length : c }
+  return [...keys].filter(Boolean).sort((a, b) => {
+    const [ia, na] = split(a), [ib, nb] = split(b), A = itemOf(ia), B = itemOf(ib)
+    if (mode === 'cat') { const r = rank(A) - rank(B); if (r) return r }
+    return ko(A?.name ?? ia, B?.name ?? ib) || ko(ia, ib) || na - nb
+  })
+}

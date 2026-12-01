@@ -81,7 +81,8 @@
   const token = (id = session()) => (SERVER && id ? get(TOKEN_KEY(id)) : null);
   // vC.01 부하 줄이기: 「마지막으로 적은 시각(savedAt)」만 바뀐 기록은 같은 기록으로 본다 — 가만히 켜 둔 화면이 20초마다 통째로 올리지 않게.
   const sig = (text0) => { const text = String(text0).replace(/"savedAt":\d+/g, '"savedAt":0'); let x = 5381; for (let i = 0; i < text.length; i++) x = ((x << 5) + x + text.charCodeAt(i)) | 0; return `${text.length}:${x}`; };
-  let lastPush = 0; const PUSH_GAP = 120000; // 켜 둔 동안에는 많아야 2분에 한 번 올린다(화면을 닫거나 가릴 때는 곧바로 올린다)
+  let lastPush = 0; const PUSH_GAP = 40000; // V.01 서버를 본 기록으로: 무언가 한 뒤 40초 안에는 서버에 올라간다(바뀐 것이 없으면 보내지 않는다 · 화면을 닫거나 가릴 때는 곧바로)
+  let memSave = null; // V.01 이 브라우저 저장소가 꽉 차서 못 적었을 때 서버로 보낼 기록(메모리)
   const cloudMeta = (id) => { try { return JSON.parse(get(CLOUD_KEY(id)) || '{}') || {}; } catch (_) { return {}; } };
   // 서버에서 받은 기록은 '대기 칸'에 두었다가 다음 번 화면을 열 때 맨 먼저 옮긴다(열려 있던 화면이 닫히며 옛 기록으로 덮어쓰지 못하게).
   (() => { const id = get(SES_KEY); if (!id) return; const pend = get(PENDING_KEY(id)); if (pend != null) { set(saveKey(id), pend); del(PENDING_KEY(id)); } })();
@@ -106,11 +107,17 @@
   }, { passive: true, capture: true }));
   let noBase = false; // 서버에 아직 V.01 SQL 이 없으면 예전처럼 보낸다
   /* 기록 올리기: 이 브라우저의 기록이 마지막으로 맞춘 것과 다르면 서버에 올린다. */
-  let pushing = false;
+  let pushing = false, retryN = 0, retryT = 0, dirtyT = 0;
+  /* V.01 무언가 바뀌었다(store.js 가 적을 때마다 부른다) → 잠깐 모았다가 서버에 올린다. text: 브라우저 저장소에 못 적은 기록 */
+  function markDirty(text) {
+    if (typeof text === 'string') memSave = text;
+    clearTimeout(dirtyT);
+    dirtyT = setTimeout(() => { if (!document.hidden) pushSave({ paced: true }); else pushSave({ keepalive: true }); }, 8000);
+  }
   async function pushSave(opt = {}) {
     const id = session(), t = token(id); if (!t || pushing || syncing || leaving) return false;
     if (opt.paced && Date.now() - lastPush < PUSH_GAP) return false;
-    const local = get(saveKey(id)); if (local == null) return false;
+    const local = memSave ?? get(saveKey(id)); if (local == null) return false;
     const meta = cloudMeta(id), s = sig(local); if (meta.sig === s && !opt.force) return false;
     // V.01 마지막으로 맞춘 뒤 이 기기에서 직접 한 것이 없으면(켜 두기만 한 화면) 올리지 않는다 — 다른 기기에서 한 것을 덮지 않게
     if (!opt.force && meta.at && !touchedSince(id)) return false;
@@ -138,9 +145,13 @@
         return false; // 화면을 닫거나 가릴 때는 덮어쓰지 않는다 — 다음에 열 때 맞춘다
       }
       if (!r || r.ok === false) return false; // blank_save 등: 서버가 받지 않았다
-      writeMeta(id, { at: r.updated_at, sig: s, ph }); return true;
+      writeMeta(id, { at: r.updated_at, sig: s, ph }); if (memSave === local) memSave = null; retryN = 0; return true;
     }
-    catch (e) { if (e.code === 'save_too_large' && !pushSave.warned) { pushSave.warned = true; console.warn('[비령]', e.message); } return false; }
+    catch (e) {
+      if (e.code === 'save_too_large' && !pushSave.warned) { pushSave.warned = true; console.warn('[비령]', e.message); }
+      else if (!opt.keepalive && retryN < 6) { retryN++; clearTimeout(retryT); retryT = setTimeout(() => pushSave({ force: opt.force }), 5000 * 2 ** retryN); } // V.01 서버가 잠깐 답하지 않으면 10초 · 20초 · 40초 … 뒤에 다시
+      return false;
+    }
     finally { pushing = false; }
   }
   /* 다른 기기가 올린 기록이 있다 → 받아 오거나(이 기기에서 한 것이 없을 때) 묻는다 */
@@ -304,7 +315,7 @@
       if (e.code === 'banned') { window.alert(ERR.banned); del(TOKEN_KEY(id)); del(SES_KEY); location.reload(); return; }
       if (e.code === 'login_required') { del(TOKEN_KEY(id)); del(SES_KEY); location.reload(); return; }
     }
-    setInterval(() => { if (!document.hidden && !idle()) pushSave({ paced: true }); }, 30000); // vD.04.3 자리를 비운 동안엔 올리지 않는다(돌아오거나 화면을 가리면 올린다)
+    setInterval(() => { if (!document.hidden && !idle()) pushSave({ paced: true }); }, 20000); // vD.04.3 자리를 비운 동안엔 올리지 않는다(돌아오거나 화면을 가리면 올린다)
     setInterval(() => { if (!document.hidden && !idle()) checkOther(); }, 60000); // V.01 다른 기기가 올린 기록이 있는지(시각만) 1분마다
     window.addEventListener('biryeong:active', () => { checkOther(); pushSave({ paced: true }); });
     document.addEventListener('visibilitychange', () => { if (document.hidden) pushSave({ keepalive: true }); else checkOther(); }); // V.01 다시 보면 곧바로 맞춘다
@@ -366,7 +377,7 @@
       // 나가기 전에 기록을 한 번 올리고, 서버의 표를 지운다(최대 3초 기다린다).
       Promise.race([pushSave().then(() => rpc('bry_logout', { p_token: t })).catch(() => null), new Promise((r) => setTimeout(r, 3000))]).then(() => { del(TOKEN_KEY(id)); done(); });
     },
-    server: SERVER, token, rpc, errorText, pushSave,
+    server: SERVER, token, rpc, errorText, pushSave, markDirty,
     call: (name, args = {}) => rpc(name, { p_token: token(), ...args }), // 로그인한 계정으로 서버 함수를 부른다
     list: () => Object.values(readAcc().users).map((u) => { const raw = get(saveKey(u.id)); let name = ''; try { name = (raw && JSON.parse(raw)?.profile?.name) || ''; } catch (_) { /* 기록이 깨졌으면 이름 없이 */ } return { id: u.id, name, createdAt: u.createdAt, admin: !!u.admin, hasSave: !!raw }; }),
     resetPassword(id, pw) { const acc = readAcc(); const u = acc.users[id]; if (!u || !Auth.isAdmin()) return false; if (String(pw).length < 4) return false; u.salt = newSalt(); u.hash = hashPw(u.salt, pw); return writeAcc(acc); },
