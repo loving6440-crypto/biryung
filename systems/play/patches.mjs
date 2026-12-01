@@ -522,6 +522,7 @@ export function itemMatches(item, query0) {
   {
     file: 'game/battle.js',
     edits: [
+      ["export const auraOf = (stats) => (stats.fx === 'instrument' ? Math.max(0, Math.floor(stats.comprehension || 0)) : 0)", "// V.01 악기 보정: [이해] 고정값은 너무 세다 → 쓸 때마다 1d(이해)를 굴린다\nexport const auraOf = (stats, rng = Math.random) => { const c = Math.max(0, Math.floor(stats.comprehension || 0)); return stats.fx === 'instrument' && c > 0 ? die(c, rng) : 0 }"],
       ["export const auraSelfOf = (stats) => Math.floor(auraOf(stats) * 0.75)", "export const auraSelfOf = (stats) => auraOf(stats) // vD.02.2 보정은 든 사람에게도 그대로(대신 든 사람의 기본 공격력이 75%)"],
       ["  const notes = []\n  if (aura > 0) {\n    base += aura", "  const notes = []\n  if (stats.fx === 'instrument') { base = Math.floor(base * 0.75); notes.push('악기 본인 ×0.75') } // vD.02.2\n  if (aura > 0) {\n    base += aura"],
       ["  if (roll <= chance) return { dmg: Math.floor(dmg * 1.5), note: ' 치명타! ×1.5' }", "  if (roll <= chance) { const m = Math.round((1.2 + rng() * 0.8) * 10) / 10; return { dmg: Math.floor(dmg * m), note: ` 치명타! ×${m}` } } // vD.02.2 ×1.2~2"],

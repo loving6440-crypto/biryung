@@ -74,7 +74,7 @@ test('V.01: 산출물은 소스에서 다시 만든 것 — 화면 묶음 · 도
   assert.ok(codex.includes('무구보관소에서 무구를 일반 강화(10~12)할 때 쓰는 재료(2·3·4개 필요).'));
   assert.ok(light.includes('.party-call-bell'), '일행 호출 종도 화이트 모드');
   const html = read('index.html');
-  assert.ok(!/\?v=D\.06/.test(html) && html.includes('?v=V.01-8'));
+  assert.ok(!/\?v=D\.06/.test(html) && html.includes('?v=V.01-9'));
 });
 
 test('V.01: 매점 판매가는 개척 터 레벨로 — 같은 터 같은 종류는 같은 값, 터가 어려울수록 비싸다', () => {
@@ -310,4 +310,11 @@ test('V.01: 가방 속 칸 옮기기 · 자동 정렬 · 누군가의 가방 · 
   assert.ok(read('systems/play/src/reskin.js').includes('e.texts.filter((t) => !sp.has(bare(t)))'));
   const auth = read('auth.js');
   assert.ok(auth.includes('function markDirty(') && auth.includes('PUSH_GAP = 40000') && read('systems/play/src/store.js').includes('markDirty'));
+});
+
+test('V.01: 악기 보정은 1d(이해)', async () => {
+  const { applyPatches } = await import('../systems/play/patches.mjs');
+  const b = applyPatches('systems/vault/modules/game/battle.js', read('systems/vault/modules/game/battle.js'));
+  assert.ok(b.includes("stats.fx === 'instrument' && c > 0 ? die(c, rng) : 0"));
+  assert.ok(read('systems/play/src/itemRetune.js').includes('1d(이해)만큼 공격력 보정'));
 });
