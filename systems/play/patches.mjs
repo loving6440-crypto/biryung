@@ -9,6 +9,9 @@ import { readFileSync } from 'node:fs'
  */
 import { VAULT_EDITS_D06 } from './vaultEdits.mjs' // V.01 보관고를 직접 고쳤던 것(D.06.7~18)을 끼워 넣기로
 export const SOURCE_PATCHES = [
+  // ── V.01 기숙사 잠 5시간 ──
+  { file: 'game/progress.js', edits: [['export const SLEEP_MIN = 360', 'export const SLEEP_MIN = 300 // V.01 6시간 → 5시간']] },
+  { file: 'ui/components/locations/Dormitory.jsx', edits: [['/** 기숙사 · 휴식: 6시간을 푹 잔다.', '/** 기숙사 · 휴식: 5시간을 푹 잔다.']] },
   // ── V.01 누군가의 가방: 일반 완성품만 ──
   { file: 'game/exploreActions.js', edits: [["export const SOMEONES_BAG_POOL = () => ITEMS.filter((it) => (it.tags?.includes('완성품') || it.id === 'trash') && it.id !== SOMEONES_BAG_ID && !it.id.includes('#')).map((it) => it.id)", "// V.01 일반 완성품만: 중요한 아이템 · 본편 물건 · 재료 · 쓰레기는 나오지 않는다\nexport const SOMEONES_BAG_POOL = () => ITEMS.filter((it) => it.tags?.includes('완성품') && !it.tags?.includes('중요한 아이템') && !it.tags?.includes('본편') && it.kind !== 'material' && it.id !== 'trash' && it.id !== SOMEONES_BAG_ID && !it.id.includes('#')).map((it) => it.id)"]] },
   // ── V.01 가방 이름 ──
@@ -72,9 +75,9 @@ export const SOURCE_PATCHES = [
   },
   { file: 'game/clubs.js', edits: [["(매주 월요일 0시에 새로 정해질 예정)", "(매주 일요일 0시에 새로 정해질 예정)"], ["매주 월요일 0시(KST)에 바뀌는", "매주 일요일 0시(KST)에 바뀌는"]] },
   { file: 'ui/components/RankingPanel.jsx', edits: [["각자의 최고 기록 · 매주 월요일 0시에 리셋", "각자의 최고 기록 · 매주 일요일 0시에 리셋(일 ~ 토)"]] },
-  // ── V.01 쇠약 6시간 ──
-  { file: 'game/statCalc.js', edits: [["export const WEAK_MS = 24 * 3600 * 1000 // [쇠약] 지속 시간: 리얼타임 24시간", "export const WEAK_MS = 6 * 3600 * 1000 // [쇠약] 지속 시간: 리얼타임 6시간 (V.01: 24시간 → 6시간)"]] },
-  { file: 'game/progress.js', edits: [["    // 전투불능: [쇠약] 24시간(다시 쓰러지면 그때부터 24시간으로 갱신).", "    // 전투불능: [쇠약] 6시간(다시 쓰러지면 그때부터 6시간으로 갱신)."]] },
+  // ── V.01 쇠약 12시간 ──
+  { file: 'game/statCalc.js', edits: [["export const WEAK_MS = 24 * 3600 * 1000 // [쇠약] 지속 시간: 리얼타임 24시간", "export const WEAK_MS = 12 * 3600 * 1000 // [쇠약] 지속 시간: 리얼타임 12시간 (V.01: 24시간 → 12시간)"]] },
+  { file: 'game/progress.js', edits: [["    // 전투불능: [쇠약] 24시간(다시 쓰러지면 그때부터 24시간으로 갱신).", "    // 전투불능: [쇠약] 12시간(다시 쓰러지면 그때부터 12시간으로 갱신)."]] },
   {
     file: 'game/mbattle.js',
     edits: [

@@ -5,7 +5,7 @@
 //   라운드 피해로는 쓰러지지 않는다(체력 1에서 멈춘다).
 // · 낫게 하는 물건(공작소 · 조리실): ① 완치  ② 완치 + 체력/의지력 회복  ③ 남은 시간을 5분으로 줄이기(두 가지씩).
 //   가벼운 이상(simple) 둘을 한 번에 낫게 하는 물건도 셋 있다. 무거운 이상(heavy)을 둘 낫게 하는 물건은 없다.
-// · 쇠약(지면 6시간 — V.01), 모든 육조 스탯 5할)은 예전처럼 player.weakUntil 로 따로 센다 — [현재 상태] 칸에는 같이 보인다.
+// · 쇠약(지면 12시간 — V.01), 모든 육조 스탯 5할)은 예전처럼 player.weakUntil 로 따로 센다 — [현재 상태] 칸에는 같이 보인다.
 export const MIN = 60_000
 
 export const AILMENTS = [
@@ -41,7 +41,7 @@ export const AILMENTS = [
     from: '수련을 마쳤을 때, 개척 행동을 끝까지 다 썼을 때, 다인 전투가 끝났을 때 (가끔)' },
 ]
 export const AIL = Object.fromEntries(AILMENTS.map((a) => [a.id, a]))
-export const WEAK_INFO = { id: 'weak', name: '쇠약', hanja: '衰弱', effect: '모든 육조 스탯이 5할로 줄어든다 (장비 보정은 그 뒤에 더한다)', from: '전투에서 지면 24시간', text: '몸이 축나 힘이 빠졌다.' }
+export const WEAK_INFO = { id: 'weak', name: '쇠약', hanja: '衰弱', effect: '모든 육조 스탯이 5할로 줄어든다 (장비 보정은 그 뒤에 더한다)', from: '전투에서 지면 12시간', text: '몸이 축나 힘이 빠졌다.' }
 
 // 적 → 걸리는 이상. 실습장 상대는 id 가 그대로라 이름이 바뀌어도 맞는다.
 export const ENEMY_AILMENT = {

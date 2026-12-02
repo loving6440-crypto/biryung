@@ -171,7 +171,8 @@ export function usePlayHost() {
     setPlayerState(safe)
     peak('moneyPeak', Math.floor(safe.money || 0))
     peak('spiritPeak', Math.floor(safe.spirit || 0))
-    peak('itemKinds', Object.keys(safe.inventory ?? {}).length)
+    // V.01 「서로 다른 물건 N종을 한꺼번에 가진다」: 가방 속 물건도 센다
+    { const kinds = new Set(Object.keys(safe.inventory ?? {}).filter((k) => safe.inventory[k] > 0)); for (const b of safe.bags ?? []) for (const [k, q] of Object.entries(b ?? {})) if (q > 0) kinds.add(k); peak('itemKinds', kinds.size) }
     schedule()
     return safe
   }, [schedule, peak])
@@ -309,7 +310,7 @@ export function usePlayHost() {
   // ───── 수련 · 수면 · 휴식 ─────
   const beginTraining = (minutes) => guard(() => { bump('trainings'); const n = commit(startTraining(playerRef.current, minutes)); addLog(`기숙사에서 ${minutes}분 수련을 시작했다. (끝까지 마치면 영력 +${n.training.reward})`) })
   const endTraining = () => { if (!playerRef.current.training) return; commit({ ...playerRef.current, training: null }); addLog('스스로 멈춰 수련을 포기했다. (보상 없음)') }
-  const beginSleep = () => guard(() => { bump('sleeps'); commit(startSleep(playerRef.current)); addLog('기숙사에서 잠들었다. (6시간 · 일어나면 체력과 의지력이 가득 찬다)') })
+  const beginSleep = () => guard(() => { bump('sleeps'); commit(startSleep(playerRef.current)); addLog('기숙사에서 잠들었다. (5시간 · 일어나면 체력과 의지력이 가득 찬다)') })
   const endSleep = () => { if (!playerRef.current.sleeping) return; commit({ ...playerRef.current, sleeping: null }); addLog('스스로 일어났다. (회복 없음)') }
   const beginRest = (kind, minutes) => guard(() => { commit(startRest(playerRef.current, kind, minutes)); addLog(`양호실에서 ${minutes}분 동안 ${REST_KINDS[kind].label}를 시작했다.`) })
   const endRest = () => { if (!playerRef.current.resting) return; commit({ ...playerRef.current, resting: null }); addLog('스스로 멈춰 휴식을 그만뒀다. (회복 없음)') }
@@ -540,7 +541,7 @@ export function usePlayHost() {
     { const en = result.enemy ?? enemyById(playerRef.current.huntExpedition?.encounter?.enemy?.id); const ab = afterBattleAilment(lost ? { ...vit, weakUntil: Date.now() + WEAK_MS } : vit, en, { lost, hpFrac: vit.hp / (vit.hpMax || 100) }); commit(ab.player); if (ab.got.length) gotText(ab.got, ab.player).forEach(addLog) } // vC.06 몸의 이상
     if (r.logs?.length) addLogs(r.logs)
     if (result.win) { countWin(result.enemy ?? enemyById(playerRef.current.huntExpedition?.encounter?.enemy?.id)); const c1 = playerRef.current; const eid = (result.enemy ?? playerRef.current.huntExpedition?.encounter?.enemy)?.id; commit(npcEvent(npcEvent(bumpDaily(bumpWeekly(eid ? questEvent(c1, { type: 'kill', id: eid }) : c1, 'wins'), 'wins'), 'win'), 'kill', eid)) } // vC.06
-    if (lost) { addLog(`${result.enemy?.name ?? '요괴'}에게 쓰러졌다. [쇠약] 모든 육조 스탯이 5할로 줄었다. (6시간)`); wakeInInfirmary() }
+    if (lost) { addLog(`${result.enemy?.name ?? '요괴'}에게 쓰러졌다. [쇠약] 모든 육조 스탯이 5할로 줄었다. (12시간)`); wakeInInfirmary() }
   }
   // vC.06 지면 묻지 않고 곧장 양호실에서 눈을 뜬다. (패배 글자가 잠깐 보이도록 0.9초 뒤에 옮긴다)
   const wakeInInfirmary = () => {
@@ -581,7 +582,7 @@ export function usePlayHost() {
     { const ab = afterBattleAilment(p, enemy, { lost: !win, hpFrac: (p.hp || 0) / (p.hpMax || 100) }); if (ab.got.length) { p = ab.player; setTimeout(() => gotText(ab.got, ab.player).forEach(addLog), 0) } } // vC.06 몸의 이상
     commit(p)
     if (win) { bridge.quest('win', enemy?.id); countWin(enemy, { godok }); addLog(r.granted ? `${enemy.name}을(를) 쓰러뜨렸다! 영력 +${r.granted}, 돈 +${r.granted}냥.` : `${enemy.name}을(를) 쓰러뜨렸다! 돈 +${r.money || 0}냥. (오늘 전투로 얻는 영력 3번은 모두 받았다)`) }
-    else { addLog(`${enemy.name}에게 패했다.${r.lost ? ` 영력 -${r.lost}.` : ''} [쇠약] 모든 육조 스탯이 5할로 줄었다. (6시간)`); wakeInInfirmary() }
+    else { addLog(`${enemy.name}에게 패했다.${r.lost ? ` 영력 -${r.lost}.` : ''} [쇠약] 모든 육조 스탯이 5할로 줄었다. (12시간)`); wakeInInfirmary() }
   }
   const startSlowFightAction = (enemyId) => guard(() => {
     const r = startSlowFight(playerRef.current, enemyId)
