@@ -74,7 +74,7 @@ test('V.01: 산출물은 소스에서 다시 만든 것 — 화면 묶음 · 도
   assert.ok(codex.includes('무구보관소에서 무구를 일반 강화(10~12)할 때 쓰는 재료(2·3·4개 필요).'));
   assert.ok(light.includes('.party-call-bell'), '일행 호출 종도 화이트 모드');
   const html = read('index.html');
-  assert.ok(!/\?v=D\.06/.test(html) && html.includes('?v=V.01-11'));
+  assert.ok(!/\?v=D\.06/.test(html) && html.includes('?v=V.01-12'));
 });
 
 test('V.01: 매점 판매가는 개척 터 레벨로 — 같은 터 같은 종류는 같은 값, 터가 어려울수록 비싸다', () => {
@@ -332,4 +332,12 @@ test('V.01: 가방 속도 서로 다른 물건으로 센다 · 잠 5시간 · �
   assert.ok(read('systems/play/src/usePlayHost.js').includes("for (const b of safe.bags ?? [])"));
   assert.ok(applyPatches('systems/vault/modules/game/progress.js', read('systems/vault/modules/game/progress.js')).includes('export const SLEEP_MIN = 300'));
   assert.ok(applyPatches('systems/vault/modules/game/statCalc.js', read('systems/vault/modules/game/statCalc.js')).includes('export const WEAK_MS = 12 * 3600 * 1000'));
+});
+
+test('V.01: 우편함에서 계정 ID로 찾아 서신(동봉 가능) 보내기', () => {
+  const c = read('community.js'), p = read('party.js'), s = read('server.js'), q = read('supabase/v01_patch.sql');
+  assert.ok(c.includes('data-letter-send') || c.includes("send.dataset.letterSend=''"));
+  assert.ok(c.includes('window.BiryeongParty.openLetter(u)') && p.includes('openLetter: (u) => openGift(u, { letter: true })'));
+  assert.ok(p.includes("letter ? { letter: true, money: m, items }") && s.includes('if (p.letter) {'));
+  assert.ok(q.includes('case when letter then 500 else 200 end') && read('supabase/schema.sql').includes('case when letter then 500 else 200 end'));
 });

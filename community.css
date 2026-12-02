@@ -164,3 +164,11 @@
 .community-feed-head .community-stack-title{border:0;margin:0;padding-bottom:8px;flex:1;min-width:200px}
 .community-feed-switch{margin-bottom:8px}
 .community-week-head{margin:16px 0 8px;font-size:12px;letter-spacing:.06em;color:#c9a961;border-left:3px solid #c9a961;padding-left:8px}
+
+/* V.01-12 서신 보내기 */
+.community-letter-send { margin: 0 0 14px; padding: 12px; border: 1px solid rgba(214, 186, 120, .28); border-radius: 12px; }
+.community-letter-send h3 { margin: 0 0 4px; font-size: 1rem; }
+.community-letter-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px 0; border-top: 1px solid rgba(255, 255, 255, .06); }
+.community-letter-row span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.mail-letter { margin: 6px 0; line-height: 1.6; }
+.letter-card { border-color: rgba(214, 186, 120, .45); }

@@ -603,6 +603,27 @@ end $$;
 revoke all on function public.bry_admin_club_hide_hope(text, text, boolean) from public;
 grant execute on function public.bry_admin_club_hide_hope(text, text, boolean), public.bry_club_members(text, text) to anon, authenticated;
 
+-- ── 13) 서신(V.01-12) ─────────────────────────────────────────────
+-- 우편함에서 계정 ID로 찾아 서신을 보낸다(접속하지 않은 사람에게도). 서신은 글만 보내도 되고(500자까지), 물건 · 냥을 동봉할 수 있다.
+create or replace function public.bry_gift(p_token text, p_username text, p_payload jsonb, p_note text default '') returns jsonb
+  language plpgsql security definer set search_path = biryeong_private, public, extensions as $$
+declare a biryeong_private.accounts := who(p_token); t biryeong_private.accounts; n bigint; letter boolean := coalesce(p_payload->>'letter', '') = 'true';
+begin
+  select * into t from accounts where username = lower(btrim(coalesce(p_username, '')));
+  if not found or t.id = a.id then raise exception 'not_found'; end if;
+  if jsonb_typeof(p_payload) <> 'object' or octet_length(p_payload::text) > 2000 or coalesce((p_payload->>'money')::int, 0) not between 0 and 100000
+     or coalesce((p_payload->>'spirit')::int, 0) <> 0 or (select count(*) from jsonb_object_keys(coalesce(p_payload->'items', '{}'::jsonb))) > 10 then raise exception 'invalid_value'; end if;
+  if letter and btrim(coalesce(p_note, '')) = '' then raise exception 'invalid_value'; end if;
+  perform throttle_do('gift:' || a.id, 30, 3600);
+  insert into grants (target, payload, note, by_admin, gift_from, gift_by)
+    values (t.id, p_payload, left(coalesce(p_note, ''), case when letter then 500 else 200 end), '', a.display_name, a.id) returning id into n;
+  -- vD.04.2 우정 편지를 보내면 보낸 사람과 받는 사람이 서로 친구가 된다
+  if coalesce(p_payload->'items', '{}'::jsonb) ? 'friendship-letter' then
+    insert into friends (a, b) values (least(a.id, t.id), greatest(a.id, t.id)) on conflict do nothing;
+  end if;
+  return jsonb_build_object('ok', true, 'id', n, 'friend', coalesce(p_payload->'items', '{}'::jsonb) ? 'friendship-letter');
+end $$;
+
 -- ── 7) 버전 ───────────────────────────────────────────────────────
 create or replace function public.bry_status() returns jsonb language sql stable security definer set search_path = biryeong_private as $$
   select jsonb_build_object('ok', true, 'version', 'V.01', 'admin_code_set', exists (select 1 from admin_secret),

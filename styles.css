@@ -1023,3 +1023,6 @@ button,label,.panel-label,.codex-text strong{word-break:keep-all}
   .panel-head h2,.panel-head h3{word-break:keep-all}
   .toast-stack{width:min(380px,calc(100vw - 24px))}
 }
+
+/* V.01-12 서신 내용 칸 */
+.gift-note.letter-note { width: 100%; min-height: 8em; resize: vertical; font: inherit; line-height: 1.5; }

@@ -56,6 +56,12 @@
             window.dispatchEvent(new CustomEvent('biryeong:market-mail'));
             continue;
           }
+          if (p.letter) { // V.01-12 서신
+            const has = (Number(p.money) || 0) > 0 || Object.keys(items).length > 0;
+            api.grant({ money: Math.floor(Number(p.money) || 0), items, log: `✉ ${g.gift_from || '누군가'}님의 서신: “${g.note || ''}”${has ? ` (동봉: ${payloadText({ money: p.money, items })})` : ''}` });
+            toast('서신', `${g.gift_from || '누군가'}님의 서신이 왔다. (커뮤니티 → 우편함)`); App.ding?.('gift');
+            continue;
+          }
           const kind = g.gift_from ? `${g.gift_from}님의 선물` : '하사'; // vC.06 다른 사람이 보낸 선물
           if (Array.isArray(p.psychics) && p.psychics.length) api.adminEdit?.({ psychicsAdd: p.psychics }, g.gift_from || '관리자'); // vC.07.5 영능력 하사
           api.grant({ money: Math.floor(Number(p.money) || 0), spirit: Math.floor(Number(p.spirit) || 0), items, log: `${kind}을(를) 받았다. (${payloadText(p)})${g.note ? ` — ${g.note}` : ''}` });

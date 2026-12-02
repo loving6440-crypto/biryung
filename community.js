@@ -8,7 +8,7 @@
   const feedback = $('#communityFeedback');
   // vB.01: 지신성은 없앴다. 낮새들의 터 = 타임라인(예전 지신성 자리). 메모 · 댓글 · 대댓글 게시판은 쓰지 않는다.
   const headings = { social:'낮새들의 터', memos:'낮새들의 터', dm:'밤쥐들의 터', mail:'우편함' };
-  const explanations = { social:'낮새들이 소식을 나누는 타임라인입니다. 이름을 눌러 그 사람이 남긴 글을 모아볼 수 있습니다.', memos:'낮새들이 소식을 나누는 타임라인입니다. 이름을 눌러 그 사람이 남긴 글을 모아볼 수 있습니다.', mail:'지금까지 받은 서신입니다 — 관리자의 하사, 다른 학생이 보낸 선물, 관리자의 상태 고침. 받을 것은 접속해 있으면 저절로 들어옵니다(최근 90일).', dm:'밤의 밀담은 대화 당사자와 홈페이지 총괄 운영자만 열람할 수 있습니다. 운영자가 열람하면 그 사실이 감사 기록에 남습니다. 종단 간 암호화 대화는 아닙니다.' };
+  const explanations = { social:'낮새들이 소식을 나누는 타임라인입니다. 이름을 눌러 그 사람이 남긴 글을 모아볼 수 있습니다.', memos:'낮새들이 소식을 나누는 타임라인입니다. 이름을 눌러 그 사람이 남긴 글을 모아볼 수 있습니다.', mail:'지금까지 받은 서신입니다 — 다른 학생이 보낸 서신과 선물, 관리자의 하사와 상태 고침. 위에서 계정 ID로 찾아 서신을 보낼 수도 있습니다. 받을 것은 접속해 있으면 저절로 들어옵니다(최근 90일).', dm:'밤의 밀담은 대화 당사자와 홈페이지 총괄 운영자만 열람할 수 있습니다. 운영자가 열람하면 그 사실이 감사 기록에 남습니다. 종단 간 암호화 대화는 아닙니다.' };
   const errorText = { database_not_configured:'비령 전용 데이터베이스가 연결되지 않았습니다. Render의 DATABASE_URL을 설정하면 가입·게시글·대화가 활성화됩니다.',login_required:'로그인이 필요합니다.',invalid_username:'계정 ID는 영문 소문자·숫자·밑줄 3~24자로 입력해 주세요.',invalid_password:'비밀번호는 8~128자로 입력해 주세요.',invalid_display_name:'표시 이름은 1~40자로 입력해 주세요.',invalid_credentials:'아이디 또는 비밀번호가 올바르지 않습니다.',username_taken:'이미 사용 중인 계정 ID입니다.',invalid_profile:'프로필 입력값을 확인해 주세요.',invalid_post:'글은 1~500자로 작성해 주세요.',invalid_memo:'제목 또는 메모 글자 수를 확인해 주세요.',invalid_comment:'댓글은 1~1,200자로 작성해 주세요.',invalid_dm:'대화는 1~2,000자로 작성해 주세요.',too_many_requests:'요청이 너무 많습니다. 잠시 뒤 다시 시도해 주세요.',bad_origin:'보안 정책에 의해 차단되었습니다.',user_not_found:'해당 사용자를 찾을 수 없습니다.',not_found:'대상을 찾을 수 없거나 접근 권한이 없습니다.',internal_error:'일시적인 서버 오류가 발생했습니다.' };
   let tab='memos', me=null, authMode='login', loadedMe=false, socialRows=[], memoRows=[], activeMemo=null, activeThread=null, activeOther='', adminView=false, threads=[], dmTimer=null, initialDM=true;
   let busy=false, dmLastId=null, dmOldestId=null, syncedName=false;
@@ -231,14 +231,30 @@
   // vD.01 우편함 — 밀담(밤쥐들의 터)과 따로, 받은 서신(하사 · 선물 · 상태 고침)을 모아 본다
   async function renderMail(){addIntro(explanations.mail);
     if(!SERVER){content.append(empty('서버가 연결되어야 우편함을 쓸 수 있습니다.'));return;}
+    // V.01-12 서신 보내기 — 계정 ID로 찾아 접속하지 않은 사람에게도 서신(동봉 가능) · 선물을 보낸다
+    const send=h('div','community-letter-send');send.dataset.letterSend='';
+    const sIn=h('input');sIn.placeholder='받는 사람 계정 ID';sIn.maxLength=24;sIn.setAttribute('aria-label','받는 사람 계정 ID');sIn.dataset.letterTo='';
+    const sRes=h('div','community-dm-search-results');sRes.dataset.letterResults='';
+    const find=async()=>{sRes.replaceChildren();const q=sIn.value.trim().replace(/^@/,'');if(!q){sRes.append(h('p','community-warning','계정 ID를 입력하세요.'));return;}
+      try{const data=await api(`users?q=${encodeURIComponent(q)}`);const us=(data.users||[]).filter(u=>u.username!==me.username);if(!us.length){sRes.append(h('p','community-warning','검색 결과가 없습니다.'));return;}
+        for(const u of us){const row=h('div','community-letter-row');row.append(h('span','',`${u.display_name} · @${u.username}`),
+          button('✉ 서신','community-secondary',()=>{if(window.BiryeongParty?.openLetter)window.BiryeongParty.openLetter(u);else setFeedback('서신 창을 불러오지 못했습니다.');}),
+          button('선물','community-secondary',()=>{if(window.BiryeongParty?.openGift)window.BiryeongParty.openGift(u);else setFeedback('선물 창을 불러오지 못했습니다.');}));row.querySelectorAll('button').forEach((b,i)=>{b.dataset[i===0?'letterOpen':'letterGift']=u.username;});sRes.append(row);}
+      }catch(err){sRes.append(h('p','community-warning',err.message));}};
+    const sBtn=button('찾기','',find);sIn.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();find();}});
+    const sRow=h('div','community-dm-search');sRow.append(sIn,sBtn);
+    send.append(h('h3','','✉ 서신 보내기'),h('p','community-warning','접속하지 않은 사람에게도 보낼 수 있습니다. 받는 사람이 다음에 들어오면 우편함으로 받습니다. 글만 보내도 되고, 물건 · 냥을 동봉할 수 있습니다.'),sRow,sRes);
+    content.append(send);
+    const onSent=()=>{if(tab==='mail')render();};window.removeEventListener('biryeong:letter-sent',window.__bryLetterSent||(()=>{}));window.__bryLetterSent=onSent;window.addEventListener('biryeong:letter-sent',onSent);
     const list=h('div','community-mail-list');list.append(empty('우편함을 여는 중입니다.'));content.append(list);
     try{const r=await Auth.call('bry_mail_list');list.replaceChildren();
       if(!r.mail||!r.mail.length){list.append(empty('아직 받은 서신이 없습니다. 하사 · 선물 · 관리자의 소식이 여기에 남습니다.'));return;}
       for(const m of r.mail){const p=m.payload||{},card=h('article','community-card mail-card');card.dataset.mail=String(m.id);
-        const kind=m.gift_from?`${m.gift_from}님의 선물`:p.edit?'관리자 · 상태 고침':m.everyone?'모두에게 온 하사':'관리자의 하사';
+        const kind=p.letter?`${m.gift_from||'누군가'}님의 서신`:m.gift_from?`${m.gift_from}님의 선물`:p.edit?'관리자 · 상태 고침':m.everyone?'모두에게 온 하사':'관리자의 하사';
         const head=h('div','mail-head');head.append(h('b','',`✉ ${kind}`),h('time','',formatDate(m.created_at)));
-        card.append(head,h('p','community-card-body',(window.BiryeongServer&&window.BiryeongServer.payloadText)?window.BiryeongServer.payloadText(p):''));
-        if(m.note)card.append(h('p','mail-note',`“${m.note}”`));
+        if(p.letter){card.classList.add('letter-card');card.append(head);if(m.note){const body=h('p','mail-letter',m.note);body.style.whiteSpace='pre-wrap';card.append(body);}const hasEnc=(Number(p.money)||0)>0||Object.keys(p.items||{}).length>0;if(hasEnc&&window.BiryeongServer?.payloadText)card.append(h('p','community-card-body',`동봉: ${window.BiryeongServer.payloadText({money:p.money,items:p.items})}`));}
+        else{card.append(head,h('p','community-card-body',(window.BiryeongServer&&window.BiryeongServer.payloadText)?window.BiryeongServer.payloadText(p):''));
+        if(m.note)card.append(h('p','mail-note',`“${m.note}”`));}
         card.append(h('small','mail-state',m.claimed_at?`받음 · ${formatDate(m.claimed_at)}`:'아직 받지 않음 — 접속해 있으면 곧 들어온다'));list.append(card);}
     }catch(err){list.replaceChildren(empty(err.message));}
   }

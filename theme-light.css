@@ -753,6 +753,9 @@ html[data-theme="light"] .party-call-bell{border:1px solid rgba(54,158,97,0.6);b
 html[data-theme="light"] .party-call-bell:hover,html[data-theme="light"] .party-call-bell:focus-visible{background:#ddead9;outline:2px solid #2b8751}
 html[data-theme="light"] .community-feed-head{border-bottom:1px solid #7092a9}
 html[data-theme="light"] .community-week-head{color:#369e61;border-left:3px solid #369e61}
+html[data-theme="light"] .community-letter-send{border:1px solid rgba(41,135,80,0.28)}
+html[data-theme="light"] .community-letter-row{border-top:1px solid rgba(23,44,30,0.06)}
+html[data-theme="light"] .letter-card{border-color:rgba(41,135,80,0.45)}
 
 /* 손으로 고른 몇 가지 */
 html[data-theme="light"]{color-scheme:light}
