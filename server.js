@@ -60,6 +60,7 @@
             const has = (Number(p.money) || 0) > 0 || Object.keys(items).length > 0;
             api.grant({ money: Math.floor(Number(p.money) || 0), items, log: `✉ ${g.gift_from || '누군가'}님의 서신: “${g.note || ''}”${has ? ` (동봉: ${payloadText({ money: p.money, items })})` : ''}` });
             toast('서신', `${g.gift_from || '누군가'}님의 서신이 왔다. (커뮤니티 → 우편함)`); App.ding?.('gift');
+            if (items['friendship-letter']) toast('친구', `${g.gift_from}님과 친구가 됐다. (내 기록 → 친구 목록)`); // 서신에 동봉한 우정 편지도 친구가 된다
             continue;
           }
           const kind = g.gift_from ? `${g.gift_from}님의 선물` : '하사'; // vC.06 다른 사람이 보낸 선물

@@ -96,7 +96,7 @@
       const r = await call('bry_friends');
       const fs = r.friends || [];
       const intro = para('우정 편지를 보냈거나 받은 사람이 서로의 친구가 된다. 이름을 누르면 프로필이 보인다.');
-      if (!fs.length) { body.replaceChildren(intro, para('아직 친구가 없다. 매점에서 [우정 편지]를 사서 [접속자 확인하기 → 선물]로 보내 보자.'), btn('ghost-btn online-refresh', '새로고침', renderFriends)); return; }
+      if (!fs.length) { body.replaceChildren(intro, para('아직 친구가 없다. 매점에서 [우정 편지]를 사서 [접속자 확인하기 → 선물]로 보내거나, 우편함 [✉ 서신 보내기]에서 서신에 동봉해 보내 보자.'), btn('ghost-btn online-refresh', '새로고침', renderFriends)); return; }
       const list = h('ul', 'online-list friend-list'); list.dataset.friendList = '';
       for (const u of fs) {
         const li = h('li', `online-row${u.online ? ' is-online' : ''}`); li.dataset.friend = u.username;
@@ -170,7 +170,7 @@
         const gr = await call('bry_gift', { p_username: u.username, p_payload: letter ? { letter: true, money: m, items } : { money: m, items }, p_note: note.value.trim() });
         const what = [id ? `${api.itemName(id)} ×${n}` : '', m ? `${m}냥` : ''].filter(Boolean).join(' · ');
         api.grant({ log: letter ? `${u.display_name || u.username}에게 서신을 보냈다.${what ? ` (동봉: ${what})` : ''}` : `${u.display_name || u.username}에게 선물을 보냈다. (${what})` });
-        if (letter) { toast('서신', '서신을 보냈다. 받는 사람이 접속하면 우편함에 들어간다.'); Auth.pushSave?.(); App.renderStatus?.(); gift.d.close(); window.dispatchEvent(new CustomEvent('biryeong:letter-sent')); return; }
+        if (letter) { toast('서신', gr?.friend ? `우정 편지를 동봉한 서신을 보냈다. 이제 ${u.display_name || u.username}와(과) 친구다! (내 기록 → 친구 목록)` : '서신을 보냈다. 받는 사람이 접속하면 우편함에 들어간다.'); if (gr?.friend) window.dispatchEvent(new CustomEvent('biryeong:friends-changed')); Auth.pushSave?.(); App.renderStatus?.(); gift.d.close(); window.dispatchEvent(new CustomEvent('biryeong:letter-sent')); return; }
         toast('선물', gr?.friend ? `우정 편지를 보냈다. 이제 ${u.display_name || u.username}와(과) 친구다! (내 기록 → 친구 목록)` : '선물을 보냈다. 받는 사람이 다음에 우편함을 열면 들어간다.'); Auth.pushSave?.(); App.renderStatus?.(); gift.d.close();
       } catch (e) {
         if (id || m) api.grant({ items, money: m, log: letter ? '서신을 보내지 못해 동봉한 것을 되돌려 받았다.' : '선물을 보내지 못해 물건을 되돌려 받았다.' }); // 서버가 받지 않았으면 그대로 돌려놓는다
