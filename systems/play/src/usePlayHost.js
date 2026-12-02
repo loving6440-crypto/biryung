@@ -664,13 +664,16 @@ export function usePlayHost() {
       let p = cur; const got = [], left = []
       for (const [id, want0] of a.items ?? []) {
         let want = Math.max(0, Math.min(Math.floor(Number(want0) || 0), p.inventory?.[id] || 0)), done = 0
-        for (let i = 0; i < bagCount(p) && want > 0; i++) { const k = Math.min(want, bagRoom(bagContents(p, i), id)); if (k > 0) { const r = putInBag(p, i, id, k); if (!r.error) { p = r.player; want -= k; done += k } } }
+        // V.01 고른 가방이 있으면 그 가방에만 · 아니면 같은 물건이 이미 든 가방부터(개수가 합쳐진다)
+        const all = Array.from({ length: bagCount(p) }, (_, i) => i)
+        const order = Number.isInteger(a.bag) && a.bag >= 0 && a.bag < all.length ? [a.bag] : [...all.filter((i) => (bagContents(p, i)[id] || 0) > 0), ...all.filter((i) => !(bagContents(p, i)[id] > 0))]
+        for (const i of order) { if (want <= 0) break; const k = Math.min(want, bagRoom(bagContents(p, i), id)); if (k > 0) { const r = putInBag(p, i, id, k); if (!r.error) { p = r.player; want -= k; done += k } } }
         if (done) got.push(`${itemOf(id)?.name ?? id} ${done}개`)
         if (want) left.push(`${itemOf(id)?.name ?? id} ${want}개`)
       }
       if (!got.length) { notify(`가방에 칸이 모자란다. (가방 하나에 ${BAG_SLOTS}칸)`); return { error: '가방에 칸이 모자란다.' } }
       commit(p)
-      addLog(`가방에 ${got.join(', ')}를 넣었다.${left.length ? ` (칸이 모자라 ${left.join(', ')}는 소지품에 남았다)` : ''}`)
+      addLog(`가방${Number.isInteger(a.bag) ? ` ${a.bag + 1}` : ''}에 ${got.join(', ')}를 넣었다.${left.length ? ` (칸이 모자라 ${left.join(', ')}는 소지품에 남았다)` : ''}`)
       return { ok: true }
     }
     const r = a.type === 'put' ? putInBag(cur, a.bag, a.id, a.n) : a.type === 'take' ? takeFromBag(cur, a.bag, a.id, a.n) : { error: '알 수 없는 가방 동작' }
