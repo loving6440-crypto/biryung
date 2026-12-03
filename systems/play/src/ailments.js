@@ -130,8 +130,12 @@ export function chanceText(id) {
   for (const [label, key] of sites) { const hit = siteAilment({ id: key }).find(([x]) => x === id); if (hit) bits.push(`개척 ${label}: 채집 · 수렵 한 번에 ${hit[1]}%`) }
   if (id === 'gobul') bits.push('[한기] 든 채로 지면 30% · 호수에서 [한기] 든 채로 채집하면 +6%')
   if (id === 'geunyuk') bits.push('수련을 마칠 때 12% · 개척 행동을 끝까지 다 썼을 때 12%')
+  if (bits.length) bits.push('절제 1당 0.5%씩 덜 걸린다(절제 40이면 2할 덜)')
   return bits.join(' / ')
 }
+// V.01 절제가 높을수록 몸의 이상에 조금 덜 걸린다: 절제 1당 0.5%씩(곱으로) — 절제 40(최대)이면 2할 덜 걸린다
+export const CONTROL_RESIST = 0.005
+export const ailResist = (p) => Math.max(0.8, 1 - Math.max(0, Number(p?.stats?.control) || 0) * CONTROL_RESIST)
 /** 전투가 끝났다(혼자 · 개척 전투). lost: 졌나, hpFrac: 끝난 뒤 체력 비율. 반환 { player, got: [id] } */
 export function afterBattleAilment(player, enemy, { lost = false, hpFrac = 1 } = {}, rng = Math.random, now = Date.now()) {
   let p = player
@@ -140,9 +144,9 @@ export function afterBattleAilment(player, enemy, { lost = false, hpFrac = 1 } =
   const fam = ENEMY_AILMENT[enemy?.id] ?? null
   if (fam) {
     const chance = battleAilChance(fam, lost, hpFrac)
-    if (rng() < chance) { const st = AIL[fam].max > 1 ? (lost ? 2 : 1) : 1; p = addAilment(p, fam, now, st); got.push(fam) }
+    if (rng() < chance * ailResist(p)) { const st = AIL[fam].max > 1 ? (lost ? 2 : 1) : 1; p = addAilment(p, fam, now, st); got.push(fam) }
   }
-  if (lost && p.ailments?.hangi?.until > now && rng() < 0.3) { p = addAilment(p, 'gobul', now); got.push('gobul') }
+  if (lost && p.ailments?.hangi?.until > now && rng() < 0.3 * ailResist(p)) { p = addAilment(p, 'gobul', now); got.push('gobul') }
   return { player: p, got }
 }
 /** 개척에서 채집 · 수렵을 한 번 했다 */
@@ -152,14 +156,14 @@ export function huntAilment(player, site, { finished = false } = {}, rng = Math.
   for (const [id, pct] of siteAilment(site)) {
     let c = pct
     if (id === 'gobul' && p.ailments?.hangi?.until > now) c += 6
-    if (rng() * 100 < c) { p = addAilment(p, id, now); got.push(id) }
+    if (rng() * 100 < c * ailResist(p)) { p = addAilment(p, id, now); got.push(id) }
   }
-  if (finished && rng() < 0.12) { p = addAilment(p, 'geunyuk', now); got.push('geunyuk') }
+  if (finished && rng() < 0.12 * ailResist(p)) { p = addAilment(p, 'geunyuk', now); got.push('geunyuk') }
   return { player: p, got }
 }
 /** 수련을 마쳤다 · 다인 전투가 끝났다 */
 export function effortAilment(player, chance = 0.12, rng = Math.random, now = Date.now()) {
-  if (rng() >= chance) return { player, got: [] }
+  if (rng() >= chance * ailResist(player)) return { player, got: [] }
   return { player: addAilment(player, 'geunyuk', now), got: ['geunyuk'] }
 }
 export const gotText = (got, p, now = Date.now()) => got.map((id) => { const a = p.ailments?.[id]; const d = AIL[id]; return `몸에 이상이 생겼다: [${d.name}]${d.max > 1 && a ? ` ${a.stack}겹` : ''} — ${d.effect} (${leftText((a?.until ?? now) - now)})` })

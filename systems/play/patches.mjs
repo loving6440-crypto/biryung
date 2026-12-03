@@ -9,6 +9,8 @@ import { readFileSync } from 'node:fs'
  */
 import { VAULT_EDITS_D06 } from './vaultEdits.mjs' // V.01 보관고를 직접 고쳤던 것(D.06.7~18)을 끼워 넣기로
 export const SOURCE_PATCHES = [
+  // ── V.01 절제: 몸의 이상에 조금 덜 걸린다(ailments.js ailResist) ──
+  { file: 'game/constants.js', edits: [["    detail: '체력/영력/의지력의 활용이 효율적으로 변한다.',", "    detail: '체력/영력/의지력의 활용이 효율적으로 변한다. 몸의 이상(배드 스테이터스)에 걸릴 확률도 조금 줄어든다(절제 1당 0.5%).',"]] },
   // ── V.01 기숙사 잠 5시간 ──
   { file: 'game/progress.js', edits: [['export const SLEEP_MIN = 360', 'export const SLEEP_MIN = 300 // V.01 6시간 → 5시간']] },
   { file: 'ui/components/locations/Dormitory.jsx', edits: [['/** 기숙사 · 휴식: 6시간을 푹 잔다.', '/** 기숙사 · 휴식: 5시간을 푹 잔다.']] },
