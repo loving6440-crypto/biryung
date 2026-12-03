@@ -187,7 +187,7 @@ const RAW = [
   ITEM('ail-dizzy-tea', '솔방울 맑은차', 'K', [['pinecone', 2], ['lake-water', 1]], { cure: ['hyeongi'] }, '솔방울을 청화물에 우린 차. 솔 향이 빙빙 도는 머리를 붙잡아 준다.'),
   ITEM('ail-dizzy-candy', '잣 감초엿', 'K', [['licorice', 1], ['sugar', 2], ['nw-pine-oil', 1]], { cure: ['hyeongi'], mp: 20 }, '감초를 넣어 고은 엿에 잣기름을 둘렀다. 하나 물면 눈앞이 또렷해진다.'),
   // 살기
-  ITEM('ail-purge-charm', '살풀이 부적', 'W', [['hanji', 1], ['talisman-ink', 1], ['cinnabar', 1]], { cure: ['salgi'] }, '주사를 섞은 먹으로 살풀이 글자를 쓴 부적. 태우면 들러붙은 기운이 떨어진다.'),
+  ITEM('ail-purge-charm', '살풀이 부적', 'W', [['hanji', 1], ['cinnabar', 1], ['five-color-thread', 1]], { cure: ['salgi'] }, '주사로 살풀이 글자를 쓰고 오색실로 묶은 부적. 태우면 들러붙은 기운이 떨어진다.'),
   ITEM('ail-purge-cord', '살풀이 오색끈', 'W', [['five-color-thread', 1], ['nw-cinnabar-ink', 1], ['mugwort', 1]], { cure: ['salgi'], mp: 30 }, '오색실을 주묵에 적셔 쑥과 함께 꼬았다. 손목에 감으면 마음이 제자리로 돌아온다.'),
   // 옻독
   ITEM('ail-itch-wash', '쑥물 씻김물', 'K', [['mugwort', 2], ['lake-water', 1]], { cure: ['otdok'] }, '쑥을 진하게 우린 물. 가려운 살갗을 씻어 내면 붉은 기가 가라앉는다.'),
@@ -197,7 +197,7 @@ const RAW = [
   ITEM('ail-fungus-porridge', '감초 흰죽', 'K', [['rice', 1], ['licorice', 1], ['herb-decoction', 1]], { cure: ['gyundok'], hp: 30 }, '쌀을 약재 달임물에 오래 끓인 흰죽. 메스꺼운 속을 달래고 기운을 채운다.'),
   // 근육통
   ITEM('ail-moxa', '쑥뜸', 'W', [['mugwort', 3], ['charcoal', 1]], { cure: ['geunyuk'] }, '쑥을 뭉쳐 숯불로 뜸을 뜬다. 욱신거리던 자리가 노곤하게 풀린다.'),
-  ITEM('ail-dangwi-soup', '당귀 근육탕', 'K', [['dangwi', 1], ['herb-decoction', 1]], { cure: ['geunyuk'], hp: 20 }, '당귀를 약재 달임물에 고았다. 뭉친 근육 사이로 피가 다시 돈다.'),
+  ITEM('ail-dangwi-soup', '당귀 근육탕', 'K', [['dangwi', 1], ['herb-decoction', 1], ['arrowroot', 1]], { cure: ['geunyuk'], hp: 20 }, '당귀와 칡 뿌리를 약재 달임물에 고았다. 뭉친 근육 사이로 피가 다시 돈다.'),
   // 가벼운 이상 둘을 한 번에
   ITEM('ail-two-loofah', '수세미 감초 연고', 'W', [['loofah-fruit', 1], ['licorice', 1], ['soybean-oil', 1]], { cure: ['hwasang', 'otdok'] }, '수세미 즙과 감초를 콩기름에 갰다. 덴 곳에도 풀독 오른 곳에도 바른다.'),
   ITEM('ail-two-steam', '숯불 콩찜질', 'W', [['soybean', 2], ['cloth-scrap', 1], ['charcoal', 1]], { cure: ['hangi', 'geunyuk'] }, '숯불에 데운 콩 주머니. 찬 기운과 뭉친 근육을 함께 녹인다.'),
@@ -205,9 +205,9 @@ const RAW = [
   // 남은 시간 줄이기(두 가지씩)
   ITEM('ail-short-needle', '응급 사혈침', 'W', [['nail', 1], ['mugwort', 1]], { shorten: ['sadok', 'gyundok'] }, '못을 쑥불에 달궈 만든 침. 나쁜 피를 조금 빼내면 독이 빨리 빠진다.'),
   ITEM('ail-short-bind', '천 동여매기', 'W', [['cloth-scrap', 2]], { shorten: ['yeolsang', 'geunyuk'] }, '자투리 천을 길게 찢어 꽉 동여맸다. 임시방편이지만 꽤 듣는다.'),
-  ITEM('ail-short-towel', '청화물 찬 수건', 'W', [['cloth-scrap', 1], ['lake-water', 1]], { shorten: ['hwasang', 'otdok'] }, '찬 청화물에 적신 천. 화끈거리고 가려운 데에 얹어 둔다.'),
+  ITEM('ail-short-towel', '청화물 찬 수건', 'W', [['cloth-scrap', 1], ['lake-water', 1], ['water-moss', 1]], { shorten: ['hwasang', 'otdok'] }, '찬 청화물에 적신 천에 물이끼를 싸 넣었다. 화끈거리고 가려운 데에 얹어 둔다.'),
   ITEM('ail-short-warmer', '숯 손난로', 'W', [['small-pot', 1], ['charcoal', 1]], { shorten: ['hangi', 'gobul'] }, '작은 항아리에 숯불을 담아 손에 쥐는 난로.'),
-  ITEM('ail-short-burn', '부적 조각 태우기', 'W', [['charm-scrap', 2], ['hanji', 1]], { shorten: ['hyeongi', 'salgi'] }, '못 쓰게 된 부적 조각을 한지에 싸서 태운다. 연기를 쐬면 정신이 돌아온다.'),
+  ITEM('ail-short-burn', '부적 조각 태우기', 'W', [['charm-scrap', 2], ['charcoal', 1]], { shorten: ['hyeongi', 'salgi'] }, '못 쓰게 된 부적 조각을 숯불에 올려 태운다. 연기를 쐬면 정신이 돌아온다.'),
 ]
 const effText = (e) => [
   e.cure ? `${e.cure.map(ailLabel).join(' · ')} 완치` : '',

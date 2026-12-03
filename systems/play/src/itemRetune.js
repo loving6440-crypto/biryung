@@ -96,7 +96,7 @@ export const ITEM_TEXT_FIX = {
   'nw-sealed-godok': { effectText: '일행 전투 중에만: 5라운드 동안 적이 받는 모든 피해가 20% 늘어난다(보스에게도 듣는다).', addTags: [BATTLE_TAG] },
   godok: { effectText: '일행 추가전투 중에만: [보스]를 포함한 그 어떤 적이든 일격에 처치한다. 대신 함께 싸운 모두가 사흘 동안 저주에 걸린다. 본편 · 퇴마 실습에서는 쓸 수 없다. 클리어 업적에는 포함되지 않는다. (적의 영능력을 빼앗는 횟수에는 든다)', addTags: [BATTLE_TAG] },
   'yarn-doll': { addTags: [BATTLE_TAG] }, 'jaeaek-charm': { addTags: [BATTLE_TAG] },
-  'nw-mugwort-rope': { party: false, desc: '쑥대를 한지 띠에 꽂아 꼰 금줄. 몸에 둘러 두면 들이치는 기운이 반으로 꺾인다.' },
+  'nw-mugwort-rope': { party: false, desc: '쑥대를 노끈에 꽂아 꼰 금줄. 몸에 둘러 두면 들이치는 기운이 반으로 꺾인다.' },
   'nw-raccoon-tag': { desc: '벽조목 패에 봉인 가루로 너구리 발톱을 붙였다. 쥐고 있으면 날아드는 것이 한 번은 비껴 맞는다.' },
   'goblin-mask': { desc: "도깨비들이 '도깨비 대장이 쓰고 다닌다'고 평가하는 탈. 대장이라는 건 대체 누군지 알 수 없지만, 그것을 썼을 때 사람이 변하는 모습을 보면 꽤 호전적이다.", effectText: '착용 시 모든 공격력에 +200% 보정. 단, 돌발 확률이 50% 늘어나고, 일반 공격이 (호전/3)% 확률로 상대 대신 우리 편을 친다 — 나를 포함한 일행 가운데 하나(혼자면 나 자신). 맞은 사람의 체력은 1 아래로 내려가지 않는다.' },
   'hwatu-paulownia': { effectText: '장착자가 받는 모든 피해가 10%(올림) 줄어든다.' },

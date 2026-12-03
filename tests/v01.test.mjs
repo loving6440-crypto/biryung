@@ -74,7 +74,7 @@ test('V.01: 산출물은 소스에서 다시 만든 것 — 화면 묶음 · 도
   assert.ok(codex.includes('무구보관소에서 무구를 일반 강화(10~12)할 때 쓰는 재료(2·3·4개 필요).'));
   assert.ok(light.includes('.party-call-bell'), '일행 호출 종도 화이트 모드');
   const html = read('index.html');
-  assert.ok(!/\?v=D\.06/.test(html) && html.includes('?v=V.01-13'));
+  assert.ok(!/\?v=D\.06/.test(html) && html.includes('?v=V.01-14'));
 });
 
 test('V.01: 매점 판매가는 개척 터 레벨로 — 같은 터 같은 종류는 같은 값, 터가 어려울수록 비싸다', () => {
@@ -247,10 +247,10 @@ test('V.01: 본관 지하의 원래 게임 힌트(안내수칙 · 거대한 문)
   assert.ok(!t.includes('더 많은’사람을') && !t.includes('적당한 협업') && t.includes('함부로 마주할 수 있는 게 아니다.'));
 });
 
-test('V.01: 볍씨 주머니 N개 → 3dN(최대 3N)', async () => {
+test('V.01: 볍씨 주머니 N개 → Nd3(N ~ 3N)', async () => {
   const { applyPatches } = await import('../systems/play/patches.mjs');
   const t = applyPatches('systems/vault/modules/game/exploreActions.js', read('systems/vault/modules/game/exploreActions.js'));
-  assert.ok(t.includes('for (let i = 0; i < 3; i++) grains += die(o, rng) // V.01 3dN'));
+  assert.ok(t.includes('for (let i = 0; i < o; i++) grains += die(3, rng) // V.01 Nd3'));
 });
 
 test('V.01: 동아리 탈퇴 · 재가입 24시간(그동안 보상 못 받음) · 관리자 한마디 지우기', async () => {
@@ -340,4 +340,12 @@ test('V.01: 우편함에서 계정 ID로 찾아 서신(동봉 가능) 보내기'
   assert.ok(c.includes('window.BiryeongParty.openLetter(u)') && p.includes('openLetter: (u) => openGift(u, { letter: true })'));
   assert.ok(p.includes("letter ? { letter: true, money: m, items }") && s.includes('if (p.letter) {') && p.includes('우정 편지를 동봉한 서신을 보냈다') && s.includes('서신에 동봉한 우정 편지도 친구가 된다'));
   assert.ok(q.includes('case when letter then 500 else 200 end') && read('supabase/schema.sql').includes('case when letter then 500 else 200 end'));
+});
+
+test('V.01: 재료 조합이 겹치는 레시피 없음', async () => {
+  const { RECIPE_FIX } = await import('../systems/play/src/recipeFix.js');
+  assert.deepEqual(RECIPE_FIX['r-curse-doll'], [['fine-woodchip', 5], ['nail', 1]]);
+  const a = read('systems/play/src/ailments.js');
+  assert.ok(a.includes("[['dangwi', 1], ['herb-decoction', 1], ['arrowroot', 1]]") && a.includes("[['charm-scrap', 2], ['charcoal', 1]]"));
+  assert.ok(read('systems/play/src/reskin.js').includes("import { RECIPE_FIX } from './recipeFix.js'"));
 });

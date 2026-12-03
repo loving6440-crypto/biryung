@@ -75,6 +75,7 @@ import JOSA from '../../biryeong/josa-overrides.json'
 // tier: 1 바탕 · 2 바탕으로 만드는 완성품 · 3 상급 공정 / yield: 한 번에 나오는 수(usePlayHost 의 afterMake 가 더해 준다)
 import { RECIPES } from '@vault/game/crafting.js'
 import { COOK_RECIPES } from '@vault/game/cooking.js'
+import { RECIPE_FIX } from './recipeFix.js'
 import { HIKE_PATHS } from '@vault/game/hike.js'
 import { NEW_RECIPES, RECIPE_TIERS } from '../../biryeong/reskin.data.js'
 import { AIL_RECIPES, NURSE_STOCK } from './ailments.js'
@@ -87,6 +88,8 @@ COOK_RECIPES.push(...NEW_RECIPES.K.map(withNote))
 // vC.06 몸의 이상을 낫게 하는 물건 28가지(ailments.js) — 1단계: 완치 · 시간 줄이기 / 2단계: 완치 + 회복
 // vD.02 새 영물 5종의 전리품으로 만드는 물건
 for (const r of NEW_SPIRIT_RECIPES) RECIPES.push({ ...withNote(r), note: `${withNote(r).note} · 영물의 전리품` })
+// V.01 재료 조합이 다른 레시피와 겹치던 것 고침(쑥물 부적과 같은 한지 · 쑥 · 부적 먹물 → 금줄은 노끈으로 꼰다)
+for (const r of [...RECIPES, ...COOK_RECIPES]) if (RECIPE_FIX[r.id]) r.inputs = RECIPE_FIX[r.id].map((x) => [...x])
 for (const r of AIL_RECIPES) { const { place, ...rest } = r; (place === 'K' ? COOK_RECIPES : RECIPES).push({ ...withNote(rest), note: `${withNote(rest).note} · 몸의 이상` }) }
 
 // ── v1.3 본편 제작법 16개 — 처음엔 잠겨 있다(unlock). 퀘스트가 가르쳐 주거나 그 상대를 이기면 열린다(usePlayHost · patches.mjs). ──

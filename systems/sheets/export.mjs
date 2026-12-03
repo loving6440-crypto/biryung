@@ -15,6 +15,7 @@ const hunt = await imp('huntSites.js')
 ;(await import(join(ROOT, 'systems/play/src/huntLevels.js'))).remapHuntSites(hunt.HUNT_SITES, hunt.HUNT_PATHS, hunt.HUNT_SPECIES)
 const garden = await imp('garden.js')
 const R = await import(join(ROOT, 'systems/biryeong/reskin.data.js'))
+const { fixInputs } = await import(join(ROOT, 'systems/play/src/recipeFix.js')) // V.01 겹치던 레시피 고침
 const AIL = await import(join(ROOT, 'systems/play/src/ailments.js')) // vC.06 몸의 이상을 낫게 하는 물건
 const { ITEM_RETUNE, STORE_PRICES, applyTextFix, applyWorkbookItemEdits, NEW_STORE } = await import(join(ROOT, 'systems/play/src/itemRetune.js')) // vD.01 · vD.02.3 매점 값 · vD.03 글 맞추기
 const { LOST_FIND_CHANCE, LOST_FIND_ITEMS } = await import(join(ROOT, 'systems/play/src/lostFind.js')) // vD.04 탐사 중 분실물
@@ -30,7 +31,7 @@ const recipes = [
   ...R.STORY_RECIPES.map((r) => ({ ...r, place: r.place === 'K' ? '조리실' : '공작소', isNew: 'story' })),
   ...AIL.AIL_RECIPES.map((r) => ({ ...r, place: r.place === 'K' ? '조리실' : '공작소', isNew: 'ail' })),
   ...SPR.NEW_SPIRIT_RECIPES.map((r) => ({ ...r, place: '공작소', isNew: 'spirit' })),
-].map((r) => ({ ...r, tier: R.RECIPE_TIERS[r.id] ?? r.tier })).filter((r) => byId[r.result]?.price == null && !AIL.NURSE_STOCK.some((x) => x.id === r.result)) // vD.02.3 살 수 있는 물건은 제작법 없음
+].map(fixInputs).map((r) => ({ ...r, tier: R.RECIPE_TIERS[r.id] ?? r.tier })).filter((r) => byId[r.result]?.price == null && !AIL.NURSE_STOCK.some((x) => x.id === r.result)) // vD.02.3 살 수 있는 물건은 제작법 없음
 // v1.3 본편: 퀘스트가 주는 것 · 전리품 · 유품 무구
 globalThis.window = { BIRYEONG_TITLES: [] }
 new Function('window', readFileSync(join(ROOT, 'story-data.js'), 'utf8'))(globalThis.window)
