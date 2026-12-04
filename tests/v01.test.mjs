@@ -74,7 +74,7 @@ test('V.01: 산출물은 소스에서 다시 만든 것 — 화면 묶음 · 도
   assert.ok(codex.includes('무구보관소에서 무구를 일반 강화(10~12)할 때 쓰는 재료(2·3·4개 필요).'));
   assert.ok(light.includes('.party-call-bell'), '일행 호출 종도 화이트 모드');
   const html = read('index.html');
-  assert.ok(!/\?v=D\.06/.test(html) && html.includes('?v=V.01-16'));
+  assert.ok(!/\?v=D\.06/.test(html) && html.includes('?v=V.01-17'));
 });
 
 test('V.01: 매점 판매가는 개척 터 레벨로 — 같은 터 같은 종류는 같은 값, 터가 어려울수록 비싸다', () => {
@@ -365,4 +365,9 @@ test('V.01: 숯 99개 스탯 올리기는 20까지 · 계정당 10번', async ()
   assert.ok(h.includes('const CHARCOAL99_CAP = 20, CHARCOAL99_MAX = 10') && h.includes('charcoal99Used: used99 + 1'));
   const { applyPatches } = await import('../systems/play/patches.mjs');
   assert.ok(applyPatches('systems/vault/modules/ui/components/InventoryModal.jsx', read('systems/vault/modules/ui/components/InventoryModal.jsx')).includes('(player.stats?.[stat] ?? 0) >= 20'));
+});
+
+test('V.01: 상태 고치기 — 접속하지 않은 사람은 서버 기록에 바로 적는다', () => {
+  for (const f of ['supabase/v01_patch.sql', 'supabase/schema.sql']) assert.ok(read(f).includes("if t.last_seen < now() - interval '5 minutes' then") && read(f).includes("'direct', direct"));
+  assert.ok(read('server.js').includes('res?.direct ?'));
 });

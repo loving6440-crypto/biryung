@@ -263,7 +263,7 @@
       const s = await call('bry_admin_save', { p_username: u.username }); const g = s.game || {};
       const api = App.playApi(); const R = window.BIRYEONG_DATA?.rules || {};
       const AIL = api?.ailmentDefs?.() || [], PSY = api?.psychicDefs?.() || [];
-      editBox.hidden = false; editBox.replaceChildren(h('p', 'panel-label', `@${u.username} 상태 고치기 — 기록 ${when(s.updated_at)} 기준. 바꾼 칸만 보낸다. 그 학생이 접속해 있으면 25초 안에, 아니면 다음 접속 때 적용된다.`));
+      editBox.hidden = false; editBox.replaceChildren(h('p', 'panel-label', `@${u.username} 상태 고치기 — 기록 ${when(s.updated_at)} 기준. 바꾼 칸만 보낸다. 접속해 있지 않으면 육조 · 체력 · 의지력 · 영력은 서버 기록에 바로 적히고, 나머지는 다음 접속 때 우편함으로 들어간다. 접속해 있으면 몇 분 안에 적용된다.`));
       const form = h('form', 'admin-form server-form'); const grid = h('div', 'admin-grid'); const ins = {};
       const numIn = (key, label, val, min, max) => { const i = input('number', '', val ?? ''); i.min = min; i.max = max; i.dataset.orig = String(val ?? ''); ins[key] = i; grid.append(field(label, i)); };
       (R.statKeys || ['insight', 'aggression', 'endurance', 'control', 'agility', 'comprehension']).forEach((k) => numIn(`stat:${k}`, R.stats?.[k]?.label || k, Math.floor(g.stats?.[k] ?? 1), 1, 99));
@@ -302,8 +302,8 @@
         if (add.length) ed.psychicsAdd = add; if (rem.length) ed.psychicsRemove = rem;
         if (!Object.keys(ed).length) { toast('서버 관리', '바꾼 칸이 없다.'); return; }
         if (u.username === me && api?.adminEdit) { api.adminEdit(ed, '관리자(나)'); App.renderStatus?.(); Auth.pushSave?.(); toast('서버 관리', '내 상태를 바로 고쳤다.'); editBox.hidden = true; return; }
-        await call('bry_admin_edit', { p_username: u.username, p_edit: ed, p_note: note.value.trim() });
-        toast('서버 관리', `@${u.username}에게 고친 내용을 보냈다. 접속해 있으면 25초 안에 적용된다.`); editBox.hidden = true;
+        const res = await call('bry_admin_edit', { p_username: u.username, p_edit: ed, p_note: note.value.trim() });
+        toast('서버 관리', res?.direct ? `@${u.username}은(는) 접속해 있지 않아 서버 기록에 바로 적었다(육조 · 체력 · 의지력 · 영력). 나머지는 다음 접속 때 우편함으로 들어간다.` : `@${u.username}에게 고친 내용을 보냈다. 접속해 있으면 몇 분 안에, 아니면 다음 접속 때 우편함으로 적용된다.`); editBox.hidden = true;
       }));
       editBox.append(form); editBox.scrollIntoView({ block: 'nearest' });
     });

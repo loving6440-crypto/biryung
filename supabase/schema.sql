@@ -2783,6 +2783,41 @@ begin
   return jsonb_build_object('ok', true, 'id', n, 'friend', coalesce(p_payload->'items', '{}'::jsonb) ? 'friendship-letter');
 end $$;
 
+-- ── 14) 상태 고치기: 접속하지 않은 사람은 서버 기록에 바로 적는다(V.01-17) ────────
+-- 접속하지 않은 사람(최근 5분 안에 들어오지 않은 사람)은 육조 스탯 · 체력 · 의지력 · 최대치 · 영력을 서버 기록에 바로 적는다.
+-- 우편함에도 그대로 넣어 둔다(값을 '정해서' 넣는 것이라 두 번 들어가도 같다) — 쇠약 · 몸의 이상 · 영능력은 다음 접속 때 우편함으로 들어간다.
+create or replace function public.bry_admin_edit(p_token text, p_username text, p_edit jsonb, p_note text default '') returns jsonb
+  language plpgsql security definer set search_path = biryeong_private, public, extensions as $$
+declare a biryeong_private.accounts := adm(p_token); t biryeong_private.accounts; n bigint; g jsonb; k text; v int; direct boolean := false;
+begin
+  if p_edit is null or jsonb_typeof(p_edit) <> 'object' or octet_length(p_edit::text) > 4000 then raise exception 'invalid_value'; end if;
+  select * into t from accounts where username = lower(btrim(coalesce(p_username, '')));
+  if not found then raise exception 'user_not_found'; end if;
+  insert into grants (target, payload, note, by_admin) values (t.id, jsonb_build_object('edit', p_edit), left(coalesce(p_note, ''), 200), a.username) returning id into n;
+  if t.last_seen < now() - interval '5 minutes' then
+    select data -> 'game' into g from saves where account_id = t.id for update;
+    if g is not null then
+      if jsonb_typeof(p_edit -> 'stats') = 'object' then
+        for k in select jsonb_object_keys(p_edit -> 'stats') loop
+          if k in ('insight', 'aggression', 'endurance', 'control', 'agility', 'comprehension') and (p_edit -> 'stats' ->> k) ~ '^[0-9]+$' then
+            v := least(99, greatest(1, (p_edit -> 'stats' ->> k)::int));
+            g := jsonb_set(g, array['stats', k], to_jsonb(v), true);
+          end if;
+        end loop;
+      end if;
+      foreach k in array array['hpMax', 'mpMax', 'hp', 'mp', 'spirit'] loop
+        if (p_edit ->> k) ~ '^[0-9]+$' then g := jsonb_set(g, array[k], to_jsonb(least(99999, (p_edit ->> k)::int)), true); end if;
+      end loop;
+      if (g ->> 'hp') ~ '^[0-9.]+$' and (g ->> 'hpMax') ~ '^[0-9.]+$' and (g ->> 'hp')::numeric > (g ->> 'hpMax')::numeric then g := jsonb_set(g, '{hp}', g -> 'hpMax'); end if;
+      if (g ->> 'mp') ~ '^[0-9.]+$' and (g ->> 'mpMax') ~ '^[0-9.]+$' and (g ->> 'mp')::numeric > (g ->> 'mpMax')::numeric then g := jsonb_set(g, '{mp}', g -> 'mpMax'); end if;
+      update saves set data = jsonb_set(data, '{game}', g), updated_at = now() where account_id = t.id;
+      direct := true;
+    end if;
+  end if;
+  perform log(a, 'edit', t.username, p_edit::text);
+  return jsonb_build_object('id', n, 'direct', direct);
+end $$;
+
 -- ── 7) 버전 ───────────────────────────────────────────────────────
 create or replace function public.bry_status() returns jsonb language sql stable security definer set search_path = biryeong_private as $$
   select jsonb_build_object('ok', true, 'version', 'V.01', 'admin_code_set', exists (select 1 from admin_secret),
