@@ -55,7 +55,7 @@ export const ITEM_RETUNE = {
   'yarn-doll': { only: null, oncePerBattle: null, effect: { cureOneBs: 1 }, effectText: '나쁜 상태 하나를 골라 인형에 옮겨 푼다 — 전투 중 상태 이상 · 저주 · 속박 · 몸의 이상 (전투 중에도 쓸 수 있다)', battle: true, tags: ['완성품', '#몸의 이상', '#턴소모無'] },
   'jaeaek-charm': { only: null, oncePerBattle: null, effect: { cureOneBs: 2 }, effectText: '나쁜 상태를 둘까지 골라 한 번에 푼다 — 전투 중 상태 이상 · 저주 · 속박 · 몸의 이상 (전투 중에도 쓸 수 있다)', battle: true, tags: ['완성품', '#몸의 이상', '#부적', '#턴소모無'] },
   // ── vD.02.3 숯: 제작 재료 그대로 + 쓸 수도 있다 ──
-  charcoal: { effect: { trainUnder10: true }, effectText: '제작용 재료. 써도 된다 — 10 미만인 스탯 하나 +1 · 체력 −30 / 99개를 한 번에 쓰면 레벨과 상관없이 스탯 하나 +1 · 체력 −90 (전투 밖에서)' },
+  charcoal: { effect: { trainUnder10: true }, effectText: '제작용 재료. 써도 된다 — 10 미만인 스탯 하나 +1 · 체력 −30 / 99개를 한 번에 쓰면 20 미만인 스탯 하나 +1 · 체력 −90 — 계정당 10번까지 (전투 밖에서)' },
   // ── vD.02 조리실 음식: 대체로 'n분 동안' 기운이 드는 것으로(전투용 몇 가지는 그대로) ──
   'mushroom-stew': { effect: { hp: 10, timed: { kind: 'hpRegen', v: 2, min: 30 } }, effectText: '체력 +10 / 30분 동안 1분마다 체력 +2 (전투 밖에서)', battle: false },
   'king-mushroom-stew': { effect: { hp: 15, timed: { kind: 'hpRegen', v: 3, min: 30 } }, effectText: '체력 +15 / 30분 동안 1분마다 체력 +3 (전투 밖에서)', battle: false },

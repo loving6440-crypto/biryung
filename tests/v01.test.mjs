@@ -74,7 +74,7 @@ test('V.01: 산출물은 소스에서 다시 만든 것 — 화면 묶음 · 도
   assert.ok(codex.includes('무구보관소에서 무구를 일반 강화(10~12)할 때 쓰는 재료(2·3·4개 필요).'));
   assert.ok(light.includes('.party-call-bell'), '일행 호출 종도 화이트 모드');
   const html = read('index.html');
-  assert.ok(!/\?v=D\.06/.test(html) && html.includes('?v=V.01-15'));
+  assert.ok(!/\?v=D\.06/.test(html) && html.includes('?v=V.01-16'));
 });
 
 test('V.01: 매점 판매가는 개척 터 레벨로 — 같은 터 같은 종류는 같은 값, 터가 어려울수록 비싸다', () => {
@@ -358,4 +358,11 @@ test('V.01: 절제가 높으면 몸의 이상에 조금 덜 걸린다', async ()
   const seq = [0.115]; const rng = () => seq.shift() ?? 0.99;
   assert.equal(A.effortAilment({ stats: { control: 0 } }, 0.12, rng).got.length, 1);
   assert.equal(A.effortAilment({ stats: { control: 40 } }, 0.12, () => 0.115).got.length, 0);
+});
+
+test('V.01: 숯 99개 스탯 올리기는 20까지 · 계정당 10번', async () => {
+  const h = read('systems/play/src/usePlayHost.js');
+  assert.ok(h.includes('const CHARCOAL99_CAP = 20, CHARCOAL99_MAX = 10') && h.includes('charcoal99Used: used99 + 1'));
+  const { applyPatches } = await import('../systems/play/patches.mjs');
+  assert.ok(applyPatches('systems/vault/modules/ui/components/InventoryModal.jsx', read('systems/vault/modules/ui/components/InventoryModal.jsx')).includes('(player.stats?.[stat] ?? 0) >= 20'));
 });

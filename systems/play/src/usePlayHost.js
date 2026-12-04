@@ -80,6 +80,8 @@ const josa = (word, pair) => {
 function playerFromProfile(profile) {
   return syncCodex(createPlayer({ name: profile.name, age: Number.parseInt(profile.age, 10) || 17, grade: profileGrade(profile), avatar: null, stats: profile.stats, greeting: profile.intro ?? '' }))
 }
+// V.01 숯 99개로 스탯 올리기: 스탯 20까지 · 계정당 10번
+const CHARCOAL99_CAP = 20, CHARCOAL99_MAX = 10
 /** vD.02.3 학년은 프로필에서 고른 학년(1~3) — 나이와 상관없다(빠른년생 · 한 해 쉰 사람). 고른 적이 없으면 나이로 */
 export function profileGrade(profile) {
   const g = Number(profile?.grade)
@@ -752,11 +754,15 @@ export function usePlayHost() {
       const big = nWant >= 99 && (cur.inventory?.[id] || 0) >= 99
       const n = big ? 99 : 1, cost = big ? 90 : 30
       if (!ENH_STATS.includes(target) || (!big && (cur.stats?.[target] ?? 0) >= 10)) { notify(big ? '올릴 육조를 골라야 한다.' : '스탯이 10 미만인 육조를 골라야 한다. (99개를 한 번에 쓰면 10 이상도 된다)'); return }
+      // V.01 숯 99개: 스탯이 20 미만일 때만(20까지) · 계정당 10번까지
+      const used99 = Number(cur.charcoal99Used) || 0
+      if (big && used99 >= CHARCOAL99_MAX) { notify(`숯 99개로 스탯을 올리는 건 계정당 ${CHARCOAL99_MAX}번까지다. (이미 다 썼다)`); return }
+      if (big && (cur.stats?.[target] ?? 0) >= CHARCOAL99_CAP) { notify(`숯 99개로는 스탯을 ${CHARCOAL99_CAP}까지만 올릴 수 있다.`); return }
       if ((cur.hp || 0) <= cost) { notify(`사용하려면 체력이 ${cost}보다 많아야 한다.`); return }
       const inventory = { ...cur.inventory, [id]: cur.inventory[id] - n }
       if (inventory[id] <= 0) delete inventory[id]
-      commit({ ...cur, inventory, hp: cur.hp - cost, stats: { ...cur.stats, [target]: (cur.stats[target] ?? 0) + 1 } })
-      addLog(`숯을 ${n}개 사용했다. ${STAT_META[target].label} +1 / 체력 -${cost}.`)
+      commit({ ...cur, inventory, hp: cur.hp - cost, stats: { ...cur.stats, [target]: (cur.stats[target] ?? 0) + 1 }, ...(big ? { charcoal99Used: used99 + 1 } : {}) })
+      addLog(`숯을 ${n}개 사용했다. ${STAT_META[target].label} +1 / 체력 -${cost}.${big ? ` (숯 99개 사용 ${used99 + 1}/${CHARCOAL99_MAX}번)` : ''}`)
       return
     }
     if (e.randomProduct) {
