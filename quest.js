@@ -300,13 +300,15 @@
   const needsOf = (st) => (st.alt ? pickOf(st.alt) || st.n || [] : st.n || []);
   const actOf = (st) => (st.alt_a ? pickOf(st.alt_a) || st.a : st.a);
   const ruleOf = (st) => (Array.isArray(st.rule) ? st.rule[(flagOf(Object.keys(st.alt || {})[0]) || 1) - 1] : st.rule) || '';
+  // V.01-20 유품 무구 강화 수: 받은 유품 기록 + 지금 장착한 같은 무구(이미 강화된 것을 끼고 있어도 인정) 중 큰 것
+  const heirEnhNow = () => { const a = api(); const mine = a?.heirloomEnh?.() || 0; const worn = heir() && a?.equippedBase?.() === heir().weapon ? (a?.equippedEnh?.() || 0) : 0; return Math.max(mine, worn); };
   function needState(scene, st) {
     const q = Q();
     return needsOf(st).map((raw, i) => {
       const n = parseNeed(raw); let have = q.prog[i] || 0;
       if (n.calm && q.calm[scene.id]) have = n.count;
       if (n.type === 'equip') have = heir() && api()?.equippedBase() === heir().weapon ? 1 : 0;
-      if (n.type === 'heirlvl') have = (api()?.heirloomEnh?.() || 0) >= Number(n.arg) ? 1 : 0;
+      if (n.type === 'heirlvl') have = heirEnhNow() >= Number(n.arg) ? 1 : 0;
       if (n.type === 'tutorial') have = Math.min(n.count, api()?.tutorialCount?.() || 0);
       // vD.03 지참: 소지품에 그만큼 있으면 된다(단계를 마칠 때 한 번만 빠진다 — 이미 낸 적이 있으면 다시 내지 않는다)
       if (n.type === 'bring') have = claims().claimed[`bring:${scene.id}.${q.step}`] ? n.count : Math.min(n.count, countOf(n.id));
@@ -333,7 +335,7 @@
     const name = n.id ? itemName(n.id) : '';
     if (n.type === 'make') return `「${name}」 직접 만들기${n.count > 1 ? ` ${Math.min(n.have, n.count)}/${n.count}` : ''}`;
     if (n.type === 'equip') return heir() ? `「${itemName(heir().weapon)}」 장착하기 — 소지품에서` : '유품 무구 장착하기';
-    if (n.type === 'heirlvl') return `유품 무구 ${n.arg}강 이상 — 뒷산 무구보관소에서 강화 (지금 ${api()?.heirloomEnh?.() || 0}강)`;
+    if (n.type === 'heirlvl') return `유품 무구 ${n.arg}강 이상 — 뒷산 무구보관소에서 강화 (지금 ${heirEnhNow()}강)`;
     if (n.type === 'tutorial') return `[전투 안내] ${Math.min(n.have, n.count)} / ${n.count}단계`;
     if (n.type === 'inspect') return `소지품에서 「${name}」 조사하기`;
     if (n.type === 'bring') return `「${name}」 ${n.count}개 지니기 (지금 ${Math.min(n.have, n.count)}/${n.count})`;

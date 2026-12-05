@@ -55,7 +55,7 @@ import { bridge } from './bridge.js'
 import { makeStoryEnemy, dropOf, bossRecipes, STORY_FOES } from './storyBoss.js'
 import { saveBossSlot as __saveBossSlot } from '@vault/game/bossSlots.js'
 import { STORY_ITEMS, STORY_RECIPES } from '../../biryeong/reskin.data.js'
-import { baseIdOf, enhTotal } from '@vault/game/items.js'
+import { baseIdOf, enhTotal, specialEnhOf } from '@vault/game/items.js'
 import { notePsyBattle, psyCheck, psyProgressOf } from './psyUnlock.js' // V.01 영능력 얻는 방법
 
 const LOG_MAX = 80
@@ -1253,6 +1253,8 @@ const openTierNow = () => Math.max(1, Math.min(10, Number(globalThis.BiryeongQue
     canAdd: (items) => canAddInventory(playerRef.current?.inventory || {}, items), equippedIds: () => Object.values(equipOf(playerRef.current) || {}).filter(Boolean), equippedBase: () => baseIdOf(equipOf(playerRef.current).weapon ?? '') || null,
     tutorialCount: () => Object.keys(playerRef.current?.tutorialDone ?? {}).length, // 본편: [전투 안내] 몇 단계까지 마쳤나
     heirloomEnh: () => { const cur = playerRef.current; const id = cur?.heirloomWeapon; return id ? enhTotal(cur, id) : 0 }, // 본편: 유품 무구 강화 수
+    // V.01-20 지금 장착한 무구의 강화 수(일반 강화 + 특수 강화 1) — 이미 강화된 유품 무구를 끼고 있으면 본편이 바로 이어진다
+    equippedEnh: () => { const cur = playerRef.current; const id = cur && equipOf(cur)?.weapon; return id ? enhTotal(cur, id) + (specialEnhOf(cur, id) ? 1 : 0) : 0 },
         take, giveHeirloom, unlockRecipes, equip, heirloomWeapon: () => { const cur = playerRef.current; const id = cur?.heirloomWeapon; return id && (cur.inventory?.[id] || equipOf(cur).weapon === id) ? id : null }, knows: (id) => !!playerRef.current?.storyRecipes?.[id],
     storyDex: () => ({
       items: STORY_ITEMS.map((it) => ({ id: it.id, name: it.name, kind: it.kind, tags: it.tags ?? [], text: it.effectText || '', desc: it.desc, have: countOfId(it.id) })),

@@ -74,7 +74,7 @@ test('V.01: 산출물은 소스에서 다시 만든 것 — 화면 묶음 · 도
   assert.ok(codex.includes('무구보관소에서 무구를 일반 강화(10~12)할 때 쓰는 재료(2·3·4개 필요).'));
   assert.ok(light.includes('.party-call-bell'), '일행 호출 종도 화이트 모드');
   const html = read('index.html');
-  assert.ok(!/\?v=D\.06/.test(html) && html.includes('?v=V.01-18'));
+  assert.ok(!/\?v=D\.06/.test(html) && html.includes('?v=V.01-20'));
 });
 
 test('V.01: 매점 판매가는 개척 터 레벨로 — 같은 터 같은 종류는 같은 값, 터가 어려울수록 비싸다', () => {
@@ -145,9 +145,9 @@ test('V.01: 모바일 · 컴퓨터 기록 맞추기 — 다른 기기가 올린 
   assert.ok(sql.includes("return jsonb_build_object('ok', false, 'conflict', true, 'updated_at', cur.updated_at, 'device', cur.data ->> 'syncDevice')"));
   assert.ok(read('supabase/schema.sql').trimEnd().endsWith(sql.trimEnd()));
   assert.ok(auth.includes('args.p_base = meta.at') && auth.includes("e.code === 'schema_missing' && args.p_base"), '기준 시각을 보내고, 서버가 아직이면 예전처럼');
-  assert.ok(!auth.includes('if (!opt.force && meta.at && !touchedSince(id)) return false;'), 'V.01-18 켜 두기만 한 화면도 올린다(서버가 base 로 막는다)');
+  assert.ok(!auth.includes('if (!opt.force && meta.at && !touchedSince(id)) return false;'), 'V.01-20 켜 두기만 한 화면도 올린다(서버가 base 로 막는다)');
   assert.ok(auth.includes('setInterval(() => { if (!document.hidden) checkOther(); }, 20000)') && auth.includes("window.addEventListener('focus', () => checkOther())"));
-  assert.ok(auth.includes('void local; void ask;'), 'V.01-18 들어올 때 서버 기록이 바뀌었으면 묻지 않고 받는다');
+  assert.ok(auth.includes('void local; void ask;'), 'V.01-20 들어올 때 서버 기록이 바뀌었으면 묻지 않고 받는다');
   assert.ok(auth.includes('leaving = true; location.reload();'), '받아 새로고침할 때 닫히는 화면이 옛 기록을 올리지 못한다');
 });
 
@@ -377,4 +377,10 @@ test('V.01: 서버가 원본 — 자주 올리고, 다른 기기 기록은 묻�
   assert.ok(a.includes('const PUSH_GAP = 10000') && a.includes('BroadcastChannel(`biryeong-tab:${id}`)') && a.includes('const stashLocal'));
   assert.ok(!a.includes('[취소] 이 기기의 기록을 서버에 덮어쓴다') && !a.includes('[취소] 이 기기의 기록을 남기고 서버에 덮어쓴다'));
   assert.ok(read('systems/play/src/store.js').includes('frozen?.()') && read('app.js').includes('Auth.frozen?.()') && read('server.js').includes('Auth.frozen?.()'));
+});
+
+test('V.01: 이미 강화된 유품 무구를 끼고 있으면 2장 강화 단계가 바로 이어진다', () => {
+  const q = read('quest.js'), h = read('systems/play/src/usePlayHost.js');
+  assert.ok(q.includes('const heirEnhNow = ') && q.includes("if (n.type === 'heirlvl') have = heirEnhNow() >= Number(n.arg) ? 1 : 0;"));
+  assert.ok(h.includes('equippedEnh: () =>'));
 });
