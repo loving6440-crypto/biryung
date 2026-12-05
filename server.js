@@ -27,7 +27,7 @@
   const baseText = dispatchText?.textContent || '', baseBadge = dispatchBadge?.textContent || '';
   let polling = false;
   async function poll() {
-    if (!live() || polling || document.hidden) return;
+    if (!live() || polling || document.hidden || Auth.frozen?.()) return; // V.01-18 멈춘 창은 우편함을 받지 않는다(받은 것이 날아가지 않게)
     polling = true;
     try {
       const box = await call('bry_inbox');

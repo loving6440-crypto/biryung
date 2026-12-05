@@ -118,7 +118,8 @@
   function pullPlay() { const latest = readStored(); for (const k of PLAY_KEYS) { if (k in latest) save[k] = latest[k]; else delete save[k]; } }
   function persist() {
     pullPlay();
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); }
+    if (Auth.frozen?.()) return; // V.01-18 멈춘 창은 적지 않는다
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); Auth.markDirty?.(); }
     catch (_) { if (!saveWarned) { saveWarned = true; toast('저장 실패', '이 브라우저에 기록을 저장할 수 없습니다. 사진이 너무 크거나 저장 공간이 막혀 있을 수 있습니다.'); } }
   }
   const profile = () => save.profile;

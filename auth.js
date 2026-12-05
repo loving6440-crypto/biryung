@@ -81,7 +81,7 @@
   const token = (id = session()) => (SERVER && id ? get(TOKEN_KEY(id)) : null);
   // vC.01 부하 줄이기: 「마지막으로 적은 시각(savedAt)」만 바뀐 기록은 같은 기록으로 본다 — 가만히 켜 둔 화면이 20초마다 통째로 올리지 않게.
   const sig = (text0) => { const text = String(text0).replace(/"savedAt":\d+/g, '"savedAt":0'); let x = 5381; for (let i = 0; i < text.length; i++) x = ((x << 5) + x + text.charCodeAt(i)) | 0; return `${text.length}:${x}`; };
-  let lastPush = 0; const PUSH_GAP = 40000; // V.01 서버를 본 기록으로: 무언가 한 뒤 40초 안에는 서버에 올라간다(바뀐 것이 없으면 보내지 않는다 · 화면을 닫거나 가릴 때는 곧바로)
+  let lastPush = 0; const PUSH_GAP = 10000; // V.01-18 서버가 원본: 무언가 하면 3초 뒤 · 많아야 10초에 한 번 서버에 올린다(바뀐 것이 없으면 보내지 않는다 · 화면을 닫거나 가릴 때는 곧바로)
   let memSave = null; // V.01 이 브라우저 저장소가 꽉 차서 못 적었을 때 서버로 보낼 기록(메모리)
   const cloudMeta = (id) => { try { return JSON.parse(get(CLOUD_KEY(id)) || '{}') || {}; } catch (_) { return {}; } };
   // 서버에서 받은 기록은 '대기 칸'에 두었다가 다음 번 화면을 열 때 맨 먼저 옮긴다(열려 있던 화면이 닫히며 옛 기록으로 덮어쓰지 못하게).
@@ -107,20 +107,20 @@
   }, { passive: true, capture: true }));
   let noBase = false; // 서버에 아직 V.01 SQL 이 없으면 예전처럼 보낸다
   /* 기록 올리기: 이 브라우저의 기록이 마지막으로 맞춘 것과 다르면 서버에 올린다. */
-  let pushing = false, retryN = 0, retryT = 0, dirtyT = 0;
+  let pushing = false, pushAgain = false, retryN = 0, retryT = 0, dirtyT = 0, gapT = 0, failN = 0;
   /* V.01 무언가 바뀌었다(store.js 가 적을 때마다 부른다) → 잠깐 모았다가 서버에 올린다. text: 브라우저 저장소에 못 적은 기록 */
   function markDirty(text) {
     if (typeof text === 'string') memSave = text;
     clearTimeout(dirtyT);
-    dirtyT = setTimeout(() => { if (!document.hidden) pushSave({ paced: true }); else pushSave({ keepalive: true }); }, 8000);
+    dirtyT = setTimeout(() => { if (!document.hidden) pushSave({ paced: true }); else pushSave({ keepalive: true }); }, 3000);
   }
   async function pushSave(opt = {}) {
-    const id = session(), t = token(id); if (!t || pushing || syncing || leaving) return false;
-    if (opt.paced && Date.now() - lastPush < PUSH_GAP) return false;
+    const id = session(), t = token(id); if (!t || syncing || leaving) return false;
+    if (pushing) { pushAgain = true; return false; } // V.01-18 올리는 중이면 끝난 뒤 한 번 더
+    if (opt.paced && Date.now() - lastPush < PUSH_GAP) { clearTimeout(gapT); gapT = setTimeout(() => pushSave({ paced: true }), PUSH_GAP - (Date.now() - lastPush) + 50); return false; }
     const local = memSave ?? get(saveKey(id)); if (local == null) return false;
     const meta = cloudMeta(id), s = sig(local); if (meta.sig === s && !opt.force) return false;
-    // V.01 마지막으로 맞춘 뒤 이 기기에서 직접 한 것이 없으면(켜 두기만 한 화면) 올리지 않는다 — 다른 기기에서 한 것을 덮지 않게
-    if (!opt.force && meta.at && !touchedSince(id)) return false;
+    // V.01-18 켜 두기만 한 화면도 올린다 — 다른 기기가 그 사이 올렸다면 서버가 base 로 막아 주고, 이 기기는 서버 것을 받아 온다
     let data; try { data = JSON.parse(local); } catch (_) { return false; }
     if (!hasProfile(data)) return false; // V.01 프로필이 없는 빈 기록은 올리지 않는다(진행한 기록을 덮지 않게)
     data.syncDevice = deviceId();
@@ -145,32 +145,40 @@
         return false; // 화면을 닫거나 가릴 때는 덮어쓰지 않는다 — 다음에 열 때 맞춘다
       }
       if (!r || r.ok === false) return false; // blank_save 등: 서버가 받지 않았다
-      writeMeta(id, { at: r.updated_at, sig: s, ph }); if (memSave === local) memSave = null; retryN = 0; return true;
+      writeMeta(id, { at: r.updated_at, sig: s, ph }); if (memSave === local) memSave = null; retryN = 0; if (failN >= 2) netState(true); failN = 0; return true;
     }
     catch (e) {
+      failN++; if (failN === 2) netState(false);
       if (e.code === 'save_too_large' && !pushSave.warned) { pushSave.warned = true; console.warn('[비령]', e.message); }
       else if (!opt.keepalive && retryN < 6) { retryN++; clearTimeout(retryT); retryT = setTimeout(() => pushSave({ force: opt.force }), 5000 * 2 ** retryN); } // V.01 서버가 잠깐 답하지 않으면 10초 · 20초 · 40초 … 뒤에 다시
       return false;
     }
-    finally { pushing = false; }
+    finally { pushing = false; if (pushAgain) { pushAgain = false; setTimeout(() => pushSave({ keepalive: document.hidden }), 300); } }
   }
+  /* V.01-18 서버와 연결이 끊기면 화면 위에 알린다(되돌아오면 지운다) */
+  function netState(ok) {
+    let el = document.getElementById('bry-net');
+    if (ok) { el?.remove(); window.BiryeongApp?.toast?.('서버', '서버와 다시 이어졌다. 기록을 올렸다.'); return; }
+    if (el) return;
+    el = document.createElement('div'); el.id = 'bry-net'; el.setAttribute('role', 'status');
+    el.textContent = '서버와 연결이 고르지 않다 — 기록을 올리지 못하고 있다. 잠시 뒤 다시 올린다. 화면을 닫지 말아 주세요.';
+    el.style.cssText = 'position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:9999;max-width:92vw;padding:8px 14px;border-radius:12px;background:#5a2a22;color:#fff;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.35)';
+    document.body.append(el);
+  }
+  /* V.01-18 다른 기기 기록으로 바꿔 받을 때, 이 기기에서 아직 못 올린 기록은 버리지 않고 이 브라우저에 따로 남긴다(복구용) */
+  const stashLocal = (id) => { const local = get(saveKey(id)); if (local != null && sig(local) !== cloudMeta(id).sig) set(`biryeong-unsynced:${id}`, JSON.stringify({ at: Date.now(), data: local })); };
   /* 다른 기기가 올린 기록이 있다 → 받아 오거나(이 기기에서 한 것이 없을 때) 묻는다 */
   let syncing = false, leaving = false; // leaving: 다른 기기 기록을 받아 새로고침하는 중 — 닫히는 화면이 옛 기록을 올리지 못하게
   async function resolveOther(id, t, when0) {
     if (syncing) return; syncing = true;
     try {
       const local = get(saveKey(id)), meta = cloudMeta(id);
-      const dirty = local != null && sig(local) !== meta.sig;
-      if (dirty && touchedSince(id)) {
-        const when = new Date(when0 || Date.now()).toLocaleString('ko-KR');
-        if (!window.confirm(`다른 기기(모바일 · 컴퓨터)에서 저장한 기록이 있습니다. (${when})\n\n[확인] 다른 기기의 기록을 불러온다\n[취소] 이 기기의 기록을 남기고 서버에 덮어쓴다`)) {
-          syncing = false; await pushSave({ force: true }); return;
-        }
-      }
+      void local; void meta; void when0; // V.01-18 서버가 원본: 묻지 않고 서버(다른 기기가 올린) 기록을 받는다
       const full = await rpc('bry_save_get', { p_token: t, p_meta: false });
       if (!full || !full.data) return;
       if (!hasProfile(full.data) && localHasProfile(id)) { syncing = false; await pushSave({ force: true }); return; } // V.01 서버 것이 빈 기록이면 이 기기의 진행 기록을 지킨다(되살린다)
       const text = JSON.stringify(full.data);
+      stashLocal(id);
       set(PENDING_KEY(id), text); writeMeta(id, { at: full.updated_at, sig: sig(text), ph: sig(String(full.data?.profile?.photo || '')) });
       try { sessionStorage.setItem('biryeong-synced-notice', '1'); } catch (_) { /* 무시 */ }
       leaving = true; location.reload();
@@ -195,16 +203,12 @@
     if (!m || !m.updated_at) return 'none';
     if (m.updated_at === meta.at) return 'kept';
     if (m.device && m.device === deviceId() && meta.at) { writeMeta(id, { ...meta, at: m.updated_at }); return 'kept'; }
-    const dirty = local != null && sig(local) !== meta.sig;
-    // V.01 들어올 때: 이 기기 기록이 바뀌어 있어도, 마지막으로 맞춘 뒤 이 기기에서 직접 한 것이 없으면 다른 기기 기록을 받는다
-    if (dirty && (ask || touchedSince(id))) {
-      const when = new Date(m.updated_at).toLocaleString('ko-KR');
-      if (!window.confirm(`서버에 다른 기기(모바일 · 컴퓨터)에서 저장한 기록이 있습니다. (${when})\n\n[확인] 서버의 기록을 불러온다\n[취소] 이 기기의 기록을 서버에 덮어쓴다`)) { setTimeout(() => pushSave({ force: true }), 1500); return 'kept'; }
-    }
+    void local; void ask; // V.01-18 서버가 원본: 서버 기록이 바뀌었으면 묻지 않고 서버 것을 받는다(이 기기의 못 올린 기록은 따로 남긴다)
     const full = await rpc('bry_save_get', { p_token: t, p_meta: false });
     if (!full || !full.data) return 'none';
     if (!hasProfile(full.data) && localHasProfile(id)) { setTimeout(() => pushSave({ force: true }), 1500); return 'kept'; } // V.01 빈 기록으로 덮지 않는다
     const text = JSON.stringify(full.data);
+    stashLocal(id);
     set(PENDING_KEY(id), text); writeMeta(id, { at: full.updated_at, sig: sig(text), ph: sig(String(full.data?.profile?.photo || '')) }); // vD.04.3 받은 사진은 다시 올리지 않는다
     return 'pulled';
   }
@@ -315,13 +319,31 @@
       if (e.code === 'banned') { window.alert(ERR.banned); del(TOKEN_KEY(id)); del(SES_KEY); location.reload(); return; }
       if (e.code === 'login_required') { del(TOKEN_KEY(id)); del(SES_KEY); location.reload(); return; }
     }
-    setInterval(() => { if (!document.hidden && !idle()) pushSave({ paced: true }); }, 20000); // vD.04.3 자리를 비운 동안엔 올리지 않는다(돌아오거나 화면을 가리면 올린다)
-    setInterval(() => { if (!document.hidden && !idle()) checkOther(); }, 60000); // V.01 다른 기기가 올린 기록이 있는지(시각만) 1분마다
+    setInterval(() => { if (!document.hidden) pushSave({ paced: true }); }, 15000); // V.01-18 자리를 비워도 바뀐 것이 있으면 올린다 // vD.04.3 자리를 비운 동안엔 올리지 않는다(돌아오거나 화면을 가리면 올린다)
+    setInterval(() => { if (!document.hidden) checkOther(); }, 20000); // V.01-18 다른 기기가 올린 기록이 있는지(시각만) 20초마다
     window.addEventListener('biryeong:active', () => { checkOther(); pushSave({ paced: true }); });
     document.addEventListener('visibilitychange', () => { if (document.hidden) pushSave({ keepalive: true }); else checkOther(); }); // V.01 다시 보면 곧바로 맞춘다
     window.addEventListener('focus', () => checkOther());
     window.addEventListener('pagehide', () => { pushSave({ keepalive: true }); });
-    setTimeout(pushSave, 4000);
+    setTimeout(pushSave, 2500);
+    // V.01-18 같은 브라우저의 다른 창(탭)에서 비령을 열면 이 창은 멈춘다 — 두 창이 서로의 기록을 덮지 않게
+    try {
+      const bc = new BroadcastChannel(`biryeong-tab:${id}`), me = `${Date.now()}${Math.random()}`;
+      bc.onmessage = (ev) => {
+        if (ev.data?.hello && ev.data.hello !== me && !leaving) {
+          pushSave({ force: false }).finally(() => {
+            leaving = true;
+            const el = document.createElement('div'); el.id = 'bry-tab-lock';
+            el.style.cssText = 'position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;background:rgba(10,8,6,.88);color:#f3ead8;padding:24px;text-align:center;font-size:15px;line-height:1.6';
+            el.innerHTML = '<div><p>다른 창에서 비령을 열었다.<br>기록이 서로 덮이지 않도록 이 창은 멈췄다.</p><button type="button" style="margin-top:12px;padding:8px 16px;border-radius:10px">이 창에서 계속하기</button></div>';
+            el.querySelector('button').onclick = () => location.reload();
+            document.body.append(el);
+          });
+        }
+      };
+      bc.postMessage({ hello: me });
+    } catch (_) { /* 오래된 브라우저 */ }
+    window.addEventListener('online', () => pushSave({ force: false }));
     // V.01 다른 기기 기록을 받아 새로고침했으면 한 줄 알린다
     try { if (sessionStorage.getItem('biryeong-synced-notice')) { sessionStorage.removeItem('biryeong-synced-notice'); setTimeout(() => window.BiryeongApp?.toast?.('기록 맞춤', '다른 기기(모바일 · 컴퓨터)에서 진행한 기록을 불러왔다.'), 1500); } } catch (_) { /* 무시 */ }
   }
@@ -377,7 +399,7 @@
       // 나가기 전에 기록을 한 번 올리고, 서버의 표를 지운다(최대 3초 기다린다).
       Promise.race([pushSave().then(() => rpc('bry_logout', { p_token: t })).catch(() => null), new Promise((r) => setTimeout(r, 3000))]).then(() => { del(TOKEN_KEY(id)); done(); });
     },
-    server: SERVER, token, rpc, errorText, pushSave, markDirty,
+    server: SERVER, token, rpc, errorText, pushSave, markDirty, frozen: () => leaving,
     call: (name, args = {}) => rpc(name, { p_token: token(), ...args }), // 로그인한 계정으로 서버 함수를 부른다
     list: () => Object.values(readAcc().users).map((u) => { const raw = get(saveKey(u.id)); let name = ''; try { name = (raw && JSON.parse(raw)?.profile?.name) || ''; } catch (_) { /* 기록이 깨졌으면 이름 없이 */ } return { id: u.id, name, createdAt: u.createdAt, admin: !!u.admin, hasSave: !!raw }; }),
     resetPassword(id, pw) { const acc = readAcc(); const u = acc.users[id]; if (!u || !Auth.isAdmin()) return false; if (String(pw).length < 4) return false; u.salt = newSalt(); u.hash = hashPw(u.salt, pw); return writeAcc(acc); },

@@ -22,6 +22,7 @@ export function writeHost(patch) {
   const latest = readSave()
   const next = { ...latest }
   for (const k of HOST_KEYS) if (k in patch) next[k] = patch[k]
+  if (window.BiryeongAuth?.frozen?.()) return false // V.01-18 다른 창이 열려 멈춘 창 · 서버 기록을 받아 새로고침하는 중에는 적지 않는다
   const text = JSON.stringify(next)
   try {
     localStorage.setItem(saveKey(), text)
