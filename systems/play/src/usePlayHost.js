@@ -650,6 +650,21 @@ export function usePlayHost() {
     commit(r.player); addLog(`가방${bagCount(r.player) > 1 ? ` ${i + 1}` : ''}에 「#${bagName(r.player, i)}」 이름을 붙였다.`); persist()
     return { ok: true }
   }
+  // V.01-23 보스전 가져갈 아이템: 소지품에 모자란 만큼 가방에서 꺼낸다(성공하면 { ok }, 칸이 모자라면 { error })
+  globalThis.BiryeongBagPull = (want = {}) => {
+    let p = playerRef.current; const got = []
+    for (const [id, n0] of Object.entries(want)) {
+      let need = Math.max(0, (Number(n0) || 0) - ((p.inventory ?? {})[id] || 0))
+      for (let b = 0; b < bagCount(p) && need > 0; b++) {
+        const k = Math.min(need, bagContents(p, b)[id] || 0); if (!k) continue
+        const r = takeFromBag(p, b, id, k); if (r.error) return { error: r.error }
+        p = r.player; need -= k; got.push(`${itemOf(id)?.name ?? id} ×${k}`)
+      }
+      if (need > 0) return { error: `「${itemOf(id)?.name ?? id}」이(가) 모자라다.` }
+    }
+    if (got.length) { commit(p); addLog(`보스전에 가져가려고 가방에서 ${got.join(', ')}을(를) 꺼냈다.`); persist() }
+    return { ok: true }
+  }
   globalThis.BiryeongReorder = (...a) => reorderSlots(...a)
   globalThis.BiryeongBagNames = () => Array.from({ length: bagCount(playerRef.current) }, (_, i) => bagName(playerRef.current, i))
   const reorderSlots = (kind, order, grade) => {
