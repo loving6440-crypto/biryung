@@ -23,7 +23,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
 SOURCE = os.environ.get('BIRYEONG_STORY_SOURCE', os.path.join(HERE, 'script_v6.xlsx'))
 old_rows = read_rows(os.path.join(HERE, 'script_v4.xlsx'), '스토리 스크립트')
-new_rows = read_rows(SOURCE, '스토리 스크립트')
+# V.01-19 BIRYEONG_STORY_LAST: 새 시트에서 몇째 줄까지 읽을지(1~2장만 맞출 때 436 — 그 뒤 장은 결과에서 쓰지 않는다)
+LAST = int(os.environ.get('BIRYEONG_STORY_LAST', '851'))
+new_rows = [x for x in read_rows(SOURCE, '스토리 스크립트') if x[0] <= LAST]
 merged_speaker = read_merged_speaker_ranges(SOURCE, '스토리 스크립트')
 row_map, alignment_stats = row_alignment(old_rows, new_rows)
 
@@ -32,7 +34,7 @@ row_map, alignment_stats = row_alignment(old_rows, new_rows)
 # choices, scene triggers, rewards, FX, and branching semantics stable.
 rows, cur = [], {'ch': '', 'scene': ''}
 for raw_i, r in new_rows:
-    if raw_i < 2 or raw_i > 851 or raw_i not in row_map: continue
+    if raw_i < 2 or raw_i > LAST or raw_i not in row_map: continue
     i = row_map[raw_i]
     _, vol, ch, scene, char, text, trig, act, memo = (list(r) + [None] * 11)[:9]
     if ch: cur['ch'] = str(ch).split('\n')[0].strip()
