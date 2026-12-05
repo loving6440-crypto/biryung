@@ -108,6 +108,7 @@ OUTCOME_VOTES = {
     'V6-1': {'ch': 6, 'scene': '쌍응수', 'q': '산과 바다의 다툼 — 이긴 쪽', 'o': ['산신', '용왕'], 'vote': 1, 'outcome': 1, 'from': 'C6-2'},
     'V6-2': {'ch': 6, 'scene': '쌍응수', 'q': '종가의 아이 — 이긴 쪽', 'o': ['조상신', '저승차사'], 'vote': 1, 'outcome': 1, 'from': 'C6-2'},
 }
+NARR_FORCE = {1313}   # 시트에서 화자 칸이 아래 지문 줄까지 합쳐져 있다(「파도 소리가 한참 이어졌다…」는 지문)
 TEXT_FIX = {1362: ("AI 부모 비서'를─", 'AI 부모 비서를─'), 1313: ('껍찔째', '껍질째')}
 
 def parse_choice(text):
@@ -154,7 +155,7 @@ for r in rows:
     if r['row'] in BATTLE_RULE_ROWS:
         sc['_rules'][r['row']] = text; continue
     if not text: continue
-    char = r['char'] or merged_speaker.get(r['row'], '')
+    char = '' if r['row'] in NARR_FORCE else (r['char'] or merged_speaker.get(r['row'], ''))
     ln = {}
     fx = []
     for paren in re.findall(r'\(([^)]*)\)', r['act']):
