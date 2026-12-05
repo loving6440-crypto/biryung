@@ -48,13 +48,12 @@ CHAPTER_END = {}     # 5~7장 시트에는 「n장─… 종료.」 줄이 아�
 CIRC = '①②③④⑤⑥⑦⑧⑨⑩'
 
 def V(k): return f'visit:{k}'
-def ACT(label, w, p, a=None): return dict(w=w, n=[f'act:{label}'], a=a or label, p=p, here=1)
 TRIG = {
     '생활관 - 내 기숙사': dict(w='dorm/my-room', a='생활관의 내 기숙사로 간다', p='생활관 › 기숙사 › 내 기숙사'),
     '생활관 - 내 기숙사로 이동': dict(w='dorm/my-room', a='생활관의 내 기숙사로 간다', p='생활관 › 기숙사 › 내 기숙사'),
     '생활관 - 내 기숙사 이동': dict(w='dorm/my-room', a='생활관의 내 기숙사로 돌아간다', p='생활관 › 기숙사 › 내 기숙사'),
-    '생활관 - 앞마당': ACT('생활관 앞마당으로 나간다', 'dorm', '생활관 › 앞마당', '생활관 앞마당으로 나간다'),
-    '생활관 - 앞마당으로 이동': ACT('생활관 앞마당으로 나간다', 'dorm', '생활관 › 앞마당', '생활관 앞마당으로 나간다'),
+    '생활관 - 앞마당': dict(w='dorm/yard', n=[V('dorm:yard:eaves')], a='생활관 앞마당의 처마 밑을 살핀다', p='생활관 › 기숙사 › 앞마당 › 처마 밑'),
+    '생활관 - 앞마당으로 이동': dict(w='dorm/yard', a='생활관 앞마당으로 나간다', p='생활관 › 기숙사 › 앞마당'),
     '[처마 밑의 유리알]을 조사한다': dict(w='any', n=['inspect:st-eave-glass'], a='소지품에서 「처마 밑의 유리알」을 조사한다', p='소지품'),
     '생활관 - 급식실': dict(w='dorm/cafeteria', a='생활관 급식실로 간다', p='생활관 › 기숙사 › 급식실'),
     '생활관 - 급식실로 이동': dict(w='dorm/cafeteria', a='생활관 급식실로 간다', p='생활관 › 기숙사 › 급식실'),
@@ -66,10 +65,10 @@ TRIG = {
     '강학당 - 본관 - 옥상으로 이동': dict(w='mainHall/explore', n=[V('mainHall:roof:door')], a='본관 옥상으로 올라간다', p='강학당 › 본관 탐사 › 옥상 › 문'),
     '산문 - 서울 - 관측동으로 이동': dict(w='out:seoul/obs', a='서울 관측동으로 간다', p='산문 너머 › 바깥 지역 › 서울 › 관측동'),
     '산문 - 서울 - 관측동 - 지하 3층 기록실로 이동': dict(w='out:seoul/records', a='관측동 지하 3층 기록실로 내려간다', p='산문 너머 › 바깥 지역 › 서울 › 관측동 지하 3층 기록실'),
-    '‘자신의 이름’을 입력': ACT('기록실 화면에 내 이름을 말한다', 'out:seoul/records', '서울 › 관측동 지하 3층 기록실'),
-    '‘연호수’를 입력': ACT('「연호수」를 입력한다', 'out:seoul/records', '서울 › 관측동 지하 3층 기록실'),
-    '‘서창현’을 입력': ACT('「서창현」을 입력한다', 'out:seoul/records', '서울 › 관측동 지하 3층 기록실'),
-    '‘윤진서’를 입력': ACT('「윤진서」를 입력한다', 'out:seoul/records', '서울 › 관측동 지하 3층 기록실'),
+    '‘자신의 이름’을 입력': dict(w='out:seoul/records', n=['say:@me'], a='기록실 화면에 내 이름을 입력한다', p='서울 › 관측동 지하 3층 기록실', here=1),
+    '‘연호수’를 입력': dict(w='out:seoul/records', n=['say:연호수'], a='기록실 화면에 「연호수」를 입력한다', p='서울 › 관측동 지하 3층 기록실', here=1),
+    '‘서창현’을 입력': dict(w='out:seoul/records', n=['say:서창현'], a='기록실 화면에 「서창현」를 입력한다', p='서울 › 관측동 지하 3층 기록실', here=1),
+    '‘윤진서’를 입력': dict(w='out:seoul/records', n=['say:윤진서'], a='기록실 화면에 「윤진서」를 입력한다', p='서울 › 관측동 지하 3층 기록실', here=1),
     '비령산 금역 - 중앙길 - 둘레길 - 교외': dict(w='gym/hike', n=[V('gym:center:loop:outside')], a='뒷산 중앙길 둘레길의 교외로 간다', p='비령산 금역 › 뒷산 › 중앙길 › 둘레길 › 교외'),
     '산문 - 물치항 - 마을 입구로 이동': dict(w='out:mulchi/gate', a='물치항 마을 입구로 간다', p='산문 너머 › 바깥 지역 › 물치항 › 마을 입구'),
     '산문 - 물치항 - 골목 탐사': dict(w='out:mulchi/alley', n=['rescue×50'], a='물치항 골목에서 무너진 집에 갇힌 사람들을 구한다 — 50명', p='물치항 › 골목'),
@@ -78,13 +77,13 @@ TRIG = {
     '산문 - 물치항 - 해변으로 이동': dict(w='out:mulchi/beach', a='물치항 해변으로 간다', p='물치항 › 해변'),
     '산문 - 물치항 - 방파제로 이동': dict(w='out:mulchi/breakwater', a='물치항 방파제로 간다', p='물치항 › 방파제'),
     '강학당 - 본관 - 지하 1층 - 문헌보관소': dict(w='mainHall/explore', n=[V('mainHall:b1:archiveB')], a='본관 지하 1층 문헌보관소로 간다', p='강학당 › 본관 탐사 › 지하 1층 › 문헌보관소'),
-    '강학당 - 본관 - 지하 2층 - 연구 구역으로 이동': ACT('지하 2층 연구 구역으로 내려간다', 'mainHall/explore', '강학당 › 본관 탐사 › 지하 2층 › 연구 구역'),
-    '강학당 - 본관 - 지하 2층 - 연구 구역 - 연구 기록 - C-0417': ACT('연구 기록 「C-0417」을 읽는다', 'mainHall/explore', '본관 지하 2층 › 연구 구역 › 연구 기록'),
-    '강학당 - 본관 - 지하 2층 - 연구 구역 - 연구 기록 - 부록': ACT('연구 기록 「부록」을 읽는다', 'mainHall/explore', '본관 지하 2층 › 연구 구역 › 연구 기록'),
-    '강학당 - 본관 - 지하 2층 - 연구 구역 - 연구 기록 - 마지막 장 (연구 부록, C-0417을 둘 다 열람해야 생긴다.)': ACT('연구 기록 「마지막 장」을 읽는다', 'mainHall/explore', '본관 지하 2층 › 연구 구역 › 연구 기록'),
-    '강학당 - 본관 - 지하 2층 - 연구 구역 - 목소리 기둥 - 하얀 기둥': ACT('부모의 이름이 적힌 하얀 기둥에 손을 댄다', 'mainHall/explore', '본관 지하 2층 › 목소리 기둥 방'),
-    '강학당 - 본관 - 지하 2층 - 연구 구역 - 목소리 기둥 - 이름 없는 기둥': ACT('이름표가 없는 기둥으로 간다', 'mainHall/explore', '본관 지하 2층 › 목소리 기둥 방'),
-    '강학당 - 본관 - 지하 2층 - 연구 구역': ACT('연구 구역 한가운데로 간다', 'mainHall/explore', '본관 지하 2층 › 연구 구역'),
+    '강학당 - 본관 - 지하 2층 - 연구 구역으로 이동': dict(w='mainHall/explore', n=[V('mainHall:b2:lab')], a='본관 지하 2층 연구 구역으로 내려간다 — 문헌보관소 서가 뒤의 계단', p='강학당 › 본관 탐사 › 지하 2층 › 연구 구역'),
+    '강학당 - 본관 - 지하 2층 - 연구 구역 - 연구 기록 - C-0417': dict(w='mainHall/explore', n=[V('mainHall:b2:c0417')], a='연구 기록 「C-0417」을 읽는다', p='강학당 › 본관 탐사 › 지하 2층 › 연구 구역 › 연구 기록 C-0417'),
+    '강학당 - 본관 - 지하 2층 - 연구 구역 - 연구 기록 - 부록': dict(w='mainHall/explore', n=[V('mainHall:b2:appendix')], a='연구 기록 「부록」을 읽는다', p='강학당 › 본관 탐사 › 지하 2층 › 연구 구역 › 연구 기록 · 부록'),
+    '강학당 - 본관 - 지하 2층 - 연구 구역 - 연구 기록 - 마지막 장 (연구 부록, C-0417을 둘 다 열람해야 생긴다.)': dict(w='mainHall/explore', n=[V('mainHall:b2:lastpage')], a='연구 기록 「마지막 장」을 읽는다', p='강학당 › 본관 탐사 › 지하 2층 › 연구 구역 › 연구 기록 · 마지막 장'),
+    '강학당 - 본관 - 지하 2층 - 연구 구역 - 목소리 기둥 - 하얀 기둥': dict(w='mainHall/explore', n=[V('mainHall:b2:white')], a='목소리 기둥 방에서 부모의 이름이 적힌 하얀 기둥에 손을 댄다', p='강학당 › 본관 탐사 › 지하 2층 › 목소리 기둥 방 › 하얀 기둥'),
+    '강학당 - 본관 - 지하 2층 - 연구 구역 - 목소리 기둥 - 이름 없는 기둥': dict(w='mainHall/explore', n=[V('mainHall:b2:nameless')], a='목소리 기둥 방의 이름 없는 기둥으로 간다', p='강학당 › 본관 탐사 › 지하 2층 › 목소리 기둥 방 › 이름 없는 기둥'),
+    '강학당 - 본관 - 지하 2층 - 연구 구역': dict(w='mainHall/explore', n=[V('mainHall:b2:lab')], a='본관 지하 2층 연구 구역으로 돌아간다', p='강학당 › 본관 탐사 › 지하 2층 › 연구 구역'),
     '강학당 - 별관 - 1층 - 조리실로 이동': dict(w='annex/explore', n=[V('annex:f2:cook')], a='별관 조리실로 간다', p='강학당 › 별관 탐사 › 조리실'),
     '메인스토리 전투 종료': None,
 }
@@ -209,7 +208,7 @@ for sid in order:
         if any(n.startswith('battle:') for n in st.get('n', [])):
             st['k'] = '전투'; rr = [rules[x] for x in sorted(rules) if row <= x < row + 4]
             if rr: st['rule'] = re.sub(r'^보스 ', '', rr[0])
-        if any(n.startswith(('act:', 'rescue', 'lesson')) for n in st.get('n', [])): st['k'] = '행동'
+        if any(n.startswith(('act:', 'rescue', 'lesson', 'say:')) for n in st.get('n', [])): st['k'] = '행동'
         if row in GIVE: st['give'] = GIVE[row]
         if row in PICK: st['pick'] = PICK[row]
         if at < end: st['l'] = [at, end]

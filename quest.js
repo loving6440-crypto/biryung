@@ -292,7 +292,7 @@
     const [id, k] = (m[2] || '').split('*');
     return { type: m[1], arg: m[2] || '', id, per: Number(k || 1), count: Number(m[3] || 1), calm: !!m[4] };
   };
-  const BUTTON = new Set(['battle', 'act', 'rescue']); // V.01-21 rescue: 물치항 구조(누를 때마다 의지력 20)
+  const BUTTON = new Set(['battle', 'act', 'rescue', 'say']); // V.01-22 say: 그 자리에서 글자를 입력한다(기록실) // V.01-21 rescue: 물치항 구조(누를 때마다 의지력 20)
   const AT_PLACE = new Set([...BUTTON]);
   const api = () => { try { return App.playApi(); } catch (_) { return null; } };
   const countOf = (id) => api()?.count(id) || 0;
@@ -341,6 +341,7 @@
     if (n.type === 'bring') return `「${name}」 ${n.count}개 지니기 (지금 ${Math.min(n.have, n.count)}/${n.count})`;
     if (n.type === 'battle') { const foe = D.foes[n.arg]; return `${foe?.name || '상대'}${n.calm ? ' — 진정시키거나 쓰러뜨리기' : ' 퇴마'}`; }
     if (n.type === 'visit') return '그 자리를 살핀다(탐사)';
+    if (n.type === 'say') return `화면에 ${n.arg === '@me' ? '내 이름' : `「${n.arg}」`}을(를) 입력하기`;
     if (n.type === 'lesson') return '본관 수업 하나 마치기 (점복학 말고 · 오늘 이미 보상을 받았어도 된다)';
     if (n.type === 'rescue') return `무너진 집에 갇힌 사람 구하기 ${Math.min(n.have, n.count)} / ${n.count}명 — 한 번 뛰어들 때 의지력 20`;
     return `${NEED_TEXT[n.type] || n.type}${n.count > 1 ? ` ${Math.min(n.have, n.count)}/${n.count}` : ''}`;
@@ -418,6 +419,12 @@
   }
   function unlockRegion(reg) { const q = Q(); if (!q.regions[reg] && D.regions[reg]) { q.regions[reg] = Date.now(); persist(); toast('산문 너머', `「${D.regions[reg].name}」(으)로 가는 길이 열렸다.`); } }
 
+  /* V.01-22 본편 진행에 따라 열리는 탐사 공간(본관 지하 2층 · 7장 「서가의 노래」 두 번째 단계부터) */
+  window.BiryeongStoryGate = (key) => {
+    if (key !== 'b2') return false;
+    const q = Q(); if (['7-2', '7-3', '7-4', '7-5', '7-6'].some((id) => q.done[id])) return true;
+    const sc = current(); return !!sc && ((sc.id === '7-2' && q.step >= 1) || ['7-3', '7-4', '7-5'].includes(sc.id));
+  };
   /* 게임에서 생긴 일 듣기 */
   function onEvent(type, id) {
     if (!App.profile()) return;
@@ -478,6 +485,22 @@
           const a = App.playApi(); if (!a) { toast('본편', '실행 화면을 불러오는 중이다.'); return; }
           a.storyBattle({ key: n.arg, tier: foe.tier, i: foe.i, name: foe.name, blurb: foe.blurb, ctx: { form: 1, stage: `${scene.id}.${q.step}`, names: { player: playerName(), god: godName() }, taint: taintOf(q), family: lineKey(), has: { 'st-bell302': countOf('st-bell302') > 0 }, first: !q.beaten[n.arg], npcUsed: !!claims().claimed[`npc:${n.arg}`] } });
         }));
+      } else if (n.type === 'say') {
+        // V.01-22 기록실: 이름을 직접 입력한다(내 이름 = 프로필 이름)
+        const want = n.arg === '@me' ? playerName() : n.arg;
+        const form = h('form', 'quest-say'); form.dataset.questSay = n.arg;
+        const inp = h('input'); inp.placeholder = n.arg === '@me' ? '내 이름을 입력' : '열람할 이름을 입력'; inp.maxLength = 20; inp.setAttribute('aria-label', '열람할 이름');
+        const go = btn('solid-btn quest-act', '입력', () => {});
+        go.type = 'submit';
+        form.append(inp, go);
+        form.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const v = inp.value.replace(/\s+/g, '');
+          if (!v) return;
+          if (v !== String(want).replace(/\s+/g, '')) { toast('비령', `「${inp.value.trim()}」 — 열람 가능한 기록이 없습니다. 다시 입력해 주세요.`); inp.select(); return; }
+          q.prog[n.i] = (q.prog[n.i] || 0) + 1; persist(); later(); drawTracker();
+        });
+        out.push(form);
       } else if (n.type === 'rescue') {
         // V.01-21 물치항 구조: 한 번 뛰어들 때 의지력 20 · 50% 확률로 1~2명 · 20% 산신의 가호 · 20% 용왕신의 가호 · 20% 해풍괴
         out.push(btn('solid-btn quest-act', `무너진 집에 뛰어든다 · 의지력 20 (${Math.min(n.have, n.count)}/${n.count}명)`, () => {

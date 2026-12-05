@@ -45,6 +45,7 @@ applyPsychicFix(PSYCHICS) // vD.03.2 영능력 상세를 실제 계산에 맞춘
 // ── vB.01 조사(탐사) 글 — 시트 「비령_조사」 탭에 맞춘 글로 바꾼다(josa-overrides.json, systems/biryeong/josa_match.mjs 가 만든다).
 //    조건부 글(스탯에 따라 덧붙는 글)은 그대로 두고, 바탕 글만 바꾼다. ──
 import { FLOORS } from '@vault/game/explore.js'
+import './storyPlaces.js' // V.01-22 본관 지하 2층(본편 7장에서 열림)
 import { ANNEX_FLOORS } from '@vault/game/annex.js'
 import { HIKE_PATHS as JOSA_HIKE } from '@vault/game/hike.js'
 import { SHRINE_AREAS } from '@vault/game/shrineExplore.js'

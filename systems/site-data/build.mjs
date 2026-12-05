@@ -94,7 +94,7 @@ const zones = {
     { ...place('infirmary', '양호실', '癒', [act('infirmary', 'intro', '둘러보기'), act('infirmary', 'rest', '휴식 · 상담'), act('infirmary', 'shop', '양호실 물품')]), hidden: true }, // 본관 탐사(2층 양호실)로 들어간다
   ] },
   west: { title: '생활관', tabs: [
-    place('dorm', '기숙사', '白', [act('dorm', 'intro', '둘러보기'), act('dorm', 'my-room', '내 기숙사'), act('dorm', 'store', '매점'), act('dorm', 'cafeteria', '급식실')]),
+    place('dorm', '기숙사', '白', [act('dorm', 'intro', '둘러보기'), act('dorm', 'my-room', '내 기숙사'), act('dorm', 'store', '매점'), act('dorm', 'cafeteria', '급식실'), act('dorm', 'yard', '앞마당')]),
   ] },
   south: { title: '비령산 금역', tabs: [
     place('gym', '뒷산', '赤', [act('gym', 'intro', '둘러보기'), act('gym', 'battle', '퇴마 실습'), act('gym', 'hike', '뒷산 탐사'), act('gym', 'pioneer', '개척')]),

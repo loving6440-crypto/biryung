@@ -30,6 +30,7 @@ import { usePlayHost } from './usePlayHost.js'
 import { bridge } from './bridge.js'
 import BsPicker from './BsPicker.jsx'
 import { itemOf } from '@vault/game/items.js'
+import DormYard from './DormYard.jsx' // V.01-22 생활관 앞마당
 
 // vC.01 추가전투 단계 공개: 처음에는 1단계만. 관리자가 [스토리 관리]에서 한 단계씩 연다(서버에 공개 — 장을 공개하듯이).
 const openExtraTier = () => Math.max(1, Math.min(10, Number(globalThis.BiryeongQuest?.extraTier?.()) || 1))
@@ -140,6 +141,7 @@ export default function App() {
         else if (loc === 'infirmary' && act === 'shop') screen = <NurseShop player={player} admin={admin} onBuy={H.nurseBuy} /> // vD.02
         else if (loc === 'infirmary') screen = <Infirmary view={act} player={player} onStartRest={H.beginRest} onStopRest={H.endRest} />
         else if (loc === 'dorm' && act === 'store') screen = <Store player={player} onBuy={H.buyItem} onSell={H.sellToStore} onBuyRecipe={H.buyRecipe} onMeet={H.meetNpc} onLineSeen={H.lineSeen} admin={admin} onGiveNpc={H.giveNpc} />
+        else if (loc === 'dorm' && act === 'yard') screen = <DormYard onVisit={H.visitSpot} />
         else if (loc === 'dorm' && act === 'cafeteria') screen = <Cafeteria online={!!globalThis.__BRY_CAFE?.online()} onSubmitted={() => {}} />
         else if (loc === 'dorm') screen = <Dormitory view={act} control={effStats.control} spirit={player.spirit} training={player.training ?? null} sleeping={player.sleeping ?? null} onStartTraining={H.beginTraining} onStopTraining={H.endTraining} onStartSleep={H.beginSleep} onStopSleep={H.endSleep} />
         else screen = <p className="text-sm text-crimson">없는 곳: {route.path}</p>
