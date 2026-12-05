@@ -814,7 +814,7 @@ export function itemMatches(item, query0) {
   {
     file: 'game/items.js',
     edits: [
-      ["import { V79_SHEET_DATA } from './v79SheetData.js'", "import { V79_SHEET_DATA } from './v79SheetData.js'\nimport { STORY_ITEMS as __STORY_ITEMS, NEW_ITEMS as __NEW_ITEMS } from '@biryeong/reskin.data.js'\nimport { AIL_ITEMS as __AIL_ITEMS } from '@story/ailments.js'\nimport { NEW_SPIRIT_ITEMS as __SPIRIT_ITEMS } from '@story/newSpirits.js'"],
+      ["import { V79_SHEET_DATA } from './v79SheetData.js'", "import { V79_SHEET_DATA } from './v79SheetData.js'\nimport '@story/story5.js'\nimport { STORY_ITEMS as __STORY_ITEMS, NEW_ITEMS as __NEW_ITEMS } from '@biryeong/reskin.data.js'\nimport { AIL_ITEMS as __AIL_ITEMS } from '@story/ailments.js'\nimport { NEW_SPIRIT_ITEMS as __SPIRIT_ITEMS } from '@story/newSpirits.js'"],
       ['export const ITEMS = RAW_ITEMS.map((original) => {', 'export const ITEMS = [...RAW_ITEMS, ...__STORY_ITEMS, ...__NEW_ITEMS, ...__AIL_ITEMS, ...__SPIRIT_ITEMS].map((original) => {'],
     ],
   },

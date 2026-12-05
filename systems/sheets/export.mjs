@@ -15,6 +15,7 @@ const hunt = await imp('huntSites.js')
 ;(await import(join(ROOT, 'systems/play/src/huntLevels.js'))).remapHuntSites(hunt.HUNT_SITES, hunt.HUNT_PATHS, hunt.HUNT_SPECIES)
 const garden = await imp('garden.js')
 const R = await import(join(ROOT, 'systems/biryeong/reskin.data.js'))
+await import(join(ROOT, 'systems/play/src/story5.js')) // V.01-21 2권(5~7장) 본편 물건 · 제작법을 STORY_ITEMS · STORY_RECIPES 에 더한다
 const { fixInputs } = await import(join(ROOT, 'systems/play/src/recipeFix.js')) // V.01 겹치던 레시피 고침
 const AIL = await import(join(ROOT, 'systems/play/src/ailments.js')) // vC.06 몸의 이상을 낫게 하는 물건
 const { ITEM_RETUNE, STORE_PRICES, applyTextFix, applyWorkbookItemEdits, NEW_STORE } = await import(join(ROOT, 'systems/play/src/itemRetune.js')) // vD.01 · vD.02.3 매점 값 · vD.03 글 맞추기
@@ -44,6 +45,8 @@ const ALL_SCENES = [...QD.scenes, ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].fla
 const chLabel = (s) => (s.ch ? `본편 ${s.ch}장` : '본편 프롤로그')
 const CIRC = ['①', '②', '③', '④', '⑤', '⑥']
 for (const s of ALL_SCENES) for (const st of s.steps) for (const id of Object.keys({ ...(st.give ?? {}), ...(st.kit ?? {}) })) add(id, `${chLabel(s)} 「${s.title}」에서 받는다 (장면 ${s.id})`, `${chLabel(s)} 「${s.title}」에서 받는다`)
+// V.01-21 앞의 선택에 따라 받는 것(pick) — 물건 · 제작법
+for (const s of ALL_SCENES) for (const st of s.steps) for (const [opt, g] of Object.entries(st.pick?.by ?? {})) for (const id of Object.keys(g.items ?? {})) add(id, `${chLabel(s)} 「${s.title}」에서 ${'①②③④⑤⑥'[Number(opt) - 1] || opt}을 고르면 받는다 (장면 ${s.id})`, `${chLabel(s)} 「${s.title}」에서 받는다`)
 const heirScene = ALL_SCENES.find((s) => s.steps.some((st) => st.heir))
 for (const h of QD.heirlooms) add(h.weapon, `본편 프롤로그${heirScene ? ` 「${heirScene.title}」` : ''} — 유품 「${h.name}」을(를) 고르면(${h.line} 계통)`, `본편 프롤로그 — 유품 「${h.name}」을(를) 고르면`)
 const SB = readFileSync(join(ROOT, 'systems/play/src/storyBoss.js'), 'utf8')

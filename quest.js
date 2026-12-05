@@ -292,7 +292,7 @@
     const [id, k] = (m[2] || '').split('*');
     return { type: m[1], arg: m[2] || '', id, per: Number(k || 1), count: Number(m[3] || 1), calm: !!m[4] };
   };
-  const BUTTON = new Set(['battle', 'act']);
+  const BUTTON = new Set(['battle', 'act', 'rescue']); // V.01-21 rescue: 물치항 구조(누를 때마다 의지력 20)
   const AT_PLACE = new Set([...BUTTON]);
   const api = () => { try { return App.playApi(); } catch (_) { return null; } };
   const countOf = (id) => api()?.count(id) || 0;
@@ -341,6 +341,8 @@
     if (n.type === 'bring') return `「${name}」 ${n.count}개 지니기 (지금 ${Math.min(n.have, n.count)}/${n.count})`;
     if (n.type === 'battle') { const foe = D.foes[n.arg]; return `${foe?.name || '상대'}${n.calm ? ' — 진정시키거나 쓰러뜨리기' : ' 퇴마'}`; }
     if (n.type === 'visit') return '그 자리를 살핀다(탐사)';
+    if (n.type === 'lesson') return '본관 수업 하나 마치기 (점복학 말고 · 오늘 이미 보상을 받았어도 된다)';
+    if (n.type === 'rescue') return `무너진 집에 갇힌 사람 구하기 ${Math.min(n.have, n.count)} / ${n.count}명 — 한 번 뛰어들 때 의지력 20`;
     return `${NEED_TEXT[n.type] || n.type}${n.count > 1 ? ` ${Math.min(n.have, n.count)}/${n.count}` : ''}`;
   }
 
@@ -385,6 +387,12 @@
       const name = a.giveHeirloom(heir().weapon, heir().enh);
       if (name) { q.given[heir().weapon] = 1; card({ kind: 'heir', head: '유품이 무구가 되었다', title: `「${name}」`, sub: `${heir().name} · ${heir().line} 계통`, lines: [heir().note, '부모의 손길 — 강화 1이 붙은 채로 받았다.', '본편 이야기 전투에서는 이 무구만 쓸 수 있다.'], btn: '소지품 열기', act: () => App.playApi()?.openInventory() }); }
     }
+    // V.01-21 앞의 선택에 따라 받는 것(pick: { flag, by: { 번호: { items, recipes } } })
+    if (st.pick && a && claimOnce(`pick:${stepKey}`)) {
+      const g = st.pick.by?.[String(flagOf(st.pick.flag, scene.id))];
+      if (g?.items) { a.grant({ items: g.items, log: `본편: ${Object.keys(g.items).map(itemName).join(', ')}을(를) 받았다.` }); for (const [id, k] of Object.entries(g.items)) got.push(`${itemName(id)}${k > 1 ? ` ×${k}` : ''}`); }
+      if (g?.recipes?.length) { const fresh = a.unlockRecipes?.(g.recipes) || []; if (fresh.length) card({ kind: 'item', head: '새 제작법', title: fresh.map((r) => `「${r.name}」`).join(' · '), lines: ['공작소에서 만들 수 있게 되었다.'] }); }
+    }
     if (got.length) card({ kind: 'item', head: '받은 것', title: got.join(' · '), lines: ['소지품에 들어왔다.'] });
     q.step += 1; q.prog = {}; persist();
     tick();
@@ -420,7 +428,8 @@
     needState(scene, st).forEach((n) => {
       if (n.done) return;
       const match = (n.type === 'visit' && type === 'visit' && id === n.arg) || (n.type === 'spot' && type === 'spot' && id === n.arg)
-        || (n.type === 'battle' && type === 'storyBattle' && id?.key === n.arg && id.win) || (n.type === 'inspect' && type === 'inspect' && id === n.id);
+        || (n.type === 'battle' && type === 'storyBattle' && id?.key === n.arg && id.win) || (n.type === 'inspect' && type === 'inspect' && id === n.id)
+        || (n.type === 'lesson' && type === 'lesson' && id && id !== 'divination-fortune'); // V.01-21 점복학이 아닌 수업 하나
       if (match) { q.prog[n.i] = (q.prog[n.i] || 0) + 1; hit = true; }
       if (n.type === 'make' && type === 'make' && id?.id === n.id) { q.prog[n.i] = (q.prog[n.i] || 0) + (id.qty || 1); hit = true; }
     });
@@ -468,6 +477,24 @@
         out.push(btn('solid-btn quest-act', `${foe.name}${hasBatchim(foe.name) ? '과' : '와'} ${n.calm ? '마주한다' : '싸운다'} · ${size > 1 ? `${size}인` : '1인'}`, () => {
           const a = App.playApi(); if (!a) { toast('본편', '실행 화면을 불러오는 중이다.'); return; }
           a.storyBattle({ key: n.arg, tier: foe.tier, i: foe.i, name: foe.name, blurb: foe.blurb, ctx: { form: 1, stage: `${scene.id}.${q.step}`, names: { player: playerName(), god: godName() }, taint: taintOf(q), family: lineKey(), has: { 'st-bell302': countOf('st-bell302') > 0 }, first: !q.beaten[n.arg], npcUsed: !!claims().claimed[`npc:${n.arg}`] } });
+        }));
+      } else if (n.type === 'rescue') {
+        // V.01-21 물치항 구조: 한 번 뛰어들 때 의지력 20 · 50% 확률로 1~2명 · 20% 산신의 가호 · 20% 용왕신의 가호 · 20% 해풍괴
+        out.push(btn('solid-btn quest-act', `무너진 집에 뛰어든다 · 의지력 20 (${Math.min(n.have, n.count)}/${n.count}명)`, () => {
+          const a = App.playApi(); if (!a) { toast('본편', '실행 화면을 불러오는 중이다.'); return; }
+          if (!a.spendMp?.(20)) { toast('구조', '의지력이 모자라다 — 20이 필요하다. 쉬었다 다시 뛰어들자.'); return; }
+          const roll = Math.random(), saved = Math.random() < 0.5 ? 1 + Math.floor(Math.random() * 2) : 0;
+          const lines = [];
+          if (saved) { q.prog[n.i] = (q.prog[n.i] || 0) + saved; lines.push(`${saved}명을 끌어냈다.`); } else lines.push('무너진 잔해에 막혀 아무도 끌어내지 못했다.');
+          if (roll < 0.2) lines.push('산신의 가호 — 무너지던 흙이 잠시 멈췄다.');
+          else if (roll < 0.4) lines.push('용왕신의 가호 — 밀려들던 물이 잠시 물러났다.');
+          a.save?.(); persist();
+          card({ kind: 'item', head: '구조', title: `${Math.min((q.prog[n.i] || 0), n.count)} / ${n.count}명`, lines });
+          if (roll >= 0.4 && roll < 0.6) {
+            toast('구조', '짠바람이 형체를 이루었다 — 해풍괴가 길을 막는다!');
+            const foe = D.foes.haepung; if (foe) a.storyBattle({ key: 'haepung', tier: foe.tier, i: foe.i, name: foe.name, blurb: foe.blurb, ctx: { form: 1, stage: `${scene.id}.${q.step}`, names: { player: playerName(), god: godName() } } });
+          }
+          later(); drawTracker();
         }));
       } else out.push(btn('solid-btn quest-act', n.arg || actOf(st), () => { q.prog[n.i] = (q.prog[n.i] || 0) + 1; persist(); later(); drawTracker(); }));
     });

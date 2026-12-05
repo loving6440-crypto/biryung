@@ -43,6 +43,7 @@ export const STORY_FOES = {
   baekmok: { pattern: 'eyes', hp: 1.3, drop: ['st-eyelid', 1], rules: ['열 개의 눈이 나를 본다 — 뜬 눈이 많을수록 상대의 공격이 아프다(눈 10개 ×1.2 ~ 0개 ×0.4).', '앞 턴과 다른 행동을 하면 눈 하나가 감기고, 같은 행동을 하면 다시 뜬다.', '눈이 모두 감기면 백목이 한 턴 쉰다. 관측 차단 봉투를 지니면 눈 세 개가 감긴 채로 시작한다.'],
     say: { start: '관측 대상 확인. 행동 패턴 학습 개시.', blind: '관측… 불가…' } },
   guard: { pattern: null, hp: 1, drop: null, rules: ['관측동의 보안 드론. 별다른 수는 없다.'] },
+  haepung: { pattern: null, hp: 1, drop: null, rules: ['무너진 집 사이를 떠도는 짠바람. 별다른 수는 없다.'] }, // V.01-21 물치항 구조 중에 나타난다
   ssang: { pattern: 'heads', hp: 1.35, drop: ['st-twin-scale', 2], rules: ['두 머리가 번갈아 응답한다 — 산의 머리(받는 피해 −40%, 공격 +30%) / 바다의 머리(받는 피해 +30%, 맞으면 의지력 5를 빼앗긴다).', '[응답을 끊는다] 의지력 6 — 턴을 쓰지 않고 지금 응답하는 머리를 바꾼다(한 턴에 한 번).'],
     say: { start: '(두 목소리가 동시에) 우리를 부른 것은 너희다.' } },
   cheonseong: { pattern: 'voices', hp: 1.35, drop: ['st-voice-thread', 1], rules: ['목소리 다섯이 몸을 감싸 받는 피해가 줄어든다(목소리마다 12%).', '매 턴 한 목소리가 누군가의 이름을 부른다 — [이름을 부른다]로 그 이름을 정확히 받아 주면 그 목소리가 떨어져 나간다.', '목소리가 모두 떨어지면 받는 피해 ×1.5. 틀린 이름에는 목소리들이 웃으며 체력을 되찾는다.'],
@@ -262,7 +263,7 @@ function enemyTurnSb(state, engine, ctx) {
       sb.snapE = s.ehp; sb.snapP = s.php
     }
   }
-  if (p === 'eyes') rescaleTaken(pre, s, taken, 0.4 + sb.eyes * 0.08, ev, `뜬 눈 ${sb.eyes}개`, ctx)
+  if (p === 'eyes') rescaleTaken(pre, s, taken, (0.4 + sb.eyes * 0.08) * (s.enemy.story.has?.['st-white-petal'] ? 0.85 : 1), ev, `뜬 눈 ${sb.eyes}개${s.enemy.story.has?.['st-white-petal'] ? ' · 흰 꽃잎' : ''}`, ctx) // V.01-21 흰 꽃잎: 회피 보정
   if (p === 'heads') {
     if (sb.head === 'san') rescaleTaken(pre, s, taken, 1.3, ev, '산의 머리가 내리친다', ctx)
     else if (taken > 0) { mpDrain += 5; ev.push({ kind: 'warn', text: '바다의 머리가 기운을 빨아들인다. 의지력 −5' }) }
@@ -414,7 +415,7 @@ export function Panel({ b, myTurn, onAct }) {
   } else if (p === 'rewind') {
     meter = <p>되감기까지 {2 - (sb.t % 2)}턴 · 초침 <Dots n={sb.hands} max={3} /> · 이번 구간 깎은 체력 {Math.max(0, sb.snapE - b.ehp)} / {Math.ceil(b.enemy.hp * 0.2)}</p>
   } else if (p === 'eyes') {
-    meter = <p>뜬 눈 <Dots n={sb.eyes} max={10} /> · 받는 피해 ×{(0.4 + sb.eyes * 0.08).toFixed(2)} {sb.last && <span className="text-paper/50">(앞 행동: {{ attack: '공격', guard: '막기', scan: '간파', charm: '부적', psychic: '영능력' }[sb.last] ?? sb.last})</span>}</p>
+    meter = <p>뜬 눈 <Dots n={sb.eyes} max={10} /> · 받는 피해 ×{((0.4 + sb.eyes * 0.08) * (story.has?.['st-white-petal'] ? 0.85 : 1)).toFixed(2)} {sb.last && <span className="text-paper/50">(앞 행동: {{ attack: '공격', guard: '막기', scan: '간파', charm: '부적', psychic: '영능력' }[sb.last] ?? sb.last})</span>}</p>
   } else if (p === 'heads') {
     meter = <p>응답하는 머리: <Chip on>{sb.head === 'san' ? '산 — 단단함 · 강타' : '바다 — 무름 · 의지력 흡수'}</Chip></p>
     acts.push(<ActBtn key="cut" disabled={off || sb.cutRound === b.round} onClick={() => onAct('cut')} label="응답을 끊는다" note="의지력 6 · 턴을 쓰지 않고 머리를 바꾼다" />)

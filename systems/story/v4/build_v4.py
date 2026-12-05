@@ -21,13 +21,22 @@ from align_story import row_alignment
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
-SOURCE = os.environ.get('BIRYEONG_STORY_SOURCE', os.path.join(HERE, 'script_v6.xlsx'))
+SOURCE = os.environ.get('BIRYEONG_STORY_SOURCE', os.path.join(HERE, 'script_v7.xlsx'))  # V.01-19 「비령_스토리 시트_v3」
 old_rows = read_rows(os.path.join(HERE, 'script_v4.xlsx'), '스토리 스크립트')
 # V.01-19 BIRYEONG_STORY_LAST: 새 시트에서 몇째 줄까지 읽을지(1~2장만 맞출 때 436 — 그 뒤 장은 결과에서 쓰지 않는다)
-LAST = int(os.environ.get('BIRYEONG_STORY_LAST', '851'))
+LAST = int(os.environ.get('BIRYEONG_STORY_LAST', '857'))   # 1권(프롤로그~4장)의 끝 줄
 new_rows = [x for x in read_rows(SOURCE, '스토리 스크립트') if x[0] <= LAST]
 merged_speaker = read_merged_speaker_ranges(SOURCE, '스토리 스크립트')
-row_map, alignment_stats = row_alignment(old_rows, new_rows)
+# V.01-19 시트에서 장면 이름이 바뀐 것(옛 이름으로 맞춰 줄 번호 · 연출을 이어받는다)
+SCENE_ALIAS = {'神空降臨': '쇳덩이 감시자'}
+def _alias(rows_):
+    out = []
+    for i, r in rows_:
+        r = list(r)
+        if r[3] and str(r[3]).strip() in SCENE_ALIAS: r[3] = SCENE_ALIAS[str(r[3]).strip()]
+        out.append((i, r))
+    return out
+row_map, alignment_stats = row_alignment(old_rows, _alias(new_rows))
 
 # Preserve every revised screenplay cell in the requested B2:B851 chapter range.
 # Old numeric row IDs are applied only to matched original rows, to keep existing
@@ -72,6 +81,7 @@ SCENE_META = {  # 장면: (id, 곳, 때, 배경)
     '소원이라는 것': ('4-3', '생활관 · 기숙사 → 비령산', '같은 날 · 저녁', 'west'),
     '시간의 찌꺼기': ('4-4', '생활관 · 기숙사', '같은 날 · 23시', 'west-night'),
     '쇳덩이 감시자': ('4-5', '강학당 · 본관 지하 1층 → 기숙사', '같은 날 · 자정 무렵', 'east-night'),
+    '神空降臨': ('4-5', '강학당 · 본관 지하 1층 → 기숙사', '같은 날 · 자정 무렵', 'east-night'),   # V.01-19 시트 v3에서 장면 이름이 바뀜
 }
 
 # 화자 칸이 빈 줄 가운데 지문인 줄(나머지는 앞 화자의 말이 이어진다)
@@ -98,6 +108,7 @@ TEXT_FIX = {319: ('서울에 사는', '강릉에 사는'),  # 바깥 지역 서�
             588: ('③ ', '(③) '), 800: ('③ ', '(③) '),          # 4장: 조건 표시의 괄호가 빠짐
             643: ('(행동 반영) ', ''),                          # 4장: 연출 메모
             527: ('3레벨 보스 수준의 적. 난이도가 상당히 어렵다. 아이템/영능력 일부를 사용해야 클리어가 가능하다.', '3단계 보스 수준의 상대. 아이템과 영능력을 함께 써야 이길 수 있다.')}
+TYPO = {'사잉사이': '사이사이'}   # V.01-19 시트의 오타(어느 줄이든)
 ACT_FIX = {469: ('무당을 꽉', '무구를 꽉')}
 # 전투 설명 줄을 통째로 바꾼다(시트의 설명은 연출 메모를 겸한다 — 화면에는 실제 규칙을 적는다)
 RULE_SET = {}  # 최신 스토리 시트의 4장 보스 영능력 설명을 원문 그대로 쓴다
@@ -224,6 +235,7 @@ for r in rows:
     if r['trig']: sc['_trig'].append((len(sc['lines']), r['trig'], r['row']))
     text = r['text']
     if r['row'] in TEXT_FIX: text = text.replace(*TEXT_FIX[r['row']])
+    for a_, b_ in TYPO.items(): text = text.replace(a_, b_)
     if r['row'] in RULE_SET: text = RULE_SET[r['row']]
     if r['row'] in BATTLE_RULE_ROWS:   # 전투 설명은 단계 안내로
         sc.setdefault('_rules', {})[r['row']] = re.sub(r'^\([①②③]+\)\s*', '', text)

@@ -62,7 +62,7 @@ test('V.01: 만물 도감은 얻는 곳이 알려진 아이템만 센다', () =>
   const finalItemCounts = new Function(`${src}; return finalItemCounts`)();
   const counted = items.filter(finalItemCounts);
   assert.ok(app.includes('const itemList = (CODEX.items || []).filter(finalItemCounts);'));
-  assert.equal(counted.length, items.length - 20, "얻는 곳 없음 19 (괴담 수칙서 포함) + 루트 전용 1");
+  assert.equal(counted.length, items.length - 14, "얻는 곳 없음 13 (괴담 수칙서 포함) + 루트 전용 1 — V.01-21 5~7장이 열려 백목 · 쌍응수 · 천의 목소리 전리품과 그 제작품 6개가 얻는 곳을 얻었다");
   for (const id of ['st-dangsan-twig', 'st-ghost-rules', 'st-pass', 'st-light-locket']) assert.ok(!counted.some((x) => x.id === id), id);
   assert.ok(counted.every((x) => x.from && !x.from.includes('아직 알려진 곳이 없다')));
   assert.ok(read('titles-final.js').includes('이벤트 물건은 세지 않는다'));
@@ -74,7 +74,7 @@ test('V.01: 산출물은 소스에서 다시 만든 것 — 화면 묶음 · 도
   assert.ok(codex.includes('무구보관소에서 무구를 일반 강화(10~12)할 때 쓰는 재료(2·3·4개 필요).'));
   assert.ok(light.includes('.party-call-bell'), '일행 호출 종도 화이트 모드');
   const html = read('index.html');
-  assert.ok(!/\?v=D\.06/.test(html) && html.includes('?v=V.01-20'));
+  assert.ok(!/\?v=D\.06/.test(html) && html.includes('?v=V.01-21'));
 });
 
 test('V.01: 매점 판매가는 개척 터 레벨로 — 같은 터 같은 종류는 같은 값, 터가 어려울수록 비싸다', () => {
@@ -145,9 +145,9 @@ test('V.01: 모바일 · 컴퓨터 기록 맞추기 — 다른 기기가 올린 
   assert.ok(sql.includes("return jsonb_build_object('ok', false, 'conflict', true, 'updated_at', cur.updated_at, 'device', cur.data ->> 'syncDevice')"));
   assert.ok(read('supabase/schema.sql').trimEnd().endsWith(sql.trimEnd()));
   assert.ok(auth.includes('args.p_base = meta.at') && auth.includes("e.code === 'schema_missing' && args.p_base"), '기준 시각을 보내고, 서버가 아직이면 예전처럼');
-  assert.ok(!auth.includes('if (!opt.force && meta.at && !touchedSince(id)) return false;'), 'V.01-20 켜 두기만 한 화면도 올린다(서버가 base 로 막는다)');
+  assert.ok(!auth.includes('if (!opt.force && meta.at && !touchedSince(id)) return false;'), 'V.01-21 켜 두기만 한 화면도 올린다(서버가 base 로 막는다)');
   assert.ok(auth.includes('setInterval(() => { if (!document.hidden) checkOther(); }, 20000)') && auth.includes("window.addEventListener('focus', () => checkOther())"));
-  assert.ok(auth.includes('void local; void ask;'), 'V.01-20 들어올 때 서버 기록이 바뀌었으면 묻지 않고 받는다');
+  assert.ok(auth.includes('void local; void ask;'), 'V.01-21 들어올 때 서버 기록이 바뀌었으면 묻지 않고 받는다');
   assert.ok(auth.includes('leaving = true; location.reload();'), '받아 새로고침할 때 닫히는 화면이 옛 기록을 올리지 못한다');
 });
 
@@ -383,4 +383,18 @@ test('V.01: 이미 강화된 유품 무구를 끼고 있으면 2장 강화 단�
   const q = read('quest.js'), h = read('systems/play/src/usePlayHost.js');
   assert.ok(q.includes('const heirEnhNow = ') && q.includes("if (n.type === 'heirlvl') have = heirEnhNow() >= Number(n.arg) ? 1 : 0;"));
   assert.ok(h.includes('equippedEnh: () =>'));
+});
+
+test('V.01: 3~4장 시트 v3 반영 · 2권 5~7장', async () => {
+  const ch = (n) => JSON.parse(read(`story-chapters/ch${n}.json`));
+  assert.equal(ch(4).scenes[4].title, '神空降臨');
+  assert.ok(!JSON.stringify(ch(4)).includes('사실 나 신력 하나도 없다') && !JSON.stringify(ch(4)).includes('사잉사이'));
+  for (const n of [5, 6, 7]) assert.equal(ch(n).scenes.length, 6);
+  const c5 = JSON.stringify(ch(5)), c6 = JSON.stringify(ch(6)), c7 = JSON.stringify(ch(7));
+  assert.ok(c5.includes('battle:baekmok') && c5.includes('st-eave-glass') && c5.includes('out:seoul/records'));
+  assert.ok(c6.includes('rescue×50') && c6.includes('battle:ssang') && c6.includes('"flag":"V6-1"') && c6.includes('"lesson"'));
+  assert.ok(c7.includes('battle:cheonseong') && c7.includes('"pick"'));
+  const q = read('quest.js');
+  assert.ok(q.includes("n.type === 'rescue'") && q.includes("type === 'lesson' && id && id !== 'divination-fortune'") && q.includes('st.pick && a && claimOnce'));
+  assert.ok(read('systems/play/src/storyBoss.js').includes("st-white-petal") && read('systems/play/patches.mjs').includes("import '@story/story5.js'"));
 });
