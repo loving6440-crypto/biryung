@@ -659,6 +659,99 @@ begin
   return jsonb_build_object('id', n, 'direct', direct);
 end $$;
 
+-- ── 15) 패 놀이터 단체 게임(V.01-24): 오목 · 윷놀이 · 루미큐브 · 요트 다이스 ──────────────
+-- 판 하나 = 한 줄. 진행(규칙 판정)은 둔 사람의 화면이 하고, 서버는 '판 번호(version)'가 맞을 때만 새 판을 받는다(동시에 두면 한쪽만 들어간다).
+create table if not exists biryeong_private.board_games (
+  id         bigint generated always as identity primary key,
+  kind       text        not null check (kind in ('omok', 'yut', 'rummi', 'yacht')),
+  host       text        not null,
+  players    jsonb       not null default '[]',   -- [{ id: 아이디, name }] — 0번이 신청한 사람
+  accepted   jsonb       not null default '[]',   -- 수락한 아이디
+  status     text        not null default 'lobby' check (status in ('lobby', 'play', 'done', 'closed')),
+  state      jsonb,
+  version    int         not null default 0,
+  hidden     jsonb       not null default '[]',   -- [판 닫기]를 누른 사람(그 사람에게만 안 보인다)
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists board_games_recent on biryeong_private.board_games (updated_at desc);
+revoke all on biryeong_private.board_games from anon, authenticated;
+
+create or replace function biryeong_private.bg_json(g biryeong_private.board_games) returns jsonb language sql stable as $$
+  select jsonb_build_object('id', g.id, 'kind', g.kind, 'host', g.host, 'players', g.players, 'accepted', g.accepted, 'status', g.status,
+    'state', g.state, 'version', g.version, 'hidden', g.hidden, 'updated_at', g.updated_at) $$;
+
+create or replace function public.bry_bg_invite(p_token text, p_kind text, p_to jsonb) returns jsonb
+  language plpgsql security definer set search_path = biryeong_private, public, extensions as $$
+declare a biryeong_private.accounts := who(p_token); ids text[]; pl jsonb; g biryeong_private.board_games; n int;
+begin
+  if p_kind not in ('omok', 'yut', 'rummi', 'yacht') or jsonb_typeof(p_to) <> 'array' then raise exception 'invalid_value'; end if;
+  select array_agg(distinct lower(x)) into ids from jsonb_array_elements_text(p_to) x where lower(x) <> a.username;
+  n := coalesce(array_length(ids, 1), 0);
+  if n < 1 or n > (case when p_kind = 'omok' then 1 else 3 end) then raise exception 'invalid_value'; end if;
+  perform throttle_do('bg:' || a.id, 20, 60);
+  update board_games set status = 'closed', updated_at = now() where status in ('lobby', 'play') and updated_at < now() - interval '2 hours';
+  if exists (select 1 from board_games where kind = p_kind and status in ('lobby', 'play') and players @> jsonb_build_array(jsonb_build_object('id', a.username))) then
+    return jsonb_build_object('ok', false, 'error', 'already-in-game'); end if;
+  if exists (select 1 from board_games where kind = p_kind and status in ('lobby', 'play') and exists (select 1 from jsonb_array_elements(players) p where p->>'id' = any(ids))) then
+    return jsonb_build_object('ok', false, 'error', 'target-busy'); end if;
+  select jsonb_build_array(jsonb_build_object('id', a.username, 'name', a.display_name)) || coalesce(jsonb_agg(jsonb_build_object('id', c.username, 'name', c.display_name)), '[]'::jsonb)
+    into pl from accounts c where c.username = any(ids);
+  if jsonb_array_length(pl) <> n + 1 then raise exception 'not_found'; end if;
+  insert into board_games (kind, host, players, accepted) values (p_kind, a.username, pl, jsonb_build_array(a.username)) returning * into g;
+  return jsonb_build_object('ok', true, 'game', bg_json(g));
+end $$;
+
+create or replace function public.bry_bg_respond(p_token text, p_id bigint, p_accept boolean) returns jsonb
+  language plpgsql security definer set search_path = biryeong_private, public, extensions as $$
+declare a biryeong_private.accounts := who(p_token); g biryeong_private.board_games;
+begin
+  select * into g from board_games where id = p_id for update;
+  if not found or g.status <> 'lobby' or not g.players @> jsonb_build_array(jsonb_build_object('id', a.username)) then return jsonb_build_object('ok', false, 'error', 'gone'); end if;
+  if not p_accept then
+    update board_games set status = 'closed', state = jsonb_build_object('declined', a.display_name), updated_at = now() where id = p_id returning * into g;
+  else
+    update board_games set accepted = case when accepted @> to_jsonb(a.username) then accepted else accepted || to_jsonb(a.username) end, updated_at = now() where id = p_id returning * into g;
+    if jsonb_array_length(g.accepted) >= jsonb_array_length(g.players) then update board_games set status = 'play', updated_at = now() where id = p_id returning * into g; end if;
+  end if;
+  return jsonb_build_object('ok', true, 'game', bg_json(g));
+end $$;
+
+create or replace function public.bry_bg_mine(p_token text) returns jsonb
+  language plpgsql security definer set search_path = biryeong_private, public, extensions as $$
+declare a biryeong_private.accounts := who(p_token);
+begin
+  return jsonb_build_object('games', (select coalesce(jsonb_agg(bg_json(g) order by g.id desc), '[]'::jsonb) from board_games g
+    where g.players @> jsonb_build_array(jsonb_build_object('id', a.username)) and not g.hidden @> to_jsonb(a.username)
+      and (g.status in ('lobby', 'play', 'done') or (g.status = 'closed' and g.updated_at > now() - interval '1 minute' and g.host = a.username))
+      and g.updated_at > now() - interval '6 hours'));
+end $$;
+
+create or replace function public.bry_bg_put(p_token text, p_id bigint, p_version int, p_state jsonb, p_done boolean default false) returns jsonb
+  language plpgsql security definer set search_path = biryeong_private, public, extensions as $$
+declare a biryeong_private.accounts := who(p_token); g biryeong_private.board_games;
+begin
+  if p_state is null or jsonb_typeof(p_state) <> 'object' or octet_length(p_state::text) > 200000 then raise exception 'invalid_value'; end if;
+  select * into g from board_games where id = p_id for update;
+  if not found or g.status not in ('play') or not g.players @> jsonb_build_array(jsonb_build_object('id', a.username)) then return jsonb_build_object('ok', false, 'error', 'gone'); end if;
+  if g.version <> p_version then return jsonb_build_object('ok', false, 'error', 'stale', 'game', bg_json(g)); end if;
+  update board_games set state = p_state, version = version + 1, status = case when p_done then 'done' else 'play' end, updated_at = now() where id = p_id returning * into g;
+  return jsonb_build_object('ok', true, 'game', bg_json(g));
+end $$;
+
+create or replace function public.bry_bg_close(p_token text, p_id bigint) returns jsonb
+  language plpgsql security definer set search_path = biryeong_private, public, extensions as $$
+declare a biryeong_private.accounts := who(p_token);
+begin
+  update board_games set hidden = case when hidden @> to_jsonb(a.username) then hidden else hidden || to_jsonb(a.username) end,
+    status = case when status = 'lobby' and host = a.username then 'closed' else status end, updated_at = now()
+    where id = p_id and players @> jsonb_build_array(jsonb_build_object('id', a.username));
+  return jsonb_build_object('ok', true);
+end $$;
+
+revoke all on function public.bry_bg_invite(text, text, jsonb), public.bry_bg_respond(text, bigint, boolean), public.bry_bg_mine(text), public.bry_bg_put(text, bigint, int, jsonb, boolean), public.bry_bg_close(text, bigint) from public;
+grant execute on function public.bry_bg_invite(text, text, jsonb), public.bry_bg_respond(text, bigint, boolean), public.bry_bg_mine(text), public.bry_bg_put(text, bigint, int, jsonb, boolean), public.bry_bg_close(text, bigint) to anon, authenticated;
+
 -- ── 7) 버전 ───────────────────────────────────────────────────────
 create or replace function public.bry_status() returns jsonb language sql stable security definer set search_path = biryeong_private as $$
   select jsonb_build_object('ok', true, 'version', 'V.01', 'admin_code_set', exists (select 1 from admin_secret),

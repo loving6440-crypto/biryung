@@ -38,6 +38,7 @@ truncate table
   biryeong_private.parties,
   biryeong_private.rooms,
   biryeong_private.room_msgs,
+  biryeong_private.board_games,
   biryeong_private.invites,
   biryeong_private.scores,
   biryeong_private.audit,

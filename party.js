@@ -303,6 +303,7 @@
       lastDm = dm;
       const was = room?.id;
       room = r.room || null;
+      if ((room?.id || null) !== (was || null)) window.dispatchEvent(new Event('biryeong:room')); // V.01-24 패 놀이터 단체 게임이 일행을 다시 본다
       const unread = room?.unread || 0;
       // vD.01 일행 대화의 새 말: 숫자는 언제나, 띠링은 [알림 소리]가 켜져 있을 때만
       if (unread > lastUnread && (document.hidden || !(party.d.open && partyTab === 'room' && !party.d.classList.contains('is-min')))) App.ding?.('chat'); // vD.02 탭을 내려 둬도 울린다

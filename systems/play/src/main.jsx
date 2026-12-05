@@ -4,6 +4,7 @@
 //   BiryeongPlay.api()            { upgradeStat(key), openInventory(), grant({spirit,money,items,log}), player }
 import './reskin.js'
 import './itemTip.js' // vD.02 아이템 마우스오버 설명
+import './BoardOverlay.jsx' // V.01-24 패 놀이터 단체 게임 신청 · 판을 어디서든 띄운다
 import { createRoot } from 'react-dom/client'
 import App from './App.jsx'
 import { bridge } from './bridge.js'
