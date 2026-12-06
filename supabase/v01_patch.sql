@@ -752,6 +752,22 @@ end $$;
 revoke all on function public.bry_bg_invite(text, text, jsonb), public.bry_bg_respond(text, bigint, boolean), public.bry_bg_mine(text), public.bry_bg_put(text, bigint, int, jsonb, boolean), public.bry_bg_close(text, bigint) from public;
 grant execute on function public.bry_bg_invite(text, text, jsonb), public.bry_bg_respond(text, bigint, boolean), public.bry_bg_mine(text), public.bry_bg_put(text, bigint, int, jsonb, boolean), public.bry_bg_close(text, bigint) to anon, authenticated;
 
+-- ── 16) 업적 「나는야 모범생」(V.01-26): 지난 주 어느 수업이건 주간 랭킹 3위 안에 든 적이 있으면 알려 준다 ──────────────
+-- 끝난 주(이번 주 이전)만 본다. 같은 점수는 같은 등수(공동 3위도 든다). 화면이 접속할 때 · 30분마다 물어보고, 들었으면 업적을 띄운다.
+create or replace function public.bry_rank_top3_mine(p_token text) returns jsonb
+  language plpgsql security definer set search_path = biryeong_private, public, extensions as $$
+declare a biryeong_private.accounts := who(p_token); r record;
+begin
+  select s.course, s.week_start into r from scores s
+    where s.account_id = a.id and s.week_start < week0()
+      and (select count(*) from scores o where o.course = s.course and o.week_start = s.week_start and o.score > s.score) < 3
+    order by s.week_start limit 1;
+  if not found then return jsonb_build_object('at', null); end if;
+  return jsonb_build_object('at', to_char(r.week_start + 7, 'YYYY-MM-DD'), 'course', r.course);
+end $$;
+revoke all on function public.bry_rank_top3_mine(text) from public;
+grant execute on function public.bry_rank_top3_mine(text) to anon, authenticated;
+
 -- ── 7) 버전 ───────────────────────────────────────────────────────
 create or replace function public.bry_status() returns jsonb language sql stable security definer set search_path = biryeong_private as $$
   select jsonb_build_object('ok', true, 'version', 'V.01', 'admin_code_set', exists (select 1 from admin_secret),

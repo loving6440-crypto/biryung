@@ -255,6 +255,23 @@ export function usePlayHost() {
     if (fixed !== cur) commit(fixed)
   }, [player?.inventory, commit])
 
+  // V.01-26 업적 「나는야 모범생」: 끝난 주에 어느 수업이건 주간 랭킹 3위 안에 들었으면 서버가 알려 준다 → weeklyTop1At 을 찍으면 다음 틱에 업적이 뜬다
+  const hasPlayer = !!player
+  useEffect(() => {
+    if (!hasPlayer) return
+    let stop = false
+    const check = async () => {
+      const A = globalThis.BiryeongAuth, cur = playerRef.current
+      if (stop || !cur || cur.weeklyTop1At || !A?.call || !A?.token?.()) return
+      try {
+        const r = await A.call('bry_rank_top3_mine', { p_token: A.token() })
+        if (!stop && r?.at && playerRef.current && !playerRef.current.weeklyTop1At) commit({ ...playerRef.current, weeklyTop1At: Date.now() })
+      } catch { /* 다음에 다시 */ }
+    }
+    const first = setTimeout(check, 4000), every = setInterval(check, 30 * 60000)
+    return () => { stop = true; clearTimeout(first); clearInterval(every) }
+  }, [hasPlayer, commit])
+
   // ── 진행 중인 대기 활동 끊기 ──
   const interruptAll = useCallback((why) => {
     let p = playerRef.current
