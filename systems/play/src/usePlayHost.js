@@ -384,11 +384,20 @@ export function usePlayHost() {
 
   // ───── 제작 · 조리 ─────
   /** 제작 뒤처리: 3단계 공정의 수율(한 번에 여러 개) · 칭호 기능(덤 하나) */
+  const makeBonus = { n: 0 } // V.01-25 방금 만든 것에 덤으로 붙은 바탕 재료 수
   const afterMake = (p, place, recipeId, qty = 1) => {
+    makeBonus.n = 0
     const r = (PLACE_RECIPES[place] ?? []).find((x) => x.id === recipeId)
     if (!r) return p
     let extra = r.yield > 1 ? (r.yield - 1) * qty : 0
     if (extra) addLog(`공정 수율: ${itemOf(r.result)?.name} ${extra}개가 더 나왔다.`)
+    // V.01-25 조리실 요리는 전부, 공작소는 바탕 재료(한지 · 오색실처럼 완성품이 아닌 '재료')만 한 번 만들 때 1d3개가 나온다
+    const tags = itemOf(r.result)?.tags ?? []
+    if (place === 'kitchen' || (tags.includes('재료') && !tags.includes('완성품'))) { // 요리는 무엇이든, 공작소는 바탕 재료만
+      let b = 0
+      for (let i = 0; i < Math.max(1, qty); i++) b += Math.floor(Math.random() * 3)
+      if (b) { extra += b; makeBonus.n = b; addLog(`${place === 'kitchen' ? '조리(1d3)' : '바탕 재료(1d3)'}: ${itemOf(r.result)?.name} ${b}개가 더 나왔다.`) }
+    }
     if (roll(perkV(place === 'kitchen' ? 'cookBonus' : 'craftBonus'))) { extra += 1; addLog(`칭호의 기능: ${itemOf(r.result)?.name} 하나가 덤으로 나왔다.`) }
     if (r.tier === 3) bump('crafts3', qty)
     if (r.result.startsWith('nw-')) collect('newItems', r.result) // v1.5 새 아이템 — 업적 「새 장부」 · 「장부를 다 채웠다」
@@ -403,7 +412,7 @@ export function usePlayHost() {
     if (r.error) return r
     const done = commit(madeOne(afterMake(r.player, 'workshop', recipeId, r.qty), recipeId, r.qty))
     addLog(`공작소에서 ${r.item?.name ?? itemOf(recipeOf(recipeId)?.result)?.name ?? ''} ${r.qty}개를 제작했다.`)
-    return { ...r, player: done }
+    return { ...r, qty: r.qty + makeBonus.n, player: done }
   }
   const endCraft = () => { if (!playerRef.current.crafting) return; commit(cancelCraft(playerRef.current)); addLog('스스로 멈춰 제작을 멈췄다. (재료도 완성품도 돌아오지 않는다)') }
   const cookItem = (recipeId) => {
@@ -413,7 +422,7 @@ export function usePlayHost() {
     bump('cooks')
     const done = commit(madeOne(afterMake(r.player, 'kitchen', recipeId, 1), recipeId))
     addLog(`조리실에서 ${josa(r.item.name, ['을', '를'])} 만들었다.`)
-    return { ...r, player: done }
+    return { ...r, qty: 1 + makeBonus.n, player: done }
   }
   const benchCraftAct = (place, slots) => {
     if (battleRef.current) return { error: '전투 중이다.' }
@@ -426,7 +435,7 @@ export function usePlayHost() {
     const done = commit(r.failed ? r.player : madeOne(afterMake(r.player, place, r.recipe?.id, r.qty), r.recipe?.id, r.qty))
     const where = place === 'kitchen' ? '조리실' : '공작소'
     addLog(r.failed ? `${where}에서 제작법에 없는 조합을 시도했다. 재료가 엉망이 되어 ${josa(r.item.name, ['이', '가'])} 남았다.` : `${where}에서 ${r.qty > 1 ? `${r.item.name} ${r.qty}개를` : josa(r.item.name, ['을', '를'])} 만들었다.`)
-    return { ...r, player: done }
+    return { ...r, qty: r.failed ? r.qty : (r.qty || 1) + makeBonus.n, player: done }
   }
   const knownCraftAct = (place, recipeId, qty) => {
     if (battleRef.current) return { error: '전투 중이다.' }
@@ -437,7 +446,7 @@ export function usePlayHost() {
     bridge.quest(place === 'kitchen' ? 'cook' : 'craft', recipeId); bridge.quest('make', { id: resultOf(recipeId), qty: r.qty }); bump('crafts'); collect('recipes', recipeId); if (place === 'kitchen') bump('cooks')
     const done = commit(npcEvent(bumpDaily(bumpWeekly(afterMake(r.player, place, recipeId, r.qty), 'craft'), 'craft'), 'make', resultOf(recipeId), r.qty))
     addLog(`${place === 'kitchen' ? '조리실' : '공작소'}에서 ${r.item.name} ${r.qty}개를 만들었다.`)
-    return { ...r, player: done }
+    return { ...r, qty: (r.qty || 1) + makeBonus.n, player: done }
   }
 
   // ───── 무구 ─────
