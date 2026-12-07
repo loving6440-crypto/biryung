@@ -768,6 +768,60 @@ end $$;
 revoke all on function public.bry_rank_top3_mine(text) from public;
 grant execute on function public.bry_rank_top3_mine(text) to anon, authenticated;
 
+-- ── 17) 급식실 교내 신문(V.01-27): 관리자가 날짜별 신문을 미리 여러 날 치 써 두면, 그날(한국 시각) 급식실에 실리고 학생들이 그 아래 사연을 단다 ──
+create table if not exists biryeong_private.cafeteria_papers (
+  paper_date date        primary key,
+  title      text        not null default '',
+  body       text        not null default '',
+  updated_at timestamptz not null default now()
+);
+revoke all on biryeong_private.cafeteria_papers from anon, authenticated;
+
+-- 그날의 신문 + 그 신문에 달린 사연. 아직 오지 않은 날의 신문은 관리자에게만 보인다.
+create or replace function public.bry_stories(p_token text, p_date text default null) returns jsonb
+  language plpgsql security definer set search_path = biryeong_private, public, extensions as $$
+declare a biryeong_private.accounts := who(p_token); today date := (now() at time zone 'Asia/Seoul')::date;
+  d date := case when p_date ~ '^\d{4}-\d{2}-\d{2}$' then p_date::date else (now() at time zone 'Asia/Seoul')::date end;
+begin
+  return jsonb_build_object('date', d,
+    'paper', (select jsonb_build_object('title', p.title, 'body', p.body) from cafeteria_papers p where p.paper_date = d and (d <= today or a.role = 'admin')),
+    'stories',
+    (select coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'no', s.no, 'body', s.body, 'created_at', s.created_at, 'mine', s.author = a.id) order by s.id), '[]'::jsonb)
+     from (select x.*, row_number() over (order by x.id) as no from cafeteria_stories x where (x.created_at at time zone 'Asia/Seoul')::date = d order by x.id limit 300) s));
+end $$;
+
+-- 관리자: 써 둔 신문 목록(어제부터 앞으로)
+create or replace function public.bry_papers(p_token text) returns jsonb
+  language plpgsql security definer set search_path = biryeong_private, public, extensions as $$
+declare a biryeong_private.accounts := who(p_token);
+begin
+  if a.role <> 'admin' then raise exception 'forbidden'; end if;
+  return jsonb_build_object('today', to_char((now() at time zone 'Asia/Seoul')::date, 'YYYY-MM-DD'), 'papers', (select coalesce(jsonb_agg(jsonb_build_object('date', to_char(p.paper_date, 'YYYY-MM-DD'), 'title', p.title, 'body', p.body) order by p.paper_date), '[]'::jsonb)
+    from cafeteria_papers p where p.paper_date >= (now() at time zone 'Asia/Seoul')::date - 1));
+end $$;
+
+-- 관리자: 여러 날 치를 한 번에 저장. p_items = [{date:'YYYY-MM-DD', title, body}] · 제목과 본문이 모두 비면 그날 신문을 지운다.
+create or replace function public.bry_papers_save(p_token text, p_items jsonb) returns jsonb
+  language plpgsql security definer set search_path = biryeong_private, public, extensions as $$
+declare a biryeong_private.accounts := who(p_token); it jsonb; d date; t text; b text; n int := 0;
+begin
+  if a.role <> 'admin' then raise exception 'forbidden'; end if;
+  if jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) > 60 then raise exception 'invalid_value'; end if;
+  for it in select * from jsonb_array_elements(p_items) loop
+    if coalesce(it->>'date', '') !~ '^\d{4}-\d{2}-\d{2}$' then raise exception 'invalid_value'; end if;
+    d := (it->>'date')::date; t := left(btrim(coalesce(it->>'title', '')), 80); b := left(btrim(coalesce(it->>'body', '')), 4000);
+    if t = '' and b = '' then delete from cafeteria_papers where paper_date = d;
+    else insert into cafeteria_papers (paper_date, title, body) values (d, t, b)
+      on conflict (paper_date) do update set title = excluded.title, body = excluded.body, updated_at = now(); end if;
+    n := n + 1;
+  end loop;
+  perform log(a, 'cafeteria_paper', null, n || '일 치');
+  return jsonb_build_object('ok', true, 'saved', n);
+end $$;
+
+revoke all on function public.bry_papers(text), public.bry_papers_save(text, jsonb) from public;
+grant execute on function public.bry_papers(text), public.bry_papers_save(text, jsonb) to anon, authenticated;
+
 -- ── 7) 버전 ───────────────────────────────────────────────────────
 create or replace function public.bry_status() returns jsonb language sql stable security definer set search_path = biryeong_private as $$
   select jsonb_build_object('ok', true, 'version', 'V.01', 'admin_code_set', exists (select 1 from admin_secret),

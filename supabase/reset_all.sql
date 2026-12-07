@@ -35,6 +35,7 @@ truncate table
   biryeong_private.dm_threads,
   biryeong_private.dm_messages,
   biryeong_private.cafeteria_stories,
+  biryeong_private.cafeteria_papers,
   biryeong_private.parties,
   biryeong_private.rooms,
   biryeong_private.room_msgs,
