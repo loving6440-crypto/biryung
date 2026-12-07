@@ -77,7 +77,10 @@ const hpMul = (n) => (n <= 1 ? 1 : PARTY_HP)
 function partyEnemy(enemy, size = 3, n = 3, limit = false) {
   // 「다인 전투」 상대(partySize 2 · 3)는 이미 그 인원 기준의 체력이라, 모인 사람 수와의 비율만큼만 고친다(적게 모이면 조금 줄고, 많이 모이면 조금 는다)
   const base = Math.max(1, Math.min(3, enemy.partySize ?? 1))
-  const flags = { boss: !!enemy.boss, bringLimit: !!limit }
+  // V.01-28 도깨비불(3인용 보스를 2인으로)을 가리려면 '원래 몇 명용인지'가 남아 있어야 한다 — partySize 는 모인 사람 수로 바뀐다
+  //   보관고 다인 보스는 그 partySize, 본편 보스(패턴 · 가져가기 제한)는 본편 전투가 모두 3인이라 3
+  const designParty = (enemy.partySize ?? 1) > 1 ? enemy.partySize : (limit && !enemy.boss ? 3 : 1)
+  const flags = { boss: !!enemy.boss, bringLimit: !!limit, designParty, psyBoss: !!(enemy.boss || limit) }
   return size > 1 ? { ...enemy, ...flags, hp: Math.round(enemy.hp * hpMul(n) / hpMul(base)), partySize: Math.max(1, Math.min(3, n)) } : { ...enemy, ...flags, partySize: 1 }
 }
 /** vC.07.6 보스 전투 준비: 고른 것을 안전한 모양으로(아이템 낱개 3개 · 영능력 2개 · 영력결계 끄기) */
