@@ -255,6 +255,16 @@ export function usePlayHost() {
     if (fixed !== cur) commit(fixed)
   }, [player?.inventory, commit])
 
+  const hasPsyCheckPlayer = !!player
+  // V.01-28 이미 얻는 방법을 채워 둔 영능력이 있으면 접속할 때 바로 준다
+  useEffect(() => {
+    if (!hasPsyCheckPlayer) return
+    const cur = playerRef.current
+    if (!cur) return
+    const u = psyCheck(cur, PSYCHICS)
+    if (u.got.length) { commit(u.player); u.logs.forEach(addLog) }
+  }, [hasPsyCheckPlayer]) // eslint-disable-line react-hooks/exhaustive-deps
+
   // V.01-26 업적 「나는야 모범생」: 끝난 주에 어느 수업이건 주간 랭킹 3위 안에 들었으면 서버가 알려 준다 → weeklyTop1At 을 찍으면 다음 틱에 업적이 뜬다
   const hasPlayer = !!player
   useEffect(() => {
@@ -621,6 +631,7 @@ export function usePlayHost() {
   })
   const endSlowFight = () => { if (!playerRef.current.slowFight) return; commit(cancelSlowFight(playerRef.current)); addLog('스스로 멈춰 느린 싸움을 멈췄다. (보상을 받지 못한다)') }
   const downed = () => { const cur = playerRef.current; const next = acquirePsychic(cur, 'survival'); if (next === cur) return; commit(next); addLog('✦ 영능력 《생존본능》을 얻었다.') }
+  globalThis.__BRY_PSY_DOWN = downed // V.01-28 일행 전투(MultiBattle)에서 쓰러졌을 때
   const changeHp = (value) => { const cur = playerRef.current; const hp = Math.max(1, Math.min(cur.hpMax, Math.ceil(value))); if (hp !== Math.floor(cur.hp)) commit({ ...cur, hp }) }
   const changeMp = (delta) => { const cur = playerRef.current; commit({ ...cur, mp: Math.max(0, Math.min(cur.mpMax, cur.mp + delta)) }) }
   const seeSpecial = (enemyId) => { const cur = playerRef.current; if (!cur.specials?.[enemyId]) commit({ ...cur, specials: { ...cur.specials, [enemyId]: true } }) }
@@ -1267,7 +1278,7 @@ const openTierNow = () => Math.max(1, Math.min(10, Number(globalThis.BiryeongQue
   }
   bridge.api = player ? {
     upgradeStat, openInventory: () => setInvOpen(true), grant, spendMp, get player() { return playerRef.current }, statCost: (key) => (playerRef.current?.stats?.[key] ?? 1) * STAT_UPGRADE_COST_PER_POINT, statMax: admin ? 999 : STAT_MAX,
-    save: persist, storyBattle, storyHelp, storySize, roomFight, adminEdit, psychicDefs: () => PSYCHICS.map(({ id, name, label, stolen, always }) => ({ id, name: name || label || id, stolen: !!stolen, always: !!always })), ailmentDefs: () => AILMENTS.map(({ id, name, hanja, max, minutes, heavy, effect }) => ({ id, name, hanja, max, minutes, heavy, effect })), enemyName: (id) => enemyById(id)?.name ?? id, spendMp, effStats: () => effStats, giveAway,
+    save: persist, storyBattle, storyHelp, storySize, roomFight, adminEdit, psychicDefs: () => PSYCHICS.map(({ id, name, label, stolen, always }) => ({ id, name: name || label || id, stolen: !!stolen, always: !!always })), ailmentDefs: () => AILMENTS.map(({ id, name, hanja, max, minutes, heavy, effect }) => ({ id, name, hanja, max, minutes, heavy, effect })), enemyName: (id) => enemyById(id)?.name ?? id, effStats: () => effStats, giveAway,
     // vC.06 동아리 활동(오늘의 할일 · 이번주에 할일) — 부실에서 ClubQuests.jsx 가 부른다
     clubBoard: (clubId) => boardOf(ensureClubWeek(playerRef.current, clubId, effStats, openTierNow()), clubId),
     adminAilment: (id) => { if (!admin) return false; commit(addAilment(playerRef.current, id)); return true }, // vC.06 관리자 시험용
