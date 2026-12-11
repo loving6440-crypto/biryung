@@ -79,7 +79,7 @@
   const FIXED_TONE = { 훈련관: '#b8643c', 진달래: '#a35f7a', PC: '#7d8494', '??': '#2a2f3a' };
   const TONES = ['#b8643c', '#5f8fa8', '#8c9a4f', '#a35f7a', '#c79a45', '#4f948d', '#7a6bb0', '#b05a55', '#6f8496', '#9b7a55', '#4c7a5a', '#a88fc0', '#c27f95', '#5a6fa8', '#8f8a7a', '#3f8f9f', '#b98a6a', '#6a9a82', '#93624a', '#7f93b8', '#a89a5a', '#8a5f8f', '#5f7f6f', '#c06f4f'];
   const toneUsed = {}; // 이름 → 색 (한 번 정해지면 그대로). 다른 인물과 겹치지 않게 빈 색부터 준다.
-  const ALIAS = { 해원: '비', 달래: '진달래' }; // V.01-30 2장 끝 「달래」는 진달래와 같은 얼굴 · 색
+  const ALIAS = { 해원: '비' };
   const baseName = (who) => { const k = String(who || '').replace(/\(.*\)$/, '').trim(); return ALIAS[k] || k; };
   function toneOf(who) {
     const k = baseName(who) || '??';
