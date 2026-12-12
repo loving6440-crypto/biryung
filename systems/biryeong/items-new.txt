@@ -71,13 +71,15 @@ nw-ink-glow-charm|jaeaek-charm|먹빛 부적|talisman|dbrown|전투 중: 적의 
 nw-palmul-tang|sipjeon-tang|팔물탕|pot|brown|12시간 동안 모든 육조 +1|{"buffAll":{"amount":1,"hours":12}}|{}|약재 여덟 가지를 다린 탕. 십전대보탕보다 순하다.
 nw-elixir-sipjeon|elixir-of-youth|불로 십전탕|pot|gold|체력 완전 회복 / 24시간 동안 모든 육조 +2|{"hpFull":true,"buffAll":{"amount":2,"hours":24}}|{}|불로초와 십전대보탕, 녹용 보약을 한 솥에 다시 고았다.
 nw-turtle-sipjeon|dragon-palace-soup|귀갑 십전탕|stew|dgreen|24시간 동안 인내 +3 · 절제 +3|{"buffs":[{"stat":"endurance","amount":3,"hours":24},{"stat":"control","amount":3,"hours":24}]}|{}|천년거북 등딱지를 십전대보탕에 넣어 사흘 고았다.
-nw-fortune-taffy|fortune-pill|오복 엿|candy|gold|24시간 동안 무작위 육조 1개 +4 / 영력 +10|{"randomBuff":{"count":1,"amount":4,"hours":24},"spirit":10}|{}|오복 날개막을 달인 보약에 밤 조청을 섞어 굳힌 엿.
+nw-fortune-taffy|fortune-pill|오복 엿|candy|gold|24시간 동안 무작위 육조 3개 +4 / 영력 +30|{"randomBuff":{"count":3,"amount":4,"hours":24},"spirit":30}|{}|오복 날개막을 달인 보약에 밤 조청을 섞어 굳힌 엿.
 nw-songi-porridge|dragon-palace-soup|송이 죽|porridge|cream|체력 +30 / 24시간 동안 안목 +2|{"hp":30,"buffs":[{"stat":"insight","amount":2,"hours":24}]}|{}|송이버섯을 결대로 찢어 쌀과 청화 육수로 쑨 죽. 향이 먼저 숟가락에 닿는다.
 nw-imugi-tonic-soup|dragon-palace-soup|이무기 보양탕|stew|brown|체력 +20 / 24시간 동안 호전 +2 · 인내 +2|{"hp":20,"buffs":[{"stat":"aggression","amount":2,"hours":24},{"stat":"endurance","amount":2,"hours":24}]}|{}|잉어탕에 이무기 비늘과 약재 달임물을 더해 고은 보양탕.
 nw-pine-syrup-porridge|bibimbap|잣 조청죽|porridge|white|체력 +25 / 의지력 +20|{"hp":25,"mp":20}|{}|잣과 쌀을 갈아 쑤고 밤 조청으로 맛을 낸 죽.
-nw-ginseng-doraji-pill|wild-ginseng-jeonggwa|천종삼 도라지환|pill|tan|전투 중: 전투불능 시 1회 체력 1로 부활 대기(한 전투에 부활 아이템은 1번) / 체력 +30|{"revive":true,"hp":30,"onlyBattle":true}|{}|천종삼과 도라지 정과를 함께 빚은 환.
-nw-frost-punch|frost-bingsu|얼음꽃 화채|glass|sky|전투 중: 일행 전원 의지력 +25 / 일행 전원 그 전투 동안 절제 +3|{"partyMp":25,"partyStat":{"control":3},"onlyBattle":true}|{}|머루 화채에 얼음꽃을 띄우고 설탕을 뿌렸다. 입에 넣으면 숨이 고요해진다.
+nw-ginseng-doraji-pill|wild-ginseng-jeonggwa|천종삼 도라지환|pill|tan|전투 중: 전투불능 시 1회 체력 1로 부활 대기(한 전투에 부활 아이템은 1번) / 체력 +60 · 의지력 +40|{"revive":true,"hp":60,"mp":40,"onlyBattle":true}|{}|천종삼과 도라지 정과를 함께 빚은 환.
+nw-frost-punch|frost-bingsu|얼음꽃 화채|glass|sky|전투 중: 일행 전원 체력 +25 · 의지력 +40 / 일행 전원 그 전투 동안 절제 +4|{"partyHp":25,"partyMp":40,"partyStat":{"control":4},"onlyBattle":true}|{}|머루 화채에 얼음꽃을 띄우고 설탕을 뿌렸다. 입에 넣으면 숨이 고요해진다.
 nw-oyster-namul-hotpot|carp-soup|느타리 나물전골|hotpot|gray|전투 중: 일행 전원 체력 +15|{"partyHp":15,"onlyBattle":true}|{}|느타리버섯과 데친 나물을 청화 육수에 끓인 전골. 둘이 한 냄비.
 nw-mushroom-namul-bowl|bibimbap|버섯 나물 덮밥|rice|dgray|체력 +40 / 의지력 +25|{"hp":40,"mp":25}|{}|데친 나물과 버섯 구이를 밥 위에 듬뿍 얹었다.
 nw-namul-kalguksu|snakeberry-jam|나물 칼국수|noodle|green|체력 +40 / 12시간 동안 인내 +1|{"hp":40,"buff":{"stat":"endurance","amount":1,"hours":12}}|{}|밀가루 반죽을 칼로 썰어 나물과 청화 육수에 끓였다.
-nw-antler-syrup-pill|antler-tonic|녹용 조청환|pill|brown|전투 중: 전투 중 인내 +4 · 호전 +2 (다인 전투는 그 전투 동안, 단독 전투는 20분) / 체력 +10|{"battleStat":{"endurance":4,"aggression":2},"hp":10,"onlyBattle":true}|{}|녹용과 약재 달임물을 밤 조청에 개어 빚은 환.
+nw-antler-syrup-pill|antler-tonic|녹용 조청환|pill|brown|전투 중: 전투 중 인내 +5 · 호전 +3 (다인 전투는 그 전투 동안, 단독 전투는 20분) / 체력 +30|{"battleStat":{"endurance":5,"aggression":3},"hp":30,"onlyBattle":true}|{}|녹용과 약재 달임물을 밤 조청에 개어 빚은 환.
+# V.01-31 텃밭 거름: 자라는 중인 텃밭을 모두 30분 당긴다
+nw-garden-compost|whetstone|텃밭 거름|pouch|brown|쓰면 지금 자라고 있는 텃밭 작물이 모두 30분 빨리 여문다. (공작소: 절묘한 나무조각 2 · 쑥 2 · 청화물 1)|{"gardenSpeed":30}|{"tags":["완성품","텃밭"]}|나무 부스러기와 쑥을 청화물에 삭혀 만든 거름. 냄새는 고약하지만 텃밭 흙이 금세 기름져진다.

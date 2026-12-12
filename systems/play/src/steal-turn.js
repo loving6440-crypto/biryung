@@ -76,7 +76,17 @@ export function stolenTurn(state, s, id, ctx, rng, stats, mpNow0, H) {
   if (k.onceBattle) s.stealUses = {...(s.stealUses || {}),[id]:1}
   const hpMax = s.phpMax || H.maxHp(stats)
   const maxRoll = 2 * Math.max(1, Math.floor(stats.aggression || 0)) + Math.floor(stats.insight || 0) + 1
-  const roll = (m) => Math.max(1, Math.ceil(H.attackRoll(stats, rng, true).dmg * m * H.atkMult(stats)))
+  // V.01-31 무구 효과(fxBase · fxCrit)와 마이쭈(ctx.boost, 공격 2배)를 일반 공격 · 원숭이 손처럼 똑같이 붙인다
+  const boostMult = typeof ctx.boost === 'number' ? ctx.boost : ctx.boost ? 2 : 1
+  let rolled = false
+  const roll = (m) => {
+    rolled = true
+    const base = H.attackRoll(stats, rng, true).dmg
+    if (!H.fxBase || !H.fxCrit) return Math.max(1, Math.ceil(base * m * boostMult * H.atkMult(stats)))
+    const fb = H.fxBase(base, stats, s.ehp, s.enemy.hp, ctx.aura ?? (H.auraSelfOf ? H.auraSelfOf(stats) : 0), rng)
+    const cr = H.fxCrit(Math.ceil(fb.base * m * boostMult * H.atkMult(stats)), stats, rng)
+    return Math.max(1, cr.dmg)
+  }
   const spiritLeft = () => (es.brySpirit ?? Math.max(0, Math.floor(s.enemy.spirit || 0)))
   if (k.sh) {
     const pay = Math.min(Math.max(0, Math.floor(s.php) - 1), Math.ceil(hpMax * k.sh))
@@ -337,5 +347,5 @@ export function stolenTurn(state, s, id, ctx, rng, stats, mpNow0, H) {
     ev.push({ kind: 'end', text: `${s.enemy.name}이(가) 쓰러졌다.` })
   }
   const { paid: _p, swallowed: _s, spiritMp:_sm, extraMp = 0, ...rest } = out
-  return { state: s, events: ev, mpCost: mpCost + extraMp - gain + (out.shareMpAmount||0), ...rest }
+  return { state: s, events: ev, mpCost: mpCost + extraMp - gain + (out.shareMpAmount||0), ...rest, ...(rolled && ctx.boost ? { boostUsed: true } : {}) }
 }

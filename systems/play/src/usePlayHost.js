@@ -25,7 +25,7 @@ import { bumpWeekly, bumpDaily, questEvent, markWeeklySet, ensureDaily } from '@
 import { ensureClubWeek, boardOf, claimClub } from './clubQuests.js'
 import { clubState, leaveDone, waitText, CLUB_WAIT_MS } from './clubMembership.js'
 import { npcEvent, placeView, activeList, acceptQuest, abandonQuest, finishQuest, goalText as npcGoalText } from './npcQuests.js'
-import { buyGardenSeed, plantGardenSeed, harvestGardenPlot } from '@vault/game/garden.js'
+import { buyGardenSeed, plantGardenSeed, harvestGardenPlot, gardenPlots, harvestReady } from '@vault/game/garden.js'
 import { HUNT_SITES } from '@vault/game/huntSites.js'
 import { enterHuntSite, moveOnHunt, attemptHunt, leaveHuntSite, resolveHuntEncounter, useHuntItem } from '@vault/game/huntField.js'
 import { touchesBattleState } from '@vault/game/battleItems.js'
@@ -575,7 +575,7 @@ export function usePlayHost() {
     if (r.error) { addLog(r.error); return }
     const lost = !result.win && !result.fled
     const hp = Number.isFinite(result.hp) ? result.hp : r.player.hp
-    const vit = { ...r.player, hp: Math.max(1, Math.min(r.player.hpMax, Math.ceil(hp))) }
+    const vit = pineRestore({ ...r.player, hp: Math.max(1, Math.min(r.player.hpMax, Math.ceil(hp))) }, !!result.win) // V.01-31 개척 · 수렵 조우에서도 솔의 특수 강화
     { const en = result.enemy ?? enemyById(playerRef.current.huntExpedition?.encounter?.enemy?.id); const ab = afterBattleAilment(lost ? { ...vit, weakUntil: Date.now() + WEAK_MS } : vit, en, { lost, hpFrac: vit.hp / (vit.hpMax || 100) }); commit(ab.player); if (ab.got.length) gotText(ab.got, ab.player).forEach(addLog) } // vC.06 몸의 이상
     if (r.logs?.length) addLogs(r.logs)
     if (result.win) { countWin(result.enemy ?? enemyById(playerRef.current.huntExpedition?.encounter?.enemy?.id)); const c1 = playerRef.current; const eid = (result.enemy ?? playerRef.current.huntExpedition?.encounter?.enemy)?.id; commit(npcEvent(npcEvent(bumpDaily(bumpWeekly(eid ? questEvent(c1, { type: 'kill', id: eid }) : c1, 'wins'), 'wins'), 'win'), 'kill', eid)) } // vC.06
@@ -593,23 +593,34 @@ export function usePlayHost() {
     soloFoeRef.current = typeof enemyId === 'object' ? enemyId : enemyById(enemyId)
     interruptAll('새 동작을 시작해')
     const cur = playerRef.current
-    battleVitalsRef.current = { hp: cur.hp, mp: cur.mp }
-    battleDownedRef.current = false
-    battleScannedRef.current = false
+    beginVitals()
     commit({ ...cur, seen: { ...cur.seen, [enemyId]: (cur.seen?.[enemyId] || 0) + 1 } })
     setBattleUsedItems([])
   }
-  const finishBattle = ({ win, fled, enemy, hp: endHp, godok = false }) => {
+  // V.01-31 전투를 시작할 때의 체력 · 의지력(솔의 특수 강화) · 쓰러짐 · 간파 여부를 모든 전투(혼자 · 개척 · 이야기 · 일행)에서 같이 센다
+  const beginVitals = () => { const cur = playerRef.current; battleVitalsRef.current = { hp: cur.hp, mp: cur.mp }; battleDownedRef.current = false; battleScannedRef.current = false }
+  /** 솔의 특수 강화: 쓰러지지 않고 이기면 전투 직전 체력 · 의지력으로 */
+  const pineRestore = (p, win) => {
+    if (!win || battleDownedRef.current || !battleVitalsRef.current || p.weaponSpecial?.[equipOf(p).weapon] !== 'pine') return p
+    const v = battleVitalsRef.current
+    const next = { ...p, hp: Math.max(p.hp, Math.min(p.hpMax, v.hp)), mp: Math.max(p.mp, Math.min(p.mpMax, v.mp)) }
+    if (next.hp !== p.hp || next.mp !== p.mp) setTimeout(() => addLog('솔의 특수 강화: 쓰러지지 않고 이겨 전투 직전의 체력 · 의지력으로 돌아왔다.'), 0)
+    return next
+  }
+  const finishBattle = ({ win, fled, enemy, hp: endHp, godok = false, story = null }) => {
     if (fled) { bump('fled'); addLog(`${enemy.name}과의 전투에서 물러났다. (보상도 손실도 없다)`); return }
     const cur = playerRef.current
     const special = cur.weaponSpecial?.[equipOf(cur).weapon]
-    const r = applyBattleResult({ ...cur, _battleNoScanWin: !battleScannedRef.current }, win, enemy.reward)
+    // V.01-31 이야기 전투는 하루 3번 영력 횟수에 들지 않는다 — 영력은 처음 깰 때만, 다시 하면 냥만
+    const r = story && win
+      ? (() => { const base = applyBattleResult({ ...cur, gym: null, _battleNoScanWin: !battleScannedRef.current }, true, enemy.reward); const g = story.first ? base.granted : 0; return { ...base, player: { ...base.player, gym: cur.gym, spirit: base.player.spirit - (base.granted - g) }, granted: g } })()
+      : applyBattleResult({ ...cur, _battleNoScanWin: !battleScannedRef.current }, win, enemy.reward)
     let p = r.player
     // vD.02 내 체력보다 큰 피해로 쓰러지면 마지막 피해가 체력에 들어가지 않던 문제 — 지면 체력 1로 깨어난다
     if (!win) p = { ...p, hp: Math.max(1, Math.min(p.hp, Number.isFinite(endHp) ? Math.ceil(endHp) : 1)) }
     if (win && enemy?.id) p = questEvent(p, { type: 'kill', id: enemy.id })
     if (win) p = npcEvent(npcEvent(bumpDaily(bumpWeekly(p, 'wins'), 'wins'), 'win'), 'kill', enemy?.id) // vC.06 동아리 활동 · 인물의 부탁: 전투 승리(영력을 받든 안 받든)
-    if (win && special === 'pine' && !battleDownedRef.current && battleVitalsRef.current) p = { ...p, hp: Math.min(p.hpMax, battleVitalsRef.current.hp), mp: Math.min(p.mpMax, battleVitalsRef.current.mp) }
+    p = pineRestore(p, win)
     delete p._battleNoScanWin
     { const t = p.timed?.winMoney; if (win && t && t.until > Date.now() && (r.money ?? r.granted)) { const add = Math.ceil((r.money ?? r.granted) * (Number(t.v) || 0) / 100); if (add) { p = { ...p, money: (p.money || 0) + add }; setTimeout(() => addLog(`음식의 기운: 전투 보상 +${add}냥.`), 0) } } } // vD.02
     if (win && (r.granted || r.money)) { // vB.04: 냥 덤은 이길 때마다, 영력 덤은 영력을 받은 승리(하루 3번)에만
@@ -631,7 +642,7 @@ export function usePlayHost() {
   })
   const endSlowFight = () => { if (!playerRef.current.slowFight) return; commit(cancelSlowFight(playerRef.current)); addLog('스스로 멈춰 느린 싸움을 멈췄다. (보상을 받지 못한다)') }
   const downed = () => { const cur = playerRef.current; const next = acquirePsychic(cur, 'survival'); if (next === cur) return; commit(next); addLog('✦ 영능력 《생존본능》을 얻었다.') }
-  globalThis.__BRY_PSY_DOWN = downed // V.01-28 일행 전투(MultiBattle)에서 쓰러졌을 때
+  globalThis.__BRY_PSY_DOWN = () => { battleDownedRef.current = true; downed() } // V.01-28 일행 전투(MultiBattle)에서 쓰러졌을 때 · V.01-31 솔의 특수 강화도 끊긴다
   const changeHp = (value) => { const cur = playerRef.current; const hp = Math.max(1, Math.min(cur.hpMax, Math.ceil(value))); if (hp !== Math.floor(cur.hp)) commit({ ...cur, hp }) }
   const changeMp = (delta) => { const cur = playerRef.current; commit({ ...cur, mp: Math.max(0, Math.min(cur.mpMax, cur.mp + delta)) }) }
   const seeSpecial = (enemyId) => { const cur = playerRef.current; if (!cur.specials?.[enemyId]) commit({ ...cur, specials: { ...cur.specials, [enemyId]: true } }) }
@@ -770,6 +781,18 @@ export function usePlayHost() {
       if (battleRef.current) setBattleUsedItems((arr) => (arr.includes(id) ? arr : [...arr, id]))
       bump('itemsUsed')
       addLog(`${item.name}을(를) 사용했다. (${pick.label} 풀림)`)
+      return
+    }
+    if (item.effect?.gardenSpeed) { // V.01-31 텃밭 거름: 자라는 중인 텃밭을 모두 당긴다
+      const ms = Number(item.effect.gardenSpeed) * 60000, now = Date.now()
+      const before = gardenPlots(cur)
+      const plots = before.map((pl) => (pl && !harvestReady(pl, now) ? { ...pl, plantedAt: pl.plantedAt - ms } : pl))
+      const n = plots.filter((pl, i) => pl && pl !== before[i]).length
+      if (!n) { notify('지금 자라고 있는 텃밭 작물이 없다.'); return }
+      const inventory = { ...cur.inventory, [id]: (cur.inventory?.[id] || 0) - 1 }
+      if (inventory[id] <= 0) delete inventory[id]
+      commit({ ...cur, inventory, gardenPlots: plots })
+      bump('itemsUsed'); addLog(`${item.name}을(를) 뿌렸다. 자라는 텃밭 ${n}곳이 ${item.effect.gardenSpeed}분 빨리 여문다.`)
       return
     }
     // vD.02 지금 쓸 필요가 없으면 쓰지 않는다 · 여러 개를 한 번에(체력 · 의지력 · 영력 같은 쌓이는 효과만, 필요한 만큼만)
@@ -1052,6 +1075,7 @@ export function usePlayHost() {
     }
     const inv = playerRef.current.inventory ?? {}
     const has = Object.fromEntries(STORY_ITEMS.filter((it) => inv[it.id] > 0).map((it) => [it.id, true]))
+    beginVitals()
     setStoryFight({ key, stage: ctx.stage || '', enemy: makeStoryEnemy(base, { key, name, blurb }, { ...ctx, has }), size: storySize(key), npcUsed: !!ctx.npcUsed, first: ctx.first !== false })
     return true
   }
@@ -1065,6 +1089,7 @@ export function usePlayHost() {
     if (!room?.id) { notify('일행이 없다. [접속자 확인하기]에서 초대해 일행을 만든다.'); return false }
     const enemy = enemyById(enemyId)
     if (!enemy) { notify('그 상대를 찾지 못했다.'); return false }
+    beginVitals()
     setStoryFight({ key: enemy.id, stage: `room:${room.id}`, enemy: { ...enemy }, size: 3, mode: 'room', join, npcUsed: true, first: false })
     return true
   }
@@ -1075,6 +1100,7 @@ export function usePlayHost() {
     const pool = BESTIARY_ENEMIES.filter((e) => e.tier === tier && !e.boss && (e.partySize ?? 1) <= 1)
     const base = pool[Math.min(i, pool.length - 1)] ?? BESTIARY_ENEMIES.find((e) => e.tier === tier)
     if (!base) return false
+    beginVitals()
     setStoryFight({ key, stage: stage || '', enemy: makeStoryEnemy(base, { key, name, blurb }, { ...ctx, has: {} }), size: 3, helper: { partyId }, first: false, npcUsed: true })
     return true
   }
@@ -1113,7 +1139,7 @@ export function usePlayHost() {
       let p = { ...cur, hp: Math.max(1, Math.min(cur.hpMax, Math.round(result.hp ?? cur.hp))), mp: Math.max(0, Math.min(cur.mpMax, Math.round(result.mp ?? cur.mp))) }
       if (result.win) {
         const money = 2 * Math.max(1, Math.round(enemy.reward ?? fight.enemy.reward ?? 10))
-        p = npcEvent(bumpDaily(bumpWeekly({ ...p, money: (p.money || 0) + money }, 'wins'), 'wins'), 'win')
+        p = pineRestore(npcEvent(bumpDaily(bumpWeekly({ ...p, money: (p.money || 0) + money }, 'wins'), 'wins'), 'win'), true)
         commit(p); bump('storyHelps'); addLog(`돕는 선배로 ${enemy.name}을(를) 함께 쓰러뜨렸다. 돈 +${money}냥 (재참여 · 2배). 영력과 최초 보상은 없다.`)
       } else { commit({ ...p, hp: Math.max(Math.ceil(cur.hpMax * 0.3), p.hp) }); addLog(result.fled ? `돕던 전투에서 물러났다.` : `돕던 전투에서 쓰러졌다. 이야기 전투라 쇠약은 남지 않았다.`) }
       persist(); bridge.quest('storyHelp', { key: fight.key, win: !!result.win, name: enemy?.name })
@@ -1121,8 +1147,8 @@ export function usePlayHost() {
     }
     if (result.spiritStolen > 0) stealSpirit(result.spiritStolen) // vC.01 일행 전투에서 영능력으로 앗아온 영력
     if (result.win) {
-      finishBattle({ ...result, enemy })
-      if (result.party) { const cur = playerRef.current; commit({ ...cur, hp: Math.max(1, Math.min(cur.hpMax, Math.round(result.hp ?? cur.hp))), mp: Math.max(0, Math.min(cur.mpMax, Math.round(result.mp ?? cur.mp))) }) }
+      finishBattle({ ...result, enemy, story: { first: fight.first !== false } })
+      if (result.party) { const cur = playerRef.current; commit(pineRestore({ ...cur, hp: Math.max(1, Math.min(cur.hpMax, Math.round(result.hp ?? cur.hp))), mp: Math.max(0, Math.min(cur.mpMax, Math.round(result.mp ?? cur.mp))) }, true)) }
       const d = fight.first === false ? null : dropOf(fight.key) // vC.06 최초 보상은 한 번만
       if (d && itemOf(d[0])) {
         const cur = playerRef.current

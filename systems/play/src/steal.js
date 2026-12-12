@@ -113,7 +113,7 @@ Object.assign(T, {
     'kim-seobang#1': { mp:20, m:1, pmax:0.10 },
     'mangtae-halabeom#1': { mp:0, allyAttacksBuff:true, partyOnly:true },
     'mongdal-gwisin#1': { mp:30, enemyAtkHalf:5 },
-    'dokgak-gwi#1': { mp:10, extraTurns:2 },
+    'dokgak-gwi#1': { mp:30, extraTurns:2 }, // V.01-31 외발 뛰기: 한 번에 두 턴은 너무 커서 의지력 10 → 30
     'jangsanbeom#1': { mp:20, rv:5, editEnemyQueue:true },
     'jangsanbeom#2': { mp:10, redirectNext:true, partyOnly:true }, // V.01 혼자면 대상을 바꿀 일행이 없다
     'heokkaebi#1': { mp:15, rv:5, deleteOneAction:true },

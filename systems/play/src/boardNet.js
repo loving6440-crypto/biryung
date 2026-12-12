@@ -183,7 +183,7 @@ export const closeOmok = () => close('omok')
 const yutUsable = (s, idx, steps) => {
   const mine = s.pieces[idx]
   if (steps > 0) return mine.some((p) => p.pos !== DONE)
-  return mine.some((p) => typeof p.pos === 'number' && p.pos >= 0 && p.pos <= 19)
+  return mine.some((p) => typeof p.pos === 'number' && p.pos >= 0) // V.01-31 지름길 · 중앙 · 0의 말도 빽도
 }
 function yutAfter(g, s, idx) {
   if (s.winner) return
@@ -201,7 +201,7 @@ function yutMove(g, s, idx, from, steps, res) {
   const to = res.finished ? DONE : res.pos
   for (const k of group) mine[k].pos = to
   s.log.push(`${g.players[idx].name}: 말 ${group.length}개 → ${to === DONE ? '완주' : `${to}번`}`)
-  if (to !== DONE) s.pieces.forEach((pl, j) => {
+  if (to !== DONE && to !== START) s.pieces.forEach((pl, j) => { // V.01-31 대기 자리(START)에서는 잡지 않는다
     if (j === idx) return
     const hit = pl.filter((p) => p.pos === to)
     if (hit.length) { hit.forEach((p) => { p.pos = START }); s.bonus = (s.bonus || 0) + 1; s.log.push(`${g.players[j].name}님의 말 ${hit.length}개를 잡았다! 한 번 더 던진다.`) }

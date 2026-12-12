@@ -111,3 +111,4 @@ K|3|nw-antler-syrup-pill|antler+herb-decoction+chestnut-syrup
 W|1|small-pot|brick*2+lake-water
 W|1|alcohol-lamp|small-pot+soybean-oil+cloth-scrap
 W|1|crumpled-hanji|trash+water-moss
+W|1|nw-garden-compost|fine-woodchip*2+mugwort*2+lake-water
