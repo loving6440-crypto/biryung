@@ -1019,3 +1019,8 @@ SOURCE_PATCHES.push({ file: 'ui/components/locations/Battle.jsx', edits: [
   ["  mpRef.current = mp // 의지력은 항상 바깥(게임)의 값을 따른다. 아이템으로 바뀔 수 있다.", "  if (!(stats.special === 'plum' && fightingRef.current)) mpRef.current = mp // 의지력은 항상 바깥(게임)의 값을 따른다. 아이템으로 바뀔 수 있다. (V.01-38 매화: 전투 중엔 따로 센 150)"],
   ["      mpRef.current = Math.max(0, mpRef.current + delta)\n      onMp?.(delta)\n    },\n    [onMp],", "      mpRef.current = Math.max(0, mpRef.current + delta)\n      if (!(stats.special === 'plum' && fightingRef.current)) onMp?.(delta)\n    },\n    [onMp, stats],"],
 ] })
+// V.01-39 벚꽃(일행 전투): 일행이 움직일 때마다가 아니라 한 라운드에 한 번만 회복
+SOURCE_PATCHES.push({ file: 'game/mbattle.js', edits: [
+  ["  if (cherryBearer) {\n    const heal = Math.max(0, Math.floor(cherryBearer.stats.comprehension / 3))\n    if (heal) for (const ally of aliveOf(mb)) if (ally.php < ally.phpMax * 0.3 && !((ally.ps?.healBlock || 0) > 0)) ally.php = Math.min(ally.phpMax, ally.php + heal)\n  }",
+   "  if (cherryBearer && mb.cherryRound !== mb.round) {\n    const heal = Math.max(0, Math.floor(cherryBearer.stats.comprehension / 3))\n    const healed = []\n    if (heal) for (const ally of aliveOf(mb)) if (ally.php < ally.phpMax * 0.3 && !((ally.ps?.healBlock || 0) > 0)) { const before = ally.php; ally.php = Math.min(ally.phpMax, ally.php + heal); if (ally.php > before) healed.push(`${ally.name} +${ally.php - before}`) }\n    if (healed.length) { mb.cherryRound = mb.round; evs.push(...addLog(mb, [{ kind: 'warn', text: `[${cherryBearer.name}] 벚꽃의 효과! 체력 회복 — ${healed.join(' · ')}` }], cherryBearer.id)) }\n  }"],
+] })
