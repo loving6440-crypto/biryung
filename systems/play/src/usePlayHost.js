@@ -730,7 +730,7 @@ export function usePlayHost() {
     return { ok: true }
   }
   // V.01-23 보스전 가져갈 아이템: 소지품에 모자란 만큼 가방에서 꺼낸다(성공하면 { ok }, 칸이 모자라면 { error })
-  globalThis.BiryeongBagPull = (want = {}) => {
+  globalThis.BiryeongBagPull = (want = {}, why = '보스전에 가져가려고') => {
     let p = playerRef.current; const got = []
     for (const [id, n0] of Object.entries(want)) {
       let need = Math.max(0, (Number(n0) || 0) - ((p.inventory ?? {})[id] || 0))
@@ -741,7 +741,7 @@ export function usePlayHost() {
       }
       if (need > 0) return { error: `「${itemOf(id)?.name ?? id}」이(가) 모자라다.` }
     }
-    if (got.length) { commit(p); addLog(`보스전에 가져가려고 가방에서 ${got.join(', ')}을(를) 꺼냈다.`); persist() }
+    if (got.length) { commit(p); addLog(`${why} 가방에서 ${got.join(', ')}을(를) 꺼냈다.`); persist() }
     return { ok: true }
   }
   globalThis.BiryeongReorder = (...a) => reorderSlots(...a)
