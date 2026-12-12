@@ -604,6 +604,8 @@ export function usePlayHost() {
   const finishHuntBattle = (result) => {
     const r = resolveHuntEncounter(playerRef.current, result)
     if (r.error) { addLog(r.error); return }
+    { const c0 = playerRef.current, gain = r.player.spirit - c0.spirit // V.01-38 모란: 간파 없이 이긴 개척 조우도 영력 2배
+      if (result.win && gain > 0 && !battleScannedRef.current && c0.weaponSpecial?.[equipOf(c0).weapon] === 'peony') { r.player = { ...r.player, spirit: r.player.spirit + gain }; r.logs = [...(r.logs ?? []), `모란의 특수 강화: 간파 없이 이겨 영력 +${gain} 더.`] } }
     const lost = !result.win && !result.fled
     const hp = Number.isFinite(result.hp) ? result.hp : r.player.hp
     const vit = pineRestore({ ...r.player, hp: Math.max(1, Math.min(r.player.hpMax, Math.ceil(hp))) }, !!result.win) // V.01-31 개척 · 수렵 조우에서도 솔의 특수 강화
@@ -638,6 +640,8 @@ export function usePlayHost() {
     if (next.hp !== p.hp || next.mp !== p.mp) setTimeout(() => addLog('솔의 특수 강화: 쓰러지지 않고 이겨 전투 직전의 체력 · 의지력으로 돌아왔다.'), 0)
     return next
   }
+  // V.01-38 매화의 특수 강화: 전투 중 의지력은 따로 센 150이라, 끝나도 내 의지력은 그대로 둔다
+  const plumMp = (cur, m) => cur.weaponSpecial?.[equipOf(cur).weapon] === 'plum' ? cur.mp : Math.max(0, Math.min(cur.mpMax, Math.round(m ?? cur.mp)))
   const finishBattle = ({ win, fled, enemy, hp: endHp, godok = false, story = null }) => {
     if (fled) { bump('fled'); addLog(`${enemy.name}과의 전투에서 물러났다. (보상도 손실도 없다)`); return }
     const cur = playerRef.current
@@ -1161,13 +1165,13 @@ export function usePlayHost() {
     }
     if (fight.mode === 'room') { // vC.07.3 일행 전투: 보상 · 패배는 혼자 싸울 때와 같다(각자)
       const cur = playerRef.current
-      commit({ ...cur, hp: Math.max(result.win ? 1 : 0, Math.min(cur.hpMax, Math.round(result.hp ?? cur.hp))), mp: Math.max(0, Math.min(cur.mpMax, Math.round(result.mp ?? cur.mp))) })
+      commit({ ...cur, hp: Math.max(result.win ? 1 : 0, Math.min(cur.hpMax, Math.round(result.hp ?? cur.hp))), mp: plumMp(cur, result.mp) })
       finishBattle({ win: !!result.win, fled: !!result.fled, enemy: enemyById(fight.key) ?? fight.enemy, godok: !!result.godok })
       persist(); return
     }
     if (fight.helper) { // vC.06 돕는 선배: 영력 · 전리품 · 진도 없음, 이기면 냥 2배. 져도 쇠약은 없다.
       const cur = playerRef.current
-      let p = { ...cur, hp: Math.max(1, Math.min(cur.hpMax, Math.round(result.hp ?? cur.hp))), mp: Math.max(0, Math.min(cur.mpMax, Math.round(result.mp ?? cur.mp))) }
+      let p = { ...cur, hp: Math.max(1, Math.min(cur.hpMax, Math.round(result.hp ?? cur.hp))), mp: plumMp(cur, result.mp) }
       if (result.win) {
         const money = 2 * Math.max(1, Math.round(enemy.reward ?? fight.enemy.reward ?? 10))
         p = pineRestore(npcEvent(bumpDaily(bumpWeekly({ ...p, money: (p.money || 0) + money }, 'wins'), 'wins'), 'win'), true)
@@ -1179,7 +1183,7 @@ export function usePlayHost() {
     if (result.spiritStolen > 0) stealSpirit(result.spiritStolen) // vC.01 일행 전투에서 영능력으로 앗아온 영력
     if (result.win) {
       finishBattle({ ...result, enemy, story: { first: fight.first !== false } })
-      if (result.party) { const cur = playerRef.current; commit(pineRestore({ ...cur, hp: Math.max(1, Math.min(cur.hpMax, Math.round(result.hp ?? cur.hp))), mp: Math.max(0, Math.min(cur.mpMax, Math.round(result.mp ?? cur.mp))) }, true)) }
+      if (result.party) { const cur = playerRef.current; commit(pineRestore({ ...cur, hp: Math.max(1, Math.min(cur.hpMax, Math.round(result.hp ?? cur.hp))), mp: plumMp(cur, result.mp) }, true)) }
       const d = fight.first === false ? null : dropOf(fight.key) // vC.06 최초 보상은 한 번만
       if (d && itemOf(d[0])) {
         const cur = playerRef.current

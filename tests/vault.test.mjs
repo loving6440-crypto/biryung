@@ -210,10 +210,10 @@ t10('v1.8 본편(스크립트 v4): 프롤로그는 사이트에, 1 · 2장은 �
   const chapters = [1, 2, 3, 4, 5, 6, 7].map((n) => JSON.parse(read10(new URL(`../story-chapters/ch${n}.json`, import.meta.url), 'utf8')))
   chapters.forEach((c, i) => { assert10.equal(c.format, 'biryeong-chapter'); assert10.equal(c.ch, i + 1); assert10.ok(c.scenes.every((s) => s.ch === i + 1)) })
   const all = [...D.scenes, ...chapters.flatMap((c) => c.scenes)]
-  assert10.equal(all.length, 44) // vD.02.2 3장 5장면 · vD.03 4장 5장면 · V.01-37 5~7장 18장면
+  assert10.equal(all.length, 44) // vD.02.2 3장 5장면 · vD.03 4장 5장면 · V.01-38 5~7장 18장면
   const spots = new Set(Object.entries(D.regions).flatMap(([r, v]) => v.spots.map((s) => `${r}/${s.id}`)))
   const { ITEMS } = await import('../systems/vault/modules/game/items.js')
-  await import('../systems/play/src/story5.js') // V.01-37 2권 본편 물건
+  await import('../systems/play/src/story5.js') // V.01-38 2권 본편 물건
   const { STORY_ITEMS } = await import('../systems/biryeong/reskin.data.js')
   const ids = new Set([...ITEMS, ...STORY_ITEMS].map((i) => i.id))
   const choiceIds = new Set()
@@ -244,7 +244,7 @@ t10('v1.8 본편(스크립트 v4): 프롤로그는 사이트에, 1 · 2장은 �
   // 2장 마지막 전투는 고른 것에 따라 상대가 바뀐다
   const last = chapters[1].scenes.at(-1).steps.find((st) => st.alt)
   assert10.deepEqual(last.alt['C2-3'], { 1: ['battle:effigy'], 2: ['battle:dangsan'], 3: ['battle:dangsan'] })
-  assert10.equal(window.BIRYEONG_TITLES.filter((t) => t.from === 'story').length, 8) // V.01-37 5~7장 칭호
+  assert10.equal(window.BIRYEONG_TITLES.filter((t) => t.from === 'story').length, 8) // V.01-38 5~7장 칭호
   assert10.ok(!JSON.stringify(chapters[1]).includes('out:seoul') && JSON.stringify(chapters[1]).includes('out:gangneung'), '2장의 바깥 지역 서울은 강릉으로(5장 관측동만 서울)')
 })
 
@@ -270,7 +270,7 @@ test('v1.5: 아이템마다 제작법은 하나뿐이고, 겹치던 자리는 �
   const by = new Map()
   for (const r of all) by.set(r.result, [...(by.get(r.result) ?? []), r.id])
   for (const [id, rs] of by) assert15.equal(rs.length, 1, `${id} 의 제작법이 둘 이상: ${rs.join(', ')}`)
-  assert15.equal(R.NEW_ITEMS.length, 82) // V.01-37 텃밭 거름
+  assert15.equal(R.NEW_ITEMS.length, 82) // V.01-38 텃밭 거름
   const made = new Set(all.map((r) => r.result))
   const usedAsInput = new Set(all.flatMap((r) => r.inputs.map(([i]) => i)))
   const combos = new Set()
@@ -329,7 +329,7 @@ test('v1.7: 배포되는 파일 어디에도 옛 이름이 없다 · 도감 자�
   const window = {}
   new Function('window', readFileSync(new URL('../codex-data.js', import.meta.url), 'utf8'))(window)
   const C = window.BIRYEONG_CODEX
-  assert17.equal(C.items.length, 484) // V.01-37 텃밭 거름 // V.01-37 2권 본편 물건 4 // vD.06 괴담 수칙서 · vC.06: 몸의 이상을 낫게 하는 물건 28가지; assert17.equal(C.psychics.filter((p) => !p.stolen).length, 13); assert17.equal(C.psychics.filter((p) => p.stolen).length, 69); assert17.ok(C.enemies.length >= 62)
+  assert17.equal(C.items.length, 484) // V.01-38 텃밭 거름 // V.01-38 2권 본편 물건 4 // vD.06 괴담 수칙서 · vC.06: 몸의 이상을 낫게 하는 물건 28가지; assert17.equal(C.psychics.filter((p) => !p.stolen).length, 13); assert17.equal(C.psychics.filter((p) => p.stolen).length, 69); assert17.ok(C.enemies.length >= 62)
   // 「」 는 본편 장면 · 유품 이름에만 쓴다(v1.9.7). 개척 영물 · 요괴 이름은 짧은 획득처에 넣지 않는다.
   for (const i of C.items) { assert17.ok(i.from, i.id); for (const part of i.from.split(' / ')) assert17.ok(!/「/.test(part) || /^본편/.test(part), `${i.id} 획득처에 영물 · 요괴 이름이 들어갔다: ${part}`) }
   assert17.ok(C.enemies.some((e) => e.specials.length === 2), '영능력이 둘인 적')
@@ -1029,7 +1029,7 @@ test('vD.06: 이벤트 「학생 괴담 수칙」 — 관리자 공개 · 신수
   assert.ok(ev.includes("key: 'beast'") && ev.includes('6: \'이름 없는 것에게는 이름을 불러 주어라\''))
   const q = readFileSync(join(ROOT, 'quest.js'), 'utf8')
   assert.ok(q.includes("sync.adminRoute(adminCode(), 'BEAST_EVENT'") && q.includes('최초에 이름을 정하면 이름을 바꿀 수 없습니다. 확인하셨습니까?'))
-  assert.ok(readFileSync(join(ROOT, 'index.html'), 'utf8').includes('beast-event.js?v=V.01-37'))
+  assert.ok(readFileSync(join(ROOT, 'index.html'), 'utf8').includes('beast-event.js?v=V.01-38'))
   const pt = readFileSync(join(ROOT, 'systems/play/patches.mjs'), 'utf8'); assert.ok(pt.includes('data-beast-locked') && pt.includes('아직 공개되지 않았다.'))
   const sp = readFileSync(join(ROOT, 'systems/play/src/StoryParty.jsx'), 'utf8'); assert.ok(sp.includes("st.p === 'smear' && act === 'call'"))
   const bc = readFileSync(join(ROOT, 'systems/play/src/BeastCare.jsx'), 'utf8'); assert.ok(!bc.includes('이름 바꾸기') && !bc.includes('아기 ') && bc.includes('NAME_NOTICE'))
