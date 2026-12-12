@@ -494,6 +494,24 @@ export function usePlayHost() {
   // ───── 텃밭 ─────
   const gardenAction = (action) => {
     const cur = playerRef.current
+    if (action.type === 'harvestAll') { // V.01-33 한 번에 수확: 다 여문 밭을 모두(소지품이 차면 거기까지)
+      let p = cur, n = 0, err = null
+      const logs = []
+      for (let slot = 0; slot < gardenPlots(cur).length; slot++) {
+        const pl = gardenPlots(p)[slot]
+        if (!pl || !harvestReady(pl, Date.now())) continue
+        const r = harvestGardenPlot(p, slot, Date.now())
+        if (r.error) { err = r.error; break }
+        p = bonusGain(p, r.player, perkV('harvestBonus'), '수확'); n++
+        if (r.log) logs.push(r.log)
+      }
+      if (!n) { const e = err || '다 여문 밭이 없다.'; addLog(e); return { error: e } }
+      for (let i = 0; i < n; i++) bump('harvests')
+      commit(syncCodex(p))
+      logs.forEach(addLog)
+      const msg = `다 여문 밭 ${n}곳을 한 번에 수확했다.${err ? ` (${err})` : ''}`
+      addLog(msg); return { message: msg }
+    }
     if (action.type === 'plantAll') { // V.01-32 한 번에 심기: 고른 씨앗을 빈 밭마다(가진 만큼)
       let p = cur, n = 0, err = null
       for (let slot = 0; slot < gardenPlots(cur).length; slot++) {
