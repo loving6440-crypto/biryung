@@ -10,6 +10,7 @@ import { REC_STATS, BESTIARY_ENEMIES } from '@vault/game/battle.js'
 import { rescaleEnemy, TIER_REC } from './tierScale.js'
 import { reconceptPractice } from './practiceEnemies.js'
 import { retuneItems, NEW_STORE } from './itemRetune.js'
+import { applyDualStat } from './dualStat.js'
 // vC.01 추가전투 6~10단계를 주 단위 공개 기준으로 다시 맞춘다(tierScale.js). 본편 보스 · 산길 요괴도 이 수치를 바탕으로 쓴다.
 for (const e of BESTIARY_ENEMIES) rescaleEnemy(e)
 Object.assign(REC_STATS, TIER_REC)
@@ -30,6 +31,7 @@ for (const item of ITEMS) {
   if (ITEM_PIXELS[item.id]) item.pixel = ITEM_PIXELS[item.id] // 도트 아이콘: { t: 틀 이름, p: 팔레트 이름 }
 }
 retuneItems(ITEMS) // vD.01 아이템 효과 겹침 정리(itemRetune.js)
+applyDualStat(ITEMS) // V.01-42 육조 아이템: 전투 중엔 전투용, 개척 중엔 개척용
 for (const id of Object.keys(NEW_STORE)) { const it = ITEMS.find((i) => i.id === id); if (it && !STORE_ITEMS.includes(it)) STORE_ITEMS.push(it) } // vD.04 매점에 새로 들인 물건(우정 편지)
 for (const e of ALL_ENEMIES) {
   const r = ENEMY_RESKIN[e.id]
