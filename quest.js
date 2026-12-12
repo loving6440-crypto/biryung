@@ -421,6 +421,11 @@
 
   /* V.01-22 본편 진행에 따라 열리는 탐사 공간(본관 지하 2층 · 7장 「서가의 노래」 두 번째 단계부터) */
   window.BiryeongStoryGate = (key) => {
+    if (key === 'ch3') { // V.01-36 3장을 다 깬 사람(△△의 도깨비 증표 퀘스트)
+      const q = Q(), ch3 = SCENES.filter((x) => Number(x.ch) === 3);
+      if (SCENES.some((x) => Number(x.ch) >= 4 && q.done[x.id])) return true;
+      return ch3.length > 0 && ch3.every((x) => q.done[x.id]);
+    }
     if (key !== 'b2') return false;
     const q = Q(); if (['7-2', '7-3', '7-4', '7-5', '7-6'].some((id) => q.done[id])) return true;
     const sc = current(); return !!sc && ((sc.id === '7-2' && q.step >= 1) || ['7-3', '7-4', '7-5'].includes(sc.id));
