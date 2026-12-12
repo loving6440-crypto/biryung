@@ -494,6 +494,19 @@ export function usePlayHost() {
   // ───── 텃밭 ─────
   const gardenAction = (action) => {
     const cur = playerRef.current
+    if (action.type === 'plantAll') { // V.01-32 한 번에 심기: 고른 씨앗을 빈 밭마다(가진 만큼)
+      let p = cur, n = 0, err = null
+      for (let slot = 0; slot < gardenPlots(cur).length; slot++) {
+        if (gardenPlots(p)[slot]) continue
+        const r = plantGardenSeed(p, slot, action.seedId, Date.now())
+        if (r.error) { err = err || r.error; if ((p.inventory?.[action.seedId] ?? 0) < 1) break; continue }
+        p = r.player; n++
+      }
+      if (!n) { const e = err || '빈 밭이 없다.'; addLog(e); return { error: e } }
+      commit(syncCodex(p))
+      const msg = `빈 밭 ${n}곳에 ${itemOf(action.seedId)?.name ?? '씨앗'}을(를) 한 번에 심었다. (수확까지 1시간)`
+      addLog(msg); return { message: msg }
+    }
     const r = action.type === 'buy' ? buyGardenSeed(cur, action.seedId, Math.max(1, Math.min(99, Math.floor(Number(action.n) || 1)))) // vD.02 여러 개
       : action.type === 'plant' ? plantGardenSeed(cur, action.slot, action.seedId, Date.now())
         : action.type === 'harvest' ? harvestGardenPlot(cur, action.slot, Date.now())
