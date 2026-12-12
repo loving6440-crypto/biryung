@@ -1062,12 +1062,12 @@
         routes.EXTRA_TIER = n; toast('스토리 관리', `추가전투를 ${n}단계까지 열었다.`); refreshChapters(); drawTier(n);
       };
       const acts = h('div', 'story-admin-acts');
-      if (now < 10) acts.append(btn('solid-btn codex-use', `${now + 1}단계 열기`, () => { if (window.confirm(`추가전투 ${now + 1}단계를 모든 학생에게 열까요?`)) setTier(now + 1); }));
+      if (now < 11) acts.append(btn('solid-btn codex-use', `${now + 1 === 11 ? '天外天(11단계)' : `${now + 1}단계`} 열기`, () => { if (window.confirm(`추가전투 ${now + 1}단계를 모든 학생에게 열까요?`)) setTier(now + 1); }));
       if (now > 1) acts.append(btn('ghost-btn codex-use', `${now}단계 닫기`, () => { if (window.confirm(`추가전투 ${now}단계를 다시 닫을까요? (${now - 1}단계까지만 열린다)`)) setTier(now - 1); }));
       tierBox.append(acts);
     };
-    drawTier(Math.max(1, Math.min(10, Number(routeStore().EXTRA_TIER?.option) || 1)));
-    if (server) sync.adminRoutes(adminCode()).then((r) => { const row = Array.isArray(r) ? r.find((x) => x.flag === 'EXTRA_TIER') : null; drawTier(Math.max(1, Math.min(10, Number(row?.option) || 1))); }).catch(() => {});
+    drawTier(Math.max(1, Math.min(11, Number(routeStore().EXTRA_TIER?.option) || 1)));
+    if (server) sync.adminRoutes(adminCode()).then((r) => { const row = Array.isArray(r) ? r.find((x) => x.flag === 'EXTRA_TIER') : null; drawTier(Math.max(1, Math.min(11, Number(row?.option) || 1))); }).catch(() => {});
 
     // vD.04 인물의 부탁(퀘스트 45종) 공개: 누르기 전에는 조사 장소에 [이 장소에서 받을 수 있는 퀘스트]가 나오지 않는다.
     body.append(h('p', 'panel-label', '퀘스트 공개 — 인물의 부탁 45종'));
@@ -1239,7 +1239,7 @@
   }
 
   const peek = () => { const scene = current(); const st = scene && !busy ? activeStep(scene) : null; return { id: scene?.id || null, step: st ? Q().step : -1, w: st?.w || '', at: st ? atPlace(st.w) : false, needs: st ? needState(scene, st).map((n) => ({ raw: n.raw, type: n.type, arg: n.arg, have: n.have, count: n.count, done: n.done })) : [], busy, open: Object.keys(loaded).map(Number) }; };
-  window.BiryeongQuest = { godName: () => godName(), playScene: (sc, onEnd) => { busy = true; playLines(sc, 0, sc.lines.length, () => { busy = false; onEnd && onEnd(); later(); }, false); }, sceneOpen: () => busy, at: (w) => atPlace(w), hashOf, toast: (a, b) => toast(a, b), card: (c) => card(c), fill: (t) => fill(t), extraTier: () => Math.max(1, Math.min(10, Number(routes.EXTRA_TIER) || 1)), routes, routeWait, renderBoard, renderPlace, renderAdminStory, progressText, tick, state: Q, current, peek, inspectable, refreshChapters, isOpen, replay: (id) => byId[id] && playLines(byId[id], 0, byId[id].lines.length, null, true) };
+  window.BiryeongQuest = { godName: () => godName(), playScene: (sc, onEnd) => { busy = true; playLines(sc, 0, sc.lines.length, () => { busy = false; onEnd && onEnd(); later(); }, false); }, sceneOpen: () => busy, at: (w) => atPlace(w), hashOf, toast: (a, b) => toast(a, b), card: (c) => card(c), fill: (t) => fill(t), extraTier: () => Math.max(1, Math.min(11, Number(routes.EXTRA_TIER) || 1)), routes, routeWait, renderBoard, renderPlace, renderAdminStory, progressText, tick, state: Q, current, peek, inspectable, refreshChapters, isOpen, replay: (id) => byId[id] && playLines(byId[id], 0, byId[id].lines.length, null, true) };
   refreshChapters();
   App.route();
   drawTracker();

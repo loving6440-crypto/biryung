@@ -33,7 +33,7 @@ import { itemOf } from '@vault/game/items.js'
 import DormYard from './DormYard.jsx' // V.01-22 생활관 앞마당
 
 // vC.01 추가전투 단계 공개: 처음에는 1단계만. 관리자가 [스토리 관리]에서 한 단계씩 연다(서버에 공개 — 장을 공개하듯이).
-const openExtraTier = () => Math.max(1, Math.min(10, Number(globalThis.BiryeongQuest?.extraTier?.()) || 1))
+const openExtraTier = () => Math.max(1, Math.min(11, Number(globalThis.BiryeongQuest?.extraTier?.()) || 1))
 // vC.07.4 지금 일행(party.js 가 25초마다 고친다)을 3초마다 읽는다
 function useRoom() {
   const [room, setRoom] = useState(() => globalThis.BiryeongParty?.room ?? null)
@@ -42,10 +42,10 @@ function useRoom() {
 }
 function TierButton({ t, tier, admin, onPick }) {
   const locked = t > openExtraTier()
-  if (locked && !admin) return <span data-extra-tier={t} data-locked="1" title={`${t}단계 · 아직 열리지 않았다`} className="grid size-9 place-items-center bg-edge/[0.04] font-serif text-sm text-paper/25" aria-disabled="true">{TIER_HANJA[t - 1] ?? t}</span>
+  if (locked && !admin) return <span data-extra-tier={t} data-locked="1" title={`${t > 10 ? '天外天' : `${t}단계`} · 아직 열리지 않았다`} className={`grid h-9 ${t > 10 ? 'px-2' : 'w-9'} place-items-center bg-edge/[0.04] font-serif text-sm text-paper/25`} aria-disabled="true">{TIER_HANJA[t - 1] ?? t}</span>
   return (
     <button type="button" onClick={() => onPick(t)} aria-pressed={t === tier} data-extra-tier={t} data-locked={locked ? '1' : undefined} title={`${t}단계 · 모든 스탯 ${REC_STATS[t]}${locked ? ' · 미공개(관리자만 들어갈 수 있다)' : ''}`}
-      className={`tilt grid size-9 place-items-center font-serif text-sm ${t === tier ? 'bg-gold-fill text-ink' : locked ? 'bg-edge/[0.04] text-paper/40 outline-dashed outline-1 outline-paper/30' : 'bg-edge/[0.07] text-paper/85 hover:bg-gold-fill/20'}`}>{TIER_HANJA[t - 1] ?? t}</button>
+      className={`tilt grid h-9 ${t > 10 ? 'px-2' : 'w-9'} place-items-center font-serif text-sm ${t === tier ? 'bg-gold-fill text-ink' : locked ? 'bg-edge/[0.04] text-paper/40 outline-dashed outline-1 outline-paper/30' : 'bg-edge/[0.07] text-paper/85 hover:bg-gold-fill/20'}`}>{TIER_HANJA[t - 1] ?? t}</button>
   )
 }
 const TierNote = () => <p className="mb-3 text-[11px] text-paper/50" data-extra-open={openExtraTier()}>지금 열린 단계: {openExtraTier()}단계까지. 다음 단계는 때가 되면 열린다.</p>
@@ -54,7 +54,7 @@ function ExtraPicker({ tier, admin, children }) {
   return (
     <div>
       <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="단계 선택">
-        {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((t) => <TierButton key={t} t={t} tier={tier} admin={admin} onPick={(x) => bridge.nav(`extra/${x}`)} />)}
+        {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((t) => <TierButton key={t} t={t} tier={tier} admin={admin} onPick={(x) => bridge.nav(`extra/${x}`)} />)}
       </div>
       <TierNote />
       {children}
@@ -77,7 +77,7 @@ function BattleHall({ battleProps, onFinish, admin }) {
         <div data-extra-battle>
           <p className="mb-2 text-[11px] leading-relaxed text-paper/60">실습장 뒤편 결계 너머, 금역에서 끌어온 것들. 단계마다 다섯 — 혼자 상대할 셋, 여럿이 상대할 하나, 우두머리 하나. 이긴 보상은 퇴마 실습과 같은 하루 한도를 나눠 쓴다.</p>
           <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="단계 선택">
-            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((t) => <TierButton key={t} t={t} tier={tier} admin={admin} onPick={setTier} />)}
+            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((t) => <TierButton key={t} t={t} tier={tier} admin={admin} onPick={setTier} />)}
           </div>
           <TierNote />
           <Battle key={`extra-${tier}`} {...battleProps} roster={BESTIARY_ENEMIES.filter((e) => e.tier === tier)} onFinish={onFinish} />
@@ -120,7 +120,7 @@ export default function App() {
   if (!player) return null
 
   const enemy = route.screen === 'battle' && route.arg ? enemyById(route.arg) : null
-  const tier = route.screen === 'extra' ? Math.min(admin ? 10 : openExtraTier(), Math.max(1, Number(route.arg) || 1)) : null
+  const tier = route.screen === 'extra' ? Math.min(admin ? 11 : openExtraTier(), Math.max(1, Number(route.arg) || 1)) : null
   const routeCourse = path != null && route.screen === 'lesson' && route.arg ? COURSES.find((c) => c.id === route.arg) : null
   const course = routeCourse ?? (path != null ? openCourse : null)
   const [, loc, act = 'intro'] = route.screen === 'at' ? route.path.split('/') : []

@@ -96,6 +96,17 @@ const T = {
   'hondon#1': { mp: 50, cl: 1, dz: 'jab', dc: 100, rvAdd: 5 },
   'docheol#1': { mp: 35, m: 2.2, p: 1, sil: 4 },
   'docheol#2': { mp: 35, m: 1.2, p: 1, eatch: 0.8 },
+  // V.01-40 天外天 보스 다섯
+  'mago#1': { mp: 40, gd: 1, h: 0.15, cl: 1 },
+  'mago#2': { mp: 35, m: 1, n: 3, p: 1, ch: 1 },
+  'byeolwang#1': { mp: 40, m: 2, p: 1, ex: 0.5 },
+  'byeolwang#2': { mp: 40, m: 1.2, n: 2, p: 1, st: 40 },
+  'siwang#1': { mp: 45, m: 1, p: 1, back: 0.8 },
+  'siwang#2': { mp: 40, m: 1.5, p: 1, sil: 3 },
+  'noegong#1': { mp: 40, m: 2.5, p: 1, sf: 0.15 },
+  'noegong#2': { mp: 45, m: 1.4, n: 2, p: 1, numb: [2, 40] },
+  'honwon#1': { mp: 50, m: 1.8, p: 1, eq: 1 },
+  'honwon#2': { mp: 50, m: 1.5, p: 1, ls: 0.5, cl: 1 },
 }
 
 
