@@ -152,33 +152,39 @@
     const inv = Object.entries(p.inventory || {}).filter(([id, n]) => n > 0 && !id.includes('#')).map(([id, n]) => ({ id, n, name: api.itemName(id) })).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
     const pick = h('select', 'gift-select'); pick.append(new Option(letter ? '(동봉하지 않음)' : '(물건 없이 냥만)', ''));
     inv.forEach((x) => pick.append(new Option(`${x.name} (가진 수 ${x.n})`, x.id)));
+    const wl = api.weaponList?.() || []; // V.01-43 강화한 무구도 보낸다(한 벌씩, 강화 · 특수 강화째)
+    if (wl.length) { const og = document.createElement('optgroup'); og.label = '무구 (한 벌씩)'; wl.forEach((w) => og.append(new Option(`${w.label} — ${w.detail}`, `w:${w.id}`))); pick.append(og); }
     const qty = h('input', 'gift-num'); qty.type = 'number'; qty.min = '1'; qty.value = '1';
     const money = h('input', 'gift-num'); money.type = 'number'; money.min = '0'; money.value = '0';
     const note = letter ? h('textarea', 'gift-note letter-note') : h('input', 'gift-note'); note.maxLength = letter ? 500 : 200; note.placeholder = letter ? '서신 내용 (500자까지)' : '한마디(선택)'; if (letter) { note.rows = 6; note.dataset.letterNote = ''; }
     const row = (label, el) => { const l = h('label', 'gift-row'); l.append(h('span', '', label), el); return l; };
     const send = btn('flat-btn gift-send', '보낸다', async () => {
-      const id = pick.value, n = Math.max(1, Math.floor(Number(qty.value) || 1)), m = Math.max(0, Math.floor(Number(money.value) || 0));
+      const wId = pick.value.startsWith('w:') ? pick.value.slice(2) : '';
+      const id = wId ? '' : pick.value, n = Math.max(1, Math.floor(Number(qty.value) || 1)), m = Math.max(0, Math.floor(Number(money.value) || 0));
       const have = id ? (p.inventory?.[id] || 0) : 0;
       if (letter && !note.value.trim()) { toast('서신', '서신 내용을 적는다.'); return; }
-      if (!letter && !id && !m) { toast('선물', '보낼 물건이나 냥을 고른다.'); return; }
+      if (!letter && !id && !wId && !m) { toast('선물', '보낼 물건이나 냥을 고른다.'); return; }
       if (id && n > have) { toast('선물', '가진 것보다 많이 보낼 수 없다.'); return; }
       if (m > (api.player.money || 0)) { toast('선물', '냥이 모자라다.'); return; }
       const items = id ? { [id]: n } : {};
       if ((id || m) && !api.giveAway({ items, money: m })) { toast('선물', '소지품이 바뀌었다. 다시 골라 준다.'); return; }
+      const wpack = wId ? api.packWeapon?.(wId) : null;
+      if (wId && !wpack) { if (id || m) api.grant({ items, money: m }); toast('선물', '그 무구는 보낼 수 없다(장착했거나 유품 무구이거나 소지품에 없다).'); return; }
+      const weapons = wpack ? [wpack] : [];
       send.disabled = true;
       try {
-        const gr = await call('bry_gift', { p_username: u.username, p_payload: letter ? { letter: true, money: m, items } : { money: m, items }, p_note: note.value.trim() });
-        const what = [id ? `${api.itemName(id)} ×${n}` : '', m ? `${m}냥` : ''].filter(Boolean).join(' · ');
+        const gr = await call('bry_gift', { p_username: u.username, p_payload: letter ? { letter: true, money: m, items, ...(weapons.length ? { weapons } : {}) } : { money: m, items, ...(weapons.length ? { weapons } : {}) }, p_note: note.value.trim() });
+        const what = [id ? `${api.itemName(id)} ×${n}` : '', wpack ? `[${api.weaponPackLabel(wpack)}]` : '', m ? `${m}냥` : ''].filter(Boolean).join(' · ');
         api.grant({ log: letter ? `${u.display_name || u.username}에게 서신을 보냈다.${what ? ` (동봉: ${what})` : ''}` : `${u.display_name || u.username}에게 선물을 보냈다. (${what})` });
         if (letter) { toast('서신', gr?.friend ? `우정 편지를 동봉한 서신을 보냈다. 이제 ${u.display_name || u.username}와(과) 친구다! (내 기록 → 친구 목록)` : '서신을 보냈다. 받는 사람이 접속하면 우편함에 들어간다.'); if (gr?.friend) window.dispatchEvent(new CustomEvent('biryeong:friends-changed')); Auth.pushSave?.(); App.renderStatus?.(); gift.d.close(); window.dispatchEvent(new CustomEvent('biryeong:letter-sent')); return; }
         toast('선물', gr?.friend ? `우정 편지를 보냈다. 이제 ${u.display_name || u.username}와(과) 친구다! (내 기록 → 친구 목록)` : '선물을 보냈다. 받는 사람이 다음에 우편함을 열면 들어간다.'); Auth.pushSave?.(); App.renderStatus?.(); gift.d.close();
       } catch (e) {
-        if (id || m) api.grant({ items, money: m, log: letter ? '서신을 보내지 못해 동봉한 것을 되돌려 받았다.' : '선물을 보내지 못해 물건을 되돌려 받았다.' }); // 서버가 받지 않았으면 그대로 돌려놓는다
+        if (id || m || weapons.length) api.grant({ items, money: m, weapons, log: letter ? '서신을 보내지 못해 동봉한 것을 되돌려 받았다.' : '선물을 보내지 못해 물건을 되돌려 받았다.' }); // 서버가 받지 않았으면 그대로 돌려놓는다
         toast('선물', errText(e)); send.disabled = false;
       }
     });
-    if (letter) body.replaceChildren(para(`${u.display_name || u.username}(@${u.username})에게 서신을 보낸다. 접속하지 않았어도 다음에 들어오면 우편함으로 받는다.`), row('내용', note), para('동봉(선택) — 장착한 무구 · 강화한 무구는 넣을 수 없다.'), row('물건', pick), row('개수', qty), row('냥', money), send);
-    else body.replaceChildren(para(`${u.display_name || u.username}(@${u.username})에게 보낸다. 장착한 무구 · 강화한 무구는 보낼 수 없다.`), row('물건', pick), row('개수', qty), row('냥', money), row('한마디', note), send);
+    if (letter) body.replaceChildren(para(`${u.display_name || u.username}(@${u.username})에게 서신을 보낸다. 접속하지 않았어도 다음에 들어오면 우편함으로 받는다.`), row('내용', note), para('동봉(선택) — 장착한 무구 · 유품 무구는 넣을 수 없다.'), row('물건', pick), row('개수', qty), row('냥', money), send);
+    else body.replaceChildren(para(`${u.display_name || u.username}(@${u.username})에게 보낸다. 장착한 무구 · 유품 무구는 보낼 수 없다. 무구는 강화 · 특수 강화가 붙은 채로 간다.`), row('물건', pick), row('개수', qty), row('냥', money), row('한마디', note), send);
     openDlg(gift.d);
   }
 

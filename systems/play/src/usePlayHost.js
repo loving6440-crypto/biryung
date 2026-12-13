@@ -5,7 +5,7 @@
 // 새 화면을 붙일 때는 여기 handlers 에서 필요한 처리 함수를 꺼내 쓰면 된다.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPlayer } from '@vault/game/character.js'
-import { ENH_STATS, canUseItem, isHuntItem, enhanceWeapon, exchangeGoblinTokens, specialEnhanceWeapon, removeWeaponSpecial, discardInventoryItem, giveWeapon, migrateWeapons, equipItem, equipOf, isStoreOpen, itemOf, unequipSlot, trinketFx, breakTrinket } from '@vault/game/items.js'
+import { ENH_STATS, canUseItem, isHuntItem, enhanceWeapon, exchangeGoblinTokens, specialEnhanceWeapon, removeWeaponSpecial, discardInventoryItem, giveWeapon, migrateWeapons, equipItem, equipOf, isStoreOpen, itemOf, unequipSlot, trinketFx, breakTrinket, ENH_MAX, SPECIAL_ENHANCEMENTS } from '@vault/game/items.js'
 import { cancelCraft, recipeOf, startCraft, buyRecipe as buyRecipeAt } from '@vault/game/crafting.js'
 import { cook } from '@vault/game/cooking.js'
 import { markLineSeen } from '@vault/game/npcLines.js'
@@ -1265,9 +1265,53 @@ export function usePlayHost() {
     addLog(`${by}이(가) 상태를 고쳤다: ${out.join(' · ')}`)
     return out
   }
-  const grant = ({ spirit = 0, money = 0, items = null, log = '' } = {}) => {
+  // V.01-43 강화한 무구를 선물 · 벼룩시장으로 주고받는다: 무구 한 벌 = { base, enh, special } 꾸러미
+  const cleanWeaponPack = (w) => {
+    const base = String(w?.base || '')
+    if (!itemOf(base) || itemOf(base).slot !== 'weapon' || base.includes('#')) return null
+    const enh = {}
+    let total = 0
+    for (const k of ENH_STATS) { const v = Math.max(0, Math.min(ENH_MAX, Math.floor(Number(w?.enh?.[k]) || 0))); if (v && total + v <= ENH_MAX) { enh[k] = v; total += v } }
+    const special = SPECIAL_ENHANCEMENTS.some((s) => s.id === w?.special) ? w.special : null
+    return { base, enh, special }
+  }
+  const weaponPackLabel = (w) => {
+    const c = cleanWeaponPack(w); if (!c) return '무구'
+    const total = Object.values(c.enh).reduce((a, b) => a + b, 0)
+    const sp = c.special ? SPECIAL_ENHANCEMENTS.find((s) => s.id === c.special) : null
+    return `${sp ? `${sp.title} ` : ''}${itemOf(c.base).name}${total ? ` +${total}` : ''}`
+  }
+  const weaponPackDetail = (w) => {
+    const c = cleanWeaponPack(w); if (!c) return ''
+    return [Object.entries(c.enh).map(([k, v]) => `${STAT_META[k]?.label ?? k} +${v}`).join(' · '), c.special ? `특수 강화: ${String(SPECIAL_ENHANCEMENTS.find((s) => s.id === c.special)?.title ?? c.special).replace(/의$/, '')}` : ''].filter(Boolean).join(' / ') || '강화 없음'
+  }
+  /** 보낼 수 있는 무구: 소지품에 있고, 착용하지 않았고, 유품 무구가 아닌 것 */
+  const weaponList = () => {
+    const cur = playerRef.current; if (!cur) return []
+    const eq = equipOf(cur).weapon
+    return Object.entries(cur.inventory ?? {}).filter(([id, n]) => n > 0 && id.includes('#') && id !== eq && id !== cur.heirloomWeapon && itemOf(id)?.slot === 'weapon')
+      .map(([id]) => { const pack = { base: baseIdOf(id), enh: { ...(cur.enh?.[id] ?? {}) }, special: cur.weaponSpecial?.[id] ?? null }; return { id, pack, label: weaponPackLabel(pack), detail: weaponPackDetail(pack) } })
+  }
+  /** 무구 한 벌을 소지품에서 빼고 꾸러미로 돌려준다(강화 · 특수 강화도 함께 떼어 간다). 안 되면 null */
+  const packWeapon = (id) => {
     const cur = playerRef.current
+    if (!cur || !weaponList().some((w) => w.id === id)) return null
+    const pack = cleanWeaponPack({ base: baseIdOf(id), enh: cur.enh?.[id], special: cur.weaponSpecial?.[id] })
+    const inventory = { ...cur.inventory }; delete inventory[id]
+    const enh = { ...(cur.enh ?? {}) }; delete enh[id]
+    const weaponSpecial = { ...(cur.weaponSpecial ?? {}) }; delete weaponSpecial[id]
+    commit({ ...cur, inventory, enh, weaponSpecial })
+    persist()
+    return pack
+  }
+  const grant = ({ spirit = 0, money = 0, items = null, weapons = null, log = '' } = {}) => {
+    let cur = playerRef.current
     if (!cur) return false
+    for (const w of Array.isArray(weapons) ? weapons.slice(0, 20) : []) {
+      const c = cleanWeaponPack(w); if (!c) continue
+      const r = giveWeapon(cur, c.base, c.enh)
+      cur = c.special ? { ...r.player, weaponSpecial: { ...(r.player.weaponSpecial ?? {}), [r.id]: c.special } } : r.player
+    }
     const inventory = { ...cur.inventory }
     for (const [id, n] of Object.entries(items ?? {})) if (itemOf(id)) inventory[id] = (inventory[id] || 0) + n
     commit({ ...cur, spirit: (cur.spirit || 0) + spirit, money: (cur.money || 0) + money, inventory })
@@ -1363,6 +1407,7 @@ const openTierNow = () => Math.max(1, Math.min(10, Number(globalThis.BiryeongQue
     // vD.03 벼룩시장: 물건 설명 · 소지품 칸 · 장착 중인 것
     itemInfo: (id) => { const it = itemOf(id); return it ? { id: it.id, name: it.name, kind: it.kind, desc: it.desc || '', effectText: it.effectText || '', price: it.price ?? null, story: !!(it.storyOnly || String(it.id).startsWith('st-') || (it.tags || []).includes('본편')) } : null },
     beastView: () => Beasts.view(playerRef.current), beastAct, beastFoods: () => [...new Set([...Beasts.FOODS, ...Beasts.KIND_IDS.flatMap((k) => Beasts.KINDS[k].likes)])].filter((id) => countOfId(id) > 0).map((id) => ({ id, name: itemOf(id)?.name ?? id, n: countOfId(id) })),
+    weaponList, packWeapon, weaponPackLabel, weaponPackDetail, // V.01-43 강화한 무구 주고받기
     canAdd: (items) => canAddInventory(playerRef.current?.inventory || {}, items), equippedIds: () => Object.values(equipOf(playerRef.current) || {}).filter(Boolean), equippedBase: () => baseIdOf(equipOf(playerRef.current).weapon ?? '') || null,
     tutorialCount: () => Object.keys(playerRef.current?.tutorialDone ?? {}).length, // 본편: [전투 안내] 몇 단계까지 마쳤나
     heirloomEnh: () => { const cur = playerRef.current; const id = cur?.heirloomWeapon; return id ? enhTotal(cur, id) : 0 }, // 본편: 유품 무구 강화 수

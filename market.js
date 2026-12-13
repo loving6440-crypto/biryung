@@ -24,9 +24,13 @@
   const call = (name, args) => Auth.call(name, args);
   const api = () => App.playApi();
   const nameOf = (id) => api()?.itemName?.(id) || id;
+  // V.01-43 무구 한 벌(강화 · 특수 강화째): 꾸러미 이름 · 자세히
+  const wLabel = (w) => api()?.weaponPackLabel?.(w) || nameOf(w?.base);
+  const wDetail = (w) => api()?.weaponPackDetail?.(w) || '';
+  const stagedName = (key, s) => (s?.weapon ? s.label : nameOf(key));
   const int = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.floor(Number(v) || 0)));
 
-  let data = { items: [], mine: [] }, tab = 'buy', root = null, timer = null, busy = false, filter = '';
+  let data = { items: [], weapons: [], mine: [] }, tab = 'buy', root = null, timer = null, busy = false, filter = '';
   const cart = new Map();     // 물건 → 살 개수
   const staged = new Map();   // 물건 → { qty, price }
 
@@ -40,7 +44,7 @@
   const cartTotal = () => [...cart].reduce((s, [id, q]) => s + estimate(id, q).cost, 0);
 
   async function load() {
-    try { data = await call('bry_market'); data.items ||= []; data.mine ||= []; }
+    try { data = await call('bry_market'); data.items ||= []; data.weapons ||= []; data.mine ||= []; }
     catch (e) { if (root) toast('벼룩시장', errText(e)); }
     for (const [id, q] of cart) { const a = estimate(id, q).qty; if (!a) cart.delete(id); else if (a < q) cart.set(id, a); }
     draw();
@@ -93,8 +97,39 @@
     // 매물
     const search = h('input', 'mkt-search'); search.placeholder = '물건 이름으로 찾기'; search.value = filter;
     search.addEventListener('input', () => { filter = search.value; const list = wrap.querySelector('.mkt-goods'); list?.replaceWith(goods()); });
-    wrap.append(search, goods());
+    wrap.append(search, goods(), weaponGoods());
     return wrap;
+  }
+  function weaponGoods() {
+    const sec = h('section', 'mkt-weapons'); sec.dataset.mktWeapons = '';
+    sec.append(h('p', 'panel-label', '무구 — 한 벌씩(강화 · 특수 강화가 붙은 채로 온다)'));
+    const ul = h('ul', 'mkt-list');
+    const rows = data.weapons.filter((x) => !filter || wLabel(x.w).includes(filter.trim()) || nameOf(x.item).includes(filter.trim()));
+    if (!rows.length) ul.append(h('li', 'panel-fine', data.weapons.length ? '찾는 무구가 없다.' : '지금 올라온 무구가 없다.'));
+    const money = Math.floor(api()?.player?.money || 0);
+    for (const x of rows) {
+      const li = h('li', 'mkt-row mkt-good'); li.dataset.mktWeapon = String(x.id);
+      const name = h('div', 'mkt-name'); name.append(h('b', '', wLabel(x.w)), h('small', '', wDetail(x.w)));
+      const buy = btn('ghost-btn mkt-add', `사기 · ${x.price}냥`, () => buyWeapon(x)); buy.disabled = busy || x.price > money;
+      li.append(name, h('span', 'mkt-price', `${x.price}냥`), buy);
+      ul.append(li);
+    }
+    sec.append(ul);
+    return sec;
+  }
+  async function buyWeapon(x) {
+    const a = api(); if (!a || busy) return;
+    if (!a.giveAway({ money: x.price })) { toast('벼룩시장', '냥이 모자라다.'); return; }
+    busy = true; draw();
+    try {
+      await call('bry_market_buy_weapon', { p_id: x.id, p_paid: x.price });
+      a.grant({ log: `[벼룩시장] ${x.price}냥에 샀다 — [${wLabel(x.w)}]` });
+      toast('벼룩시장', `[${wLabel(x.w)}]을(를) ${x.price}냥에 샀다. 곧 소지품에 들어온다.`);
+      Auth.pushSave?.(); App.renderStatus?.(); window.BiryeongServer?.poll?.();
+    } catch (e) {
+      a.grant({ money: x.price, log: '[벼룩시장] 사지 못해 냥을 되돌려 받았다.' });
+      toast('벼룩시장', errText(e)); App.renderStatus?.();
+    } finally { busy = false; await load(); }
   }
   function goods() {
     const ul = h('ul', 'mkt-list mkt-goods');
@@ -158,7 +193,7 @@
       const ul = h('ul', 'mkt-list');
       for (const [id, s] of staged) {
         const li = h('li', 'mkt-row');
-        li.append(h('b', '', nameOf(id)), h('span', '', `×${s.qty}`), h('em', '', `한 개 ${s.price}냥 · 다 팔리면 ${s.qty * s.price}냥`), btn('mkt-x', '빼기', () => { staged.delete(id); draw(); }));
+        li.append(h('b', '', stagedName(id, s)), h('span', '', `×${s.qty}`), h('em', '', `한 개 ${s.price}냥 · 다 팔리면 ${s.qty * s.price}냥`), btn('mkt-x', '빼기', () => { staged.delete(id); draw(); }));
         ul.append(li);
       }
       const go = btn('solid-btn mkt-go', '한 번에 올리기', () => postAll()); go.dataset.mktPost = ''; go.disabled = busy;
@@ -167,7 +202,7 @@
     wrap.append(sb);
     const rows = tradable();
     const ul = h('ul', 'mkt-list mkt-goods');
-    if (!rows.length) ul.append(h('li', 'panel-fine', '올릴 수 있는 물건이 없다(장착한 것 · 강화한 무구 · 본편 물건은 올릴 수 없다).'));
+    if (!rows.length) ul.append(h('li', 'panel-fine', '올릴 수 있는 물건이 없다(장착한 것 · 본편 물건은 올릴 수 없다).'));
     for (const { id, n, info } of rows) {
       const left = n - (staged.get(id)?.qty || 0); if (left <= 0) continue;
       const li = h('li', 'mkt-row mkt-good'); li.dataset.mktSell = id;
@@ -187,21 +222,49 @@
       ul.append(li);
     }
     wrap.append(ul);
+    // V.01-43 무구는 한 벌씩(강화 · 특수 강화째) — 장착한 것 · 유품 무구는 올릴 수 없다
+    const wl = api()?.weaponList?.() || [];
+    const ws = h('section', 'mkt-weapons'); ws.append(h('p', 'panel-label', '무구 — 한 벌씩(강화 · 특수 강화가 붙은 채로 간다 · 장착한 것과 유품 무구는 빠진다)'));
+    const wul = h('ul', 'mkt-list mkt-goods');
+    const shown = wl.filter((w) => !staged.has(`w:${w.id}`));
+    if (!shown.length) wul.append(h('li', 'panel-fine', wl.length ? '무구를 모두 목록에 담았다.' : '올릴 수 있는 무구가 없다.'));
+    for (const w of shown) {
+      const li = h('li', 'mkt-row mkt-good'); li.dataset.mktSellWeapon = w.id;
+      const name = h('div', 'mkt-name'); name.append(h('b', '', w.label), h('small', '', w.detail));
+      const price = h('input', 'mkt-num mkt-pricein'); price.type = 'number'; price.min = '1'; price.max = String(PRICE_MAX); price.value = '100'; price.setAttribute('aria-label', '값(냥)');
+      const add = btn('ghost-btn mkt-add', '목록에 담기', () => {
+        if (staged.size >= LIST_MAX) { toast('벼룩시장', `한 번에 ${LIST_MAX}종까지 올린다.`); return; }
+        staged.set(`w:${w.id}`, { qty: 1, price: int(price.value, 1, PRICE_MAX), weapon: true, label: w.label }); draw();
+      });
+      const pl = h('label', 'mkt-pricebox'); pl.append(price, h('span', '', '냥'));
+      li.append(name, pl, add);
+      wul.append(li);
+    }
+    ws.append(wul);
+    wrap.append(ws);
     return wrap;
   }
   async function postAll() {
     const a = api(); if (!a || busy || !staged.size) return;
-    const list = [...staged].map(([item, s]) => ({ item, qty: s.qty, price: s.price }));
+    const list = [...staged].filter(([, s]) => !s.weapon).map(([item, s]) => ({ item, qty: s.qty, price: s.price }));
     const items = Object.fromEntries(list.map((x) => [x.item, x.qty]));
-    if (!a.giveAway({ items })) { toast('벼룩시장', '소지품이 바뀌었다(장착했거나 모자라다). 목록을 다시 확인해 줘.'); staged.clear(); draw(); return; }
+    if (list.length && !a.giveAway({ items })) { toast('벼룩시장', '소지품이 바뀌었다(장착했거나 모자라다). 목록을 다시 확인해 줘.'); staged.clear(); draw(); return; }
+    const weapons = [];
+    for (const [key, s] of staged) {
+      if (!s.weapon) continue;
+      const pack = a.packWeapon?.(key.slice(2));
+      if (!pack) { a.grant({ items, weapons: weapons.map((x) => x.w) }); toast('벼룩시장', '무구가 바뀌었다(장착했거나 소지품에 없다). 목록을 다시 확인해 줘.'); staged.clear(); draw(); return; }
+      weapons.push({ item: pack.base, qty: 1, price: s.price, w: pack });
+    }
+    list.push(...weapons);
     busy = true; draw();
     try {
       await call('bry_market_post', { p_items: list });
-      a.grant({ log: `[벼룩시장] 올렸다 — ${list.map((x) => `${nameOf(x.item)} ×${x.qty} (${x.price}냥)`).join(' · ')}` });
+      a.grant({ log: `[벼룩시장] 올렸다 — ${list.map((x) => (x.w ? `[${wLabel(x.w)}] (${x.price}냥)` : `${nameOf(x.item)} ×${x.qty} (${x.price}냥)`)).join(' · ')}` });
       toast('벼룩시장', `${list.length}종을 올렸다. 팔리면 냥이 우편으로 들어온다.`);
       staged.clear(); Auth.pushSave?.(); App.renderStatus?.(); tab = 'mine';
     } catch (e) {
-      a.grant({ items, log: '[벼룩시장] 올리지 못해 물건을 되돌려 받았다.' });
+      a.grant({ items, weapons: weapons.map((x) => x.w), log: '[벼룩시장] 올리지 못해 물건을 되돌려 받았다.' });
       toast('벼룩시장', errText(e));
     } finally { busy = false; await load(); }
   }
@@ -216,11 +279,11 @@
       const li = h('li', 'mkt-row'); li.dataset.mktMine = String(m.id);
       const back = btn('ghost-btn mkt-add', '거두기', async () => {
         if (busy) return; busy = true; back.disabled = true;
-        try { await call('bry_market_cancel', { p_id: m.id }); toast('벼룩시장', `${nameOf(m.item)} ×${m.qty}을(를) 거뒀다. 곧 소지품에 돌아온다.`); window.BiryeongServer?.poll?.(); }
+        try { await call('bry_market_cancel', { p_id: m.id }); toast('벼룩시장', `${m.w ? `[${wLabel(m.w)}]` : `${nameOf(m.item)} ×${m.qty}`}을(를) 거뒀다. 곧 소지품에 돌아온다.`); window.BiryeongServer?.poll?.(); }
         catch (e) { toast('벼룩시장', errText(e)); }
         finally { busy = false; await load(); }
       });
-      li.append(h('b', '', nameOf(m.item)), h('span', '', `남은 ${m.qty}개`), h('em', '', `한 개 ${m.price}냥`), back);
+      li.append(h('b', '', m.w ? wLabel(m.w) : nameOf(m.item)), h('span', '', m.w ? wDetail(m.w) : `남은 ${m.qty}개`), h('em', '', m.w ? `${m.price}냥` : `한 개 ${m.price}냥`), back);
       ul.append(li);
     }
     wrap.append(ul);

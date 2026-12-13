@@ -62,7 +62,7 @@ test('V.01: 만물 도감은 얻는 곳이 알려진 아이템만 센다', () =>
   const finalItemCounts = new Function(`${src}; return finalItemCounts`)();
   const counted = items.filter(finalItemCounts);
   assert.ok(app.includes('const itemList = (CODEX.items || []).filter(finalItemCounts);'));
-  assert.equal(counted.length, items.length - 14, "얻는 곳 없음 13 (괴담 수칙서 포함) + 루트 전용 1 — V.01-42 5~7장이 열려 백목 · 쌍응수 · 천의 목소리 전리품과 그 제작품 6개가 얻는 곳을 얻었다");
+  assert.equal(counted.length, items.length - 14, "얻는 곳 없음 13 (괴담 수칙서 포함) + 루트 전용 1 — V.01-43 5~7장이 열려 백목 · 쌍응수 · 천의 목소리 전리품과 그 제작품 6개가 얻는 곳을 얻었다");
   for (const id of ['st-dangsan-twig', 'st-ghost-rules', 'st-pass', 'st-light-locket']) assert.ok(!counted.some((x) => x.id === id), id);
   assert.ok(counted.every((x) => x.from && !x.from.includes('아직 알려진 곳이 없다')));
   assert.ok(read('titles-final.js').includes('이벤트 물건은 세지 않는다'));
@@ -74,7 +74,7 @@ test('V.01: 산출물은 소스에서 다시 만든 것 — 화면 묶음 · 도
   assert.ok(codex.includes('무구보관소에서 무구를 일반 강화(10~12)할 때 쓰는 재료(2·3·4개 필요).'));
   assert.ok(light.includes('.party-call-bell'), '일행 호출 종도 화이트 모드');
   const html = read('index.html');
-  assert.ok(!/\?v=D\.06/.test(html) && html.includes('?v=V.01-42'));
+  assert.ok(!/\?v=D\.06/.test(html) && html.includes('?v=V.01-43'));
 });
 
 test('V.01: 매점 판매가는 개척 터 레벨로 — 같은 터 같은 종류는 같은 값, 터가 어려울수록 비싸다', () => {
@@ -145,9 +145,9 @@ test('V.01: 모바일 · 컴퓨터 기록 맞추기 — 다른 기기가 올린 
   assert.ok(sql.includes("return jsonb_build_object('ok', false, 'conflict', true, 'updated_at', cur.updated_at, 'device', cur.data ->> 'syncDevice')"));
   assert.ok(read('supabase/schema.sql').trimEnd().endsWith(sql.trimEnd()));
   assert.ok(auth.includes('args.p_base = meta.at') && auth.includes("e.code === 'schema_missing' && args.p_base"), '기준 시각을 보내고, 서버가 아직이면 예전처럼');
-  assert.ok(!auth.includes('if (!opt.force && meta.at && !touchedSince(id)) return false;'), 'V.01-42 켜 두기만 한 화면도 올린다(서버가 base 로 막는다)');
+  assert.ok(!auth.includes('if (!opt.force && meta.at && !touchedSince(id)) return false;'), 'V.01-43 켜 두기만 한 화면도 올린다(서버가 base 로 막는다)');
   assert.ok(auth.includes('setInterval(() => { if (!document.hidden) checkOther(); }, 20000)') && auth.includes("window.addEventListener('focus', () => checkOther())"));
-  assert.ok(auth.includes('void local; void ask;'), 'V.01-42 들어올 때 서버 기록이 바뀌었으면 묻지 않고 받는다');
+  assert.ok(auth.includes('void local; void ask;'), 'V.01-43 들어올 때 서버 기록이 바뀌었으면 묻지 않고 받는다');
   assert.ok(auth.includes('leaving = true; location.reload();'), '받아 새로고침할 때 닫히는 화면이 옛 기록을 올리지 못한다');
 });
 
@@ -338,7 +338,7 @@ test('V.01: 우편함에서 계정 ID로 찾아 서신(동봉 가능) 보내기'
   const c = read('community.js'), p = read('party.js'), s = read('server.js'), q = read('supabase/v01_patch.sql');
   assert.ok(c.includes('data-letter-send') || c.includes("send.dataset.letterSend=''"));
   assert.ok(c.includes('window.BiryeongParty.openLetter(u)') && p.includes('openLetter: (u) => openGift(u, { letter: true })'));
-  assert.ok(p.includes("letter ? { letter: true, money: m, items }") && s.includes('if (p.letter) {') && p.includes('우정 편지를 동봉한 서신을 보냈다') && s.includes('서신에 동봉한 우정 편지도 친구가 된다'));
+  assert.ok(p.includes("letter ? { letter: true, money: m, items") && s.includes('if (p.letter) {') && p.includes('우정 편지를 동봉한 서신을 보냈다') && s.includes('서신에 동봉한 우정 편지도 친구가 된다'));
   assert.ok(q.includes('case when letter then 500 else 200 end') && read('supabase/schema.sql').includes('case when letter then 500 else 200 end'));
 });
 

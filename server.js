@@ -19,7 +19,8 @@
     const names = itemNames();
     if (p?.edit) return `상태 고침(${Object.keys(p.edit).map((k) => ({ stats: '육조 스탯', hp: '체력', mp: '의지력', hpMax: '최대 체력', mpMax: '최대 의지력', spirit: '영력', weak: '쇠약', ailments: '몸의 이상', psychicsAdd: '영능력 주기', psychicsRemove: '영능력 거두기' })[k] || k).join(' · ')})`;
     const psy = (p?.psychics || []).map((id) => `영능력 《${(App.playApi()?.psychicDefs?.() || []).find((x) => x.id === id)?.name || id}》`);
-    return [...psy, p?.money ? `${p.money}냥` : '', p?.spirit ? `영력 ${p.spirit}` : '', ...Object.entries(p?.items || {}).map(([id, n]) => `${names[id] || id} ×${n}`)].filter(Boolean).join(' · ') || '(빈 하사)';
+    const wl = (Array.isArray(p?.weapons) ? p.weapons : []).map((w) => `[${App.playApi()?.weaponPackLabel?.(w) || '무구'}]`); // V.01-43 강화한 무구
+    return [...psy, p?.money ? `${p.money}냥` : '', p?.spirit ? `영력 ${p.spirit}` : '', ...wl, ...Object.entries(p?.items || {}).map(([id, n]) => `${names[id] || id} ×${n}`)].filter(Boolean).join(' · ') || '(빈 하사)';
   }
 
   /* ───────── 우편함 ───────── */
@@ -50,22 +51,22 @@
           if (g.gift_from === '벼룩시장') { // vD.03 벼룩시장: 판 대금 · 산 물건(거스름돈) · 거둔 물건
             const names = itemNames();
             const sold = Object.entries(p.sold || {}).map(([id, n]) => `${names[id] || id} ×${n}`).join(' · ');
-            const text = p.sold ? `팔렸다 — ${sold} → ${Math.floor(Number(p.money) || 0)}냥` : `${g.note || '벼룩시장'} — ${payloadText({ items: p.items, money: p.money })}`;
-            api.grant({ money: Math.floor(Number(p.money) || 0), items, log: `[벼룩시장] ${text}` });
+            const text = p.sold ? `팔렸다 — ${sold} → ${Math.floor(Number(p.money) || 0)}냥` : `${g.note || '벼룩시장'} — ${payloadText({ items: p.items, money: p.money, weapons: p.weapons })}`;
+            api.grant({ money: Math.floor(Number(p.money) || 0), items, weapons: p.weapons, log: `[벼룩시장] ${text}` });
             toast('벼룩시장', text); App.ding?.('gift');
             window.dispatchEvent(new CustomEvent('biryeong:market-mail'));
             continue;
           }
           if (p.letter) { // V.01-12 서신
-            const has = (Number(p.money) || 0) > 0 || Object.keys(items).length > 0;
-            api.grant({ money: Math.floor(Number(p.money) || 0), items, log: `✉ ${g.gift_from || '누군가'}님의 서신: “${g.note || ''}”${has ? ` (동봉: ${payloadText({ money: p.money, items })})` : ''}` });
+            const has = (Number(p.money) || 0) > 0 || Object.keys(items).length > 0 || (p.weapons || []).length > 0;
+            api.grant({ money: Math.floor(Number(p.money) || 0), items, weapons: p.weapons, log: `✉ ${g.gift_from || '누군가'}님의 서신: “${g.note || ''}”${has ? ` (동봉: ${payloadText({ money: p.money, items, weapons: p.weapons })})` : ''}` });
             toast('서신', `${g.gift_from || '누군가'}님의 서신이 왔다. (커뮤니티 → 우편함)`); App.ding?.('gift');
             if (items['friendship-letter']) toast('친구', `${g.gift_from}님과 친구가 됐다. (내 기록 → 친구 목록)`); // 서신에 동봉한 우정 편지도 친구가 된다
             continue;
           }
           const kind = g.gift_from ? `${g.gift_from}님의 선물` : '하사'; // vC.06 다른 사람이 보낸 선물
           if (Array.isArray(p.psychics) && p.psychics.length) api.adminEdit?.({ psychicsAdd: p.psychics }, g.gift_from || '관리자'); // vC.07.5 영능력 하사
-          api.grant({ money: Math.floor(Number(p.money) || 0), spirit: Math.floor(Number(p.spirit) || 0), items, log: `${kind}을(를) 받았다. (${payloadText(p)})${g.note ? ` — ${g.note}` : ''}` });
+          api.grant({ money: Math.floor(Number(p.money) || 0), spirit: Math.floor(Number(p.spirit) || 0), items, weapons: p.weapons, log: `${kind}을(를) 받았다. (${payloadText(p)})${g.note ? ` — ${g.note}` : ''}` });
           toast(g.gift_from ? '선물' : '하사', `${g.gift_from ? `${g.gift_from}님이 보냈다: ` : ''}${payloadText(p)}${g.note ? ` — ${g.note}` : ''}`);
           App.ding?.('gift'); // vD.01 선물 · 하사는 언제나 띠링
           if (g.gift_from && items['friendship-letter']) toast('친구', `${g.gift_from}님과 친구가 됐다. (내 기록 → 친구 목록)`); // vD.04.2 우정 편지
