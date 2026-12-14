@@ -19,7 +19,7 @@ import { TIER_REC } from './tierScale.js'
 import BattleBag from './BattleBag.jsx'
 import BringPicker from '@vault/ui/components/BringPicker.jsx'
 import PassivePicker from '@vault/ui/components/PassivePicker.jsx'
-import { STORY_FOES } from './storyBoss.js'
+import { STORY_FOES, mercyHeal, MERCY_SP, MERCY_COST } from './storyBoss.js'
 import { errorBossSkillAt, prepareErrorBossMove, finishErrorBossRound } from './oracleSkills.js'
 
 const Auth = () => globalThis.BiryeongAuth
@@ -106,7 +106,7 @@ function newMB(enemy, members, size = 3, limit = false) {
   const mb = createMB(partyEnemy(enemy, size, members.length, limit), members)
   const p = enemy.story?.pattern
   const taint = enemy.story?.taint || 0 // vD.02.2 기다리는 것: 정신오염에 따라 모습
-  mb.story = { p, key: enemy.story?.key, hits: 0, broken: false, calm: 0, asked: 0, askedBy: {}, shown: false, roots: 3, baseAtk: mb.enemy.atk, has: enemy.story?.has || {}, form: taint < 20 ? 'mercy' : taint < 50 ? 'revenge' : 'fear', taint, freeze: 0, read: false }
+  mb.story = { p, key: enemy.story?.key, hits: 0, broken: false, calm: 0, asked: 0, askedBy: {}, shown: false, roots: 3, baseAtk: mb.enemy.atk, has: enemy.story?.has || {}, form: taint < 20 ? 'mercy' : taint < 50 ? 'revenge' : 'fear', taint, freeze: 0, read: false, sp: MERCY_SP }
   if (p === 'forms') noteMB(mb, `${mb.enemy.name}의 모습 — ${FORM_NAME[mb.story.form]} (정신오염 ${taint})`)
   // vD.06.9: 4장 오류의 영능력은 일반 공격 대신 실제 시전되는 두 기술이다
   if (p === 'smear') { Object.assign(mb.story, { named: [], aim: null, wait: 1 }); noteMB(mb, `[${mb.enemy.name}] 다섯⋯ 이름 없는 다섯⋯ — 먹이 보관소 안의 새끼 신수들을 더듬는다.`) }
@@ -122,7 +122,7 @@ function newMB(enemy, members, size = 3, limit = false) {
   if (!mb.turn && mb.phase === 'input') beginRound(mb)
   return mb
 }
-const FORM_NAME = { mercy: '자비형: 공격이 가끔 멈추고 스스로 낫는다', revenge: '복수형: 준 피해의 4분의 1이 되돌아온다', fear: '공포형: 공격이 더 아프다' }
+const FORM_NAME = { mercy: '자비형: 공격이 가끔 멈추고, 영력을 써서 영능력 「자가회복」으로 스스로 낫는다(영력이 바닥나면 더는 낫지 못한다)', revenge: '복수형: 준 피해의 4분의 1이 되돌아온다', fear: '공포형: 공격이 더 아프다' }
 const win = (mb, calmed) => { mb.ehp = calmed ? mb.ehp : 0; mb.over = 'win'; mb.phase = 'over'; mb.turn = null; if (calmed) mb.enemy = { ...mb.enemy, calmed: true } }
 
 /** 행동 하나를 처리한다(엔진) + 본편 패턴을 얹는다 */
@@ -147,7 +147,7 @@ function resolveWithStory(mb, actorId, offensive) {
     if (st.form === 'revenge') { const a = mb.members.find((x) => x.id === actorId); const d = Math.ceil(dealt * 0.25); if (a && a.status === 'alive' && d > 0) { a.php = Math.max(1, a.php - d); noteMB(mb, `복수형 — 준 피해의 4분의 1이 [${a.name}]에게 되돌아왔다. 체력 −${d}`) } }
   }
   if (st?.p === 'forms' && mb.round > round0 && !mb.over) {
-    if (!st.freeze && st.form === 'mercy') { const h = Math.min(mb.enemy.hp - mb.ehp, pct(mb, 0.04)); if (h > 0) { mb.ehp += h; noteMB(mb, `자비형 — 그것이 스스로를 쓰다듬는다. 체력 +${h}`) } }
+    if (!st.freeze && st.form === 'mercy') for (const line of mercyHeal(st, mb.enemy.hp - mb.ehp, pct(mb, 0.04), (h) => { mb.ehp += h; return h })) noteMB(mb, line)
     if (st.freeze) { st.freeze -= 1; if (!st.freeze) noteMB(mb, '쪽지의 힘이 다했다. 그것이 다시 모습을 되찾는다.') }
   }
   if (st?.p === 'forms') mb.enemy.atk = st.form === 'fear' && !st.freeze ? Math.round(st.baseAtk * 1.3) : st.baseAtk
@@ -274,7 +274,7 @@ function StoryPanel({ story, round, me, myTurn, onStory, hasPortrait = false }) 
     acts.push(btn('sit', '곁에 앉는다', '평온 +12 · 막기'))
     if (hasPortrait) acts.push(btn('show', '흐린 영정 조각을 보인다', story.shown ? '이미 보였다' : '평온 +30 (한 판에 한 번)', undefined, !!story.shown))
   } else if (story.p === 'forms') {
-    meter = <p>모습 · {FORM_NAME[story.form]}{story.freeze ? ` · 쪽지로 힘이 꺼짐(${story.freeze}라운드)` : ''}</p>
+    meter = <p>모습 · {FORM_NAME[story.form]}{story.form === 'mercy' ? ` · ${(story.sp ?? MERCY_SP) >= MERCY_COST ? `영력 ${story.sp ?? MERCY_SP}/${MERCY_SP} · 자가회복 ${Math.floor((story.sp ?? MERCY_SP) / MERCY_COST)}번 남음` : '영력이 바닥남'}` : ''}{story.freeze ? ` · 쪽지로 힘이 꺼짐(${story.freeze}라운드)` : ''}</p>
     acts.push(btn('read', '쪽지를 읽어 준다', story.read ? '이미 읽어 주었다' : '기도 쪽지 묶음 · 한 번 · 한 턴 멈추고 세 라운드 동안 모습의 힘이 꺼진다', undefined, !!story.read || !story.has?.['st-prayers']))
   } else if (story.p === 'oracle') {
     const next = errorBossSkillAt(round)

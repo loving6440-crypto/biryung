@@ -26,7 +26,7 @@ export const STORY_FOES = {
   effigy: { pattern: null, hp: 1, drop: null, rules: ['의식을 지키는 짚 인형. 별다른 수는 없다.'] },
   dangsan: { pattern: 'roots', hp: 1.3, drop: ['st-dangsan-twig', 1], rules: ['뿌리 3개가 남아 있는 동안 받는 피해가 뿌리마다 20% 줄고, 상대 턴마다 뿌리마다 체력 4%를 되찾는다.', '[금줄을 끊는다] 의지력 8(부채 · 석장 계통은 4) — 뿌리 하나를 끊는다.', '뿌리가 모두 끊기면 받는 피해 +30%.'],
     say: { start: '이 마을의 불행은 내가 가져간다. 그게 약속이었다.', bare: '…뿌리가… 내 이름이 적힌 뿌리가…' } },
-  waiting: { pattern: 'forms', hp: 1.25, drop: ['st-waiting-bead', 1], rules: ['정신오염에 따라 모습이 바뀐다 — 20 미만 자비형(공격이 멈추고 스스로 낫는다) · 50 미만 복수형(준 피해의 25%를 돌려받는다) · 그 이상 공포형(공격 · 부적이 막힌다).', '[쪽지를 읽어 준다] 기도 쪽지 묶음이 있으면 한 번 — 그것이 한 턴 멈추고, 세 턴 동안 모습의 힘이 꺼진다.'],
+  waiting: { pattern: 'forms', hp: 1.25, drop: ['st-waiting-bead', 1], rules: ['정신오염에 따라 모습이 바뀐다 — 20 미만 자비형(공격이 멈추고, 영력을 써서 영능력 「자가회복」으로 스스로 낫는다 — 영력이 바닥나면 더는 낫지 못한다) · 50 미만 복수형(준 피해의 25%를 돌려받는다) · 그 이상 공포형(공격 · 부적이 막힌다).', '[쪽지를 읽어 준다] 기도 쪽지 묶음이 있으면 한 번 — 그것이 한 턴 멈추고, 세 턴 동안 모습의 힘이 꺼진다.'],
     say: { start: '…기다렸어. 아주 오래. 누구를 기다렸는지는 잊었지만.', read: '돌아와… 돌아와… 그건 내가 쓴 글씨가 아니야.' } },
   echo: { pattern: null, hp: 1, drop: null, rules: ['예측이 남긴 찌꺼기. 별다른 수는 없다.'] },
   // vD.06 이벤트 「학생 괴담 수칙」 — 남: 여우불 · 야광귀 무리(1~2단계 일반 사이) / 마지막: 번진 먹(추가전투 1단계 보스급, StoryParty 의 'smear' 패턴)
@@ -88,7 +88,7 @@ const INIT = {
   names: () => ({ hits: 0, broken: false }),
   calm: () => ({ calm: 0, asked: 0, shown: false }),
   roots: () => ({ roots: 3 }),
-  forms: (s) => { const t = s.enemy.story.taint || 0; return { form: t < 20 ? 'mercy' : t < 50 ? 'revenge' : 'fear', freeze: 0, stun: 0, read: false } },
+  forms: (s) => { const t = s.enemy.story.taint || 0; return { form: t < 20 ? 'mercy' : t < 50 ? 'revenge' : 'fear', freeze: 0, stun: 0, read: false, sp: MERCY_SP } },
   rewind: (s) => ({ t: 0, snapE: s.ehp, snapP: s.php, hands: 3 }),
   eyes: (s) => ({ eyes: s.enemy.story.has?.['st-envelope'] ? 7 : 10, last: null, stun: 0 }),
   heads: () => ({ head: 'san', cutRound: 0 }),
@@ -123,6 +123,20 @@ function voiceCall(s, seed) {
 const pctOf = (s, p) => Math.max(1, Math.ceil(s.enemy.hp * p))
 function hitEnemy(s, n) { s.ehp = Math.max(0, s.ehp - n); if (s.ehp <= 0 && !s.over) s.over = 'win'; return n }
 function healEnemy(s, n) { const b = s.ehp; s.ehp = Math.min(s.enemy.hp, s.ehp + n); return s.ehp - b }
+// V.01-44 자비형의 자가회복은 영능력이다 — 영력을 써서 시전하고, 영력이 바닥나면 더는 쓰지 못한다.
+export const MERCY_SP = 100, MERCY_COST = 20
+/** 자비형의 영능력 「자가회복」: 영력이 남아 있고 깎인 체력이 있을 때만 시전 · 낫게 한 줄들을 돌려준다 */
+export function mercyHeal(st, missing, amount, apply) {
+  const sp = st.sp ?? MERCY_SP
+  if (sp < MERCY_COST || missing <= 0) return []
+  const h = apply(Math.min(missing, amount))
+  if (!(h > 0)) return []
+  st.sp = sp - MERCY_COST
+  const out = [`자비형 — 영능력 「자가회복」. 그것이 스스로를 쓰다듬는다. 체력 +${h} (영력 −${MERCY_COST} · 남은 영력 ${st.sp})`]
+  if (st.sp < MERCY_COST) out.push('자비형의 영력이 바닥났다 — 그것은 더 이상 스스로를 낫게 하지 못한다.')
+  return out
+}
+const mercyNote = (st) => { const sp = st.sp ?? MERCY_SP; return sp >= MERCY_COST ? `영력 ${sp}/${MERCY_SP} · 자가회복 ${Math.floor(sp / MERCY_COST)}번 남음` : '영력이 바닥나 더는 낫지 못한다' }
 /** 이미 들어간 피해(dealt)에 배율을 다시 적용한다. 마지막 한 방(승리)은 그대로 둔다. */
 function rescaleDealt(prev, s, dealt, mult, ev, why) {
   if (dealt <= 0 || mult === 1 || s.over === 'win') return
@@ -240,7 +254,7 @@ function enemyTurnSb(state, engine, ctx) {
   if (p === 'calm' && sb.calm >= 50) rescaleTaken(pre, s, taken, 0.5, ev, '가라앉은 사람', ctx)
   if (p === 'roots' && sb.roots > 0 && !s.over) { const h = healEnemy(s, pctOf(s, 0.04 * sb.roots)); if (h) ev.push({ kind: 'warn', text: `뿌리가 마을의 불행을 빨아올린다. ${s.enemy.name} 체력 +${h}` }) }
   if (p === 'forms') {
-    if (!sb.freeze && sb.form === 'mercy' && !s.over) { const h = healEnemy(s, pctOf(s, 0.04)); if (h) ev.push({ kind: 'warn', text: `자비형 — 그것이 스스로를 쓰다듬는다. 체력 +${h}` }) }
+    if (!sb.freeze && sb.form === 'mercy' && !s.over) for (const line of mercyHeal(sb, s.enemy.hp - s.ehp, pctOf(s, 0.04), (h) => healEnemy(s, h))) ev.push({ kind: 'warn', text: line })
     if (!sb.freeze && sb.form === 'fear' && !s.over && rnd() < 0.35) { s.ps = { ...(s.ps || {}), fear: Math.max(1, s.ps?.fear || 0) }; ev.push({ kind: 'warn', text: '공포형 — 등 뒤에서 누군가 이름을 부른다. 다음 턴 공격 · 부적을 쓸 수 없다.' }) }
     if (sb.freeze) sb.freeze -= 1
   }
@@ -409,7 +423,7 @@ export function Panel({ b, myTurn, onAct }) {
     meter = <p>뿌리 <Dots n={sb.roots} max={3} on="♣" off="·" /> {sb.roots ? `받는 피해 −${sb.roots * 20}% · 턴마다 회복` : <Chip on>뿌리째 드러남 · 받는 피해 +30%</Chip>}</p>
     acts.push(<ActBtn key="cut" disabled={off || !sb.roots} onClick={() => onAct('cut')} label="금줄을 끊는다" note={`의지력 ${cost} · 뿌리 하나`} />)
   } else if (p === 'forms') {
-    const F = { mercy: ['자비형', '공격이 멈추고, 스스로 낫는다'], revenge: ['복수형', '준 피해의 25%가 돌아온다'], fear: ['공포형', '공격 · 부적이 막힐 수 있다'] }[sb.form]
+    const F = { mercy: ['자비형', `공격이 멈추고, 영능력 「자가회복」으로 스스로 낫는다 · ${mercyNote(sb)}`], revenge: ['복수형', '준 피해의 25%가 돌아온다'], fear: ['공포형', '공격 · 부적이 막힐 수 있다'] }[sb.form]
     meter = <p>{F[0]} — {F[1]} {sb.freeze > 0 && <Chip on>멈춤 {sb.freeze}턴</Chip>}</p>
     if (story.has?.['st-prayers']) acts.push(<ActBtn key="read" disabled={off || sb.read} onClick={() => onAct('read')} label="쪽지를 읽어 준다" note={sb.read ? '이미 읽었다' : '한 턴 멈춤 · 3턴 동안 모습의 힘이 꺼진다'} />)
   } else if (p === 'rewind') {
