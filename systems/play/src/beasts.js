@@ -20,7 +20,7 @@ export const KINDS = {
   hyeonmu: { id: 'hyeonmu', name: '현무', hanja: '武', dir: '北', el: '물', color: '#5d6b7d', look: '손바닥만 한 거북. 꼬리 대신 작은 검은 뱀이 달려 있다.',
     likes: ['water-moss', 'lake-water', 'carp', 'creek-orchid'],
     trip: { common: ['water-moss', 'lake-water', 'carp', 'pebble', 'loofah-fruit'], rare: ['pearl'] } },
-  gumiho: { id: 'gumiho', name: '구미호', hanja: '狐', dir: '', el: '둔갑', color: '#e7c98a', look: '꼬리가 퐁실퐁실한 하얀 새끼 여우. 본 것은 뭐든 흉내 낸다.',
+  gumiho: { id: 'gumiho', name: '구미호', hanja: '狐', dir: '', el: '둔갑', color: '#e7c98a', look: '꼬리가 퐁실퐁실한 갈색 새끼 여우. 작은 갓을 쓰고 있다. 본 것은 뭐든 흉내 낸다.',
     likes: ['chestnut', 'acorn', 'sewer-rat', 'mushroom'],
     trip: { common: ['acorn', 'chestnut', 'mushroom', 'fox-fur', 'charm-scrap'], rare: ['gogok'] } },
 }
@@ -257,7 +257,7 @@ export const LINES = {
     back: (n) => `${n}${josa(n, '이', '가')} 물이끼를 등에 얹고 돌아와 뱀이 물어 온 것을 건넨다.`,
   }),
   gumiho: L({
-    adopt: (n) => `하얀 새끼 여우가 당신의 얼굴로 둔갑했다가 재채기를 하며 돌아온다. 「${n}」. 꼬리 하나가 살랑인다.`,
+    adopt: (n) => `갈색 새끼 여우가 당신의 얼굴로 둔갑했다가 재채기를 하며 돌아온다. 「${n}」. 꼬리 하나가 살랑인다.`,
     greet: (n) => `${n}${josa(n, '이', '가')} 당신의 모습으로 둔갑해 인사하다가 들켜서 여우로 돌아온다.`,
     eat: (n) => `${n}${josa(n, '이', '가')} 먹이를 물고 구석으로 가서 몰래 먹는다.`,
     fav: (n) => `${n}${josa(n, '이', '가')} 좋아서 꼬리를 흔들다가, 잠깐 꼬리가 두 개로 보였다. 착각일까.`,
