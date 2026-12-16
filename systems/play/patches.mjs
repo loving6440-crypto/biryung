@@ -1031,3 +1031,8 @@ SOURCE_PATCHES.push({ file: "game/battle.js", edits: [["      if (eff.charmEat) 
 SOURCE_PATCHES.push({ file: "game/constants.js", edits: [["'九', '十']", "'九', '十', '天外天']"]] })
 // V.01-42 전투 · 개척 겸용 육조 아이템(dualStat.js): 평소(전투도 개척도 아닐 때)엔 쓰지 않는다
 SOURCE_PATCHES.push({ file: 'game/items.js', edits: [["  if (item.only === 'battle' && !inBattle) return { ok: false, why: '전투 중에만 쓸 수 있다' }", "  if (item.dualStat && !inBattle) return { ok: false, why: '전투 중에 쓰면 전투용, 개척 중(개척 아이템 칸)에 쓰면 개척용 스탯이 오른다. 평소에는 쓰지 않는다' }\n  if (item.only === 'battle' && !inBattle) return { ok: false, why: '전투 중에만 쓸 수 있다' }"]] })
+// V.01-45 도깨비 탈: 아군(나 포함)을 칠 확률을 ⌊호전/3⌋% → ⌊호전/2⌋%
+SOURCE_PATCHES.push({ file: 'game/battle.js', edits: [
+  ["/** 도깨비 탈: 일반 공격이 아군(나 자신 포함)에게 갈 확률(%) = ⌊호전/3⌋ — 대상은 나를 포함한 인원 가운데 무작위(혼자면 나) */\nexport const maskFriendlyFirePercent = (stats) => (stats.trinket === 'goblin-mask' ? Math.max(0, Math.floor((stats.aggression || 0) / 3)) : 0)",
+   "/** 도깨비 탈: 일반 공격이 아군(나 자신 포함)에게 갈 확률(%) = ⌊호전/2⌋ (V.01-45) — 대상은 나를 포함한 인원 가운데 무작위(혼자면 나) */\nexport const maskFriendlyFirePercent = (stats) => (stats.trinket === 'goblin-mask' ? Math.max(0, Math.floor((stats.aggression || 0) / 2)) : 0)"],
+] })

@@ -8,8 +8,22 @@ const left = (ms) => {
   return m >= 60 ? `${Math.floor(m / 60)}시간 ${m % 60}분` : `${m}분`
 }
 
+// V.01-45 신수 그림(assets/beasts/<종류>.png) — 그림이 없거나 못 불러오면 예전처럼 한자 인장
+const BEAST_IMG = new Set(['cheongnyong', 'gumiho', 'baekho', 'jujak', 'hyeonmu'])
 function Seal({ b, size = 56 }) {
   const s = size + (b.stage ?? 0) * 6
+  const kind = b.kind ?? b.id
+  const [bad, setBad] = useState(false)
+  if (BEAST_IMG.has(kind) && !bad) {
+    const g = Math.round(s * 1.35)
+    return (
+      <span aria-hidden="true" className="relative inline-flex shrink-0 items-center justify-center rounded-full" data-beast-img={kind}
+        style={{ width: g, height: g, background: `radial-gradient(circle, ${b.color}55 0%, ${b.color}22 60%, transparent 72%)`, boxShadow: '0 0 0 2px #cbb27f66' }}>
+        <img src={`assets/beasts/${kind}.png`} alt="" draggable={false} onError={() => setBad(true)}
+          style={{ width: '100%', height: '100%', objectFit: 'contain', imageRendering: 'pixelated' }} />
+      </span>
+    )
+  }
   return (
     <span aria-hidden="true" className="relative inline-flex shrink-0 items-center justify-center rounded-full font-serif"
       style={{ width: s, height: s, background: b.color, color: '#10202c', fontSize: s * 0.46, boxShadow: '0 0 0 2px #cbb27f, 0 0 0 4px rgba(203,178,127,.25)' }}>
