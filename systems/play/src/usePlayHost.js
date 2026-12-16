@@ -494,6 +494,7 @@ export function usePlayHost() {
   // ───── 텃밭 ─────
   const gardenAction = (action) => {
     const cur = playerRef.current
+    if (action.type === 'compost') { useItem(action.id || 'nw-garden-compost'); return } // V.01-47 텃밭에서 바로 거름 주기
     if (action.type === 'harvestAll') { // V.01-33 한 번에 수확: 다 여문 밭을 모두(소지품이 차면 거기까지)
       let p = cur, n = 0, err = null
       const logs = []
@@ -607,6 +608,7 @@ export function usePlayHost() {
     { const c0 = playerRef.current, gain = r.player.spirit - c0.spirit // V.01-38 모란: 간파 없이 이긴 개척 조우도 영력 2배
       if (result.win && gain > 0 && !battleScannedRef.current && c0.weaponSpecial?.[equipOf(c0).weapon] === 'peony') { r.player = { ...r.player, spirit: r.player.spirit + gain }; r.logs = [...(r.logs ?? []), `모란의 특수 강화: 간파 없이 이겨 영력 +${gain} 더.`] } }
     const lost = !result.win && !result.fled
+    if (result.fled) bump('fled') // V.01-47 개척 조우에서 물러나도 센다
     const hp = Number.isFinite(result.hp) ? result.hp : r.player.hp
     const vit = pineRestore({ ...r.player, hp: Math.max(1, Math.min(r.player.hpMax, Math.ceil(hp))) }, !!result.win) // V.01-31 개척 · 수렵 조우에서도 솔의 특수 강화
     { const en = result.enemy ?? enemyById(playerRef.current.huntExpedition?.encounter?.enemy?.id); const ab = afterBattleAilment(lost ? { ...vit, weakUntil: Date.now() + WEAK_MS } : vit, en, { lost, hpFrac: vit.hp / (vit.hpMax || 100) }); commit(ab.player); if (ab.got.length) gotText(ab.got, ab.player).forEach(addLog) } // vC.06 몸의 이상
@@ -1125,6 +1127,7 @@ export function usePlayHost() {
     const enemy = enemyById(enemyId)
     if (!enemy) { notify('그 상대를 찾지 못했다.'); return false }
     beginVitals()
+    { const c0 = playerRef.current; commit({ ...c0, seen: { ...(c0.seen ?? {}), [enemy.id]: (c0.seen?.[enemy.id] || 0) + 1 } }) } // V.01-47 단체 전투 요괴도 적 도감에 오른다
     setStoryFight({ key: enemy.id, stage: `room:${room.id}`, enemy: { ...enemy }, size: 3, mode: 'room', join, npcUsed: true, first: false })
     return true
   }
@@ -1176,7 +1179,8 @@ export function usePlayHost() {
         const money = 2 * Math.max(1, Math.round(enemy.reward ?? fight.enemy.reward ?? 10))
         p = pineRestore(npcEvent(bumpDaily(bumpWeekly({ ...p, money: (p.money || 0) + money }, 'wins'), 'wins'), 'win'), true)
         commit(p); bump('storyHelps'); addLog(`돕는 선배로 ${enemy.name}을(를) 함께 쓰러뜨렸다. 돈 +${money}냥 (재참여 · 2배). 영력과 최초 보상은 없다.`)
-      } else { commit({ ...p, hp: Math.max(Math.ceil(cur.hpMax * 0.3), p.hp) }); addLog(result.fled ? `돕던 전투에서 물러났다.` : `돕던 전투에서 쓰러졌다. 이야기 전투라 쇠약은 남지 않았다.`) }
+      } else { commit({ ...p, hp: Math.max(Math.ceil(cur.hpMax * 0.3), p.hp) }); if (result.fled) bump('fled') // V.01-47 칭호 「삼십육계 한량」: 어느 전투에서 물러나도 센다
+        addLog(result.fled ? `돕던 전투에서 물러났다.` : `돕던 전투에서 쓰러졌다. 이야기 전투라 쇠약은 남지 않았다.`) }
       persist(); bridge.quest('storyHelp', { key: fight.key, win: !!result.win, name: enemy?.name })
       return
     }
@@ -1194,6 +1198,7 @@ export function usePlayHost() {
       recipes = unlockRecipes(bossRecipes(fight.key).map((r) => r.id))
       if (STORY_FOES[fight.key]?.pattern) bump('storyBossWins')
     } else if (result.fled) {
+      bump('fled') // V.01-47
       addLog(`${enemy.name}에게서 물러났다. (이야기 전투는 언제든 다시 할 수 있다)`)
     } else {
       // 이야기 전투는 져도 쇠약 · 영력 손실이 없다. 체력만 바닥에서 조금 추스른다.

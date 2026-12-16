@@ -83,6 +83,25 @@ const enemies = yogoeList().map(({ enemy: e, group, where }) => ({
   effects: specialEffects(e).map(swap), gimmicks: (e.gimmicks ?? []).map((g) => swap(typeof g === 'string' ? g : g.text ?? g.label ?? '')).filter(Boolean),
   drops: [...(drops[e.id] ?? [])].map((id) => nameOf[id] ?? id),
 }))
+// V.01-47 patches.mjs 로만 붙는 적(天外天 11단계 보스 등)도 도감에 싣는다 — 붙인 bestiary 를 잠깐 파일로 써서 읽는다
+{
+  const { applyPatches } = await import(join(ROOT, 'systems/play/patches.mjs'))
+  const bp = join(G, 'bestiary.js'), tmp = join(HERE, '.bestiary-patched.mjs')
+  writeFileSync(tmp, applyPatches(bp, readFileSync(bp, 'utf8')))
+  const mod = await import(tmp + '?v=' + Date.now())
+  ;(await import('node:fs')).unlinkSync(tmp)
+  const have = new Set(enemies.map((e) => e.id))
+  for (const raw of mod.BESTIARY ?? []) {
+    if (have.has(raw.id)) continue
+    const e = rescaleEnemy({ ...raw })
+    enemies.push({
+      id: e.id, name: e.name, tier: e.tier, tierLabel: e.tier > 10 ? '天外天' : `${TIER_HANJA[e.tier - 1] ?? e.tier}단계`, group: e.tier > 10 ? '추가전투 · 天外天' : '추가전투', where: '둘레길 › 추가전투', boss: !!e.boss, party: e.partySize || 1,
+      blurb: swap(e.blurb ?? ''), hp: e.hp, atk: e.atk, act: e.act, spirit: e.spirit,
+      specials: [{ key: e.id, ...special(e.special, e, !!e.special2) }, ...(e.special2 ? [{ key: `${e.id}-2`, ...special(e.special2, e, true) }] : [])],
+      effects: [], gimmicks: (e.gimmicks ?? []).map((g) => swap(typeof g === 'string' ? g : g.text ?? '')).filter(Boolean), drops: [],
+    })
+  }
+}
 // 본편 이야기 전투의 상대(만나면 'story-열쇠' 로 기록된다). 수치는 장면마다 달라서 적지 않는다.
 const w = { BIRYEONG_TITLES: [] }
 new Function('window', readFileSync(join(ROOT, 'story-data.js'), 'utf8'))(w)
