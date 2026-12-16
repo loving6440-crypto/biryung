@@ -83,3 +83,5 @@ nw-namul-kalguksu|snakeberry-jam|나물 칼국수|noodle|green|체력 +40 / 12�
 nw-antler-syrup-pill|antler-tonic|녹용 조청환|pill|brown|전투 중: 전투 중 인내 +5 · 호전 +3 (다인 전투는 그 전투 동안, 단독 전투는 20분) / 체력 +30|{"battleStat":{"endurance":5,"aggression":3},"hp":30,"onlyBattle":true}|{}|녹용과 약재 달임물을 밤 조청에 개어 빚은 환.
 # V.01-31 텃밭 거름: 자라는 중인 텃밭을 모두 30분 당긴다
 nw-garden-compost|whetstone|텃밭 거름|pouch|brown|쓰면 지금 자라고 있는 텃밭 작물이 모두 30분 빨리 여문다. (공작소: 절묘한 나무조각 2 · 쑥 2 · 청화물 1)|{"gardenSpeed":30}|{"tags":["완성품","텃밭"]}|나무 부스러기와 쑥을 청화물에 삭혀 만든 거름. 냄새는 고약하지만 텃밭 흙이 금세 기름져진다.
+# V.01-48 고급진 거름: 자라는 중인 텃밭이 심은 지 10분이면 여문다
+nw-fine-compost|whetstone|고급진 거름|pouch|white|쓰면 지금 자라고 있는 텃밭 작물이 모두 심은 지 10분 만에 여문다(이미 10분이 지났으면 바로). (공작소: 뼛조각 3 · 텃밭 거름 1)|{"gardenTo":10}|{"tags":["완성품","텃밭"]}|뼛조각을 곱게 빻아 텃밭 거름에 섞은 것. 흙에 뿌리면 싹이 놀란 듯 쑥쑥 솟는다. 냄새는 말하지 않는 편이 낫다.

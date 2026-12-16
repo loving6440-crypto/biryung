@@ -25,7 +25,7 @@ import { bumpWeekly, bumpDaily, questEvent, markWeeklySet, ensureDaily } from '@
 import { ensureClubWeek, boardOf, claimClub } from './clubQuests.js'
 import { clubState, leaveDone, waitText, CLUB_WAIT_MS } from './clubMembership.js'
 import { npcEvent, placeView, activeList, acceptQuest, abandonQuest, finishQuest, goalText as npcGoalText } from './npcQuests.js'
-import { buyGardenSeed, plantGardenSeed, harvestGardenPlot, gardenPlots, harvestReady } from '@vault/game/garden.js'
+import { buyGardenSeed, plantGardenSeed, harvestGardenPlot, gardenPlots, harvestReady, GARDEN_GROW_MS } from '@vault/game/garden.js'
 import { HUNT_SITES } from '@vault/game/huntSites.js'
 import { enterHuntSite, moveOnHunt, attemptHunt, leaveHuntSite, resolveHuntEncounter, useHuntItem } from '@vault/game/huntField.js'
 import { touchesBattleState } from '@vault/game/battleItems.js'
@@ -820,16 +820,17 @@ export function usePlayHost() {
       addLog(`${item.name}을(를) 사용했다. (${pick.label} 풀림)`)
       return
     }
-    if (item.effect?.gardenSpeed) { // V.01-31 텃밭 거름: 자라는 중인 텃밭을 모두 당긴다
-      const ms = Number(item.effect.gardenSpeed) * 60000, now = Date.now()
+    if (item.effect?.gardenSpeed || item.effect?.gardenTo) { // V.01-31 텃밭 거름: 자라는 중인 텃밭을 모두 당긴다 · V.01-48 고급진 거름: 심은 지 N분이면 여문다
+      const ms = Number(item.effect.gardenSpeed || 0) * 60000, now = Date.now()
+      const to = Number(item.effect.gardenTo || 0) * 60000
       const before = gardenPlots(cur)
-      const plots = before.map((pl) => (pl && !harvestReady(pl, now) ? { ...pl, plantedAt: pl.plantedAt - ms } : pl))
+      const plots = before.map((pl) => (pl && !harvestReady(pl, now) ? { ...pl, plantedAt: to ? Math.min(pl.plantedAt, pl.plantedAt - (GARDEN_GROW_MS - to)) : pl.plantedAt - ms } : pl))
       const n = plots.filter((pl, i) => pl && pl !== before[i]).length
       if (!n) { notify('지금 자라고 있는 텃밭 작물이 없다.'); return }
       const inventory = { ...cur.inventory, [id]: (cur.inventory?.[id] || 0) - 1 }
       if (inventory[id] <= 0) delete inventory[id]
       commit({ ...cur, inventory, gardenPlots: plots })
-      bump('itemsUsed'); addLog(`${item.name}을(를) 뿌렸다. 자라는 텃밭 ${n}곳이 ${item.effect.gardenSpeed}분 빨리 여문다.`)
+      bump('itemsUsed'); addLog(item.effect.gardenTo ? `${item.name}을(를) 뿌렸다. 자라는 텃밭 ${n}곳이 심은 지 ${item.effect.gardenTo}분 만에 여문다.` : `${item.name}을(를) 뿌렸다. 자라는 텃밭 ${n}곳이 ${item.effect.gardenSpeed}분 빨리 여문다.`)
       return
     }
     // vD.02 지금 쓸 필요가 없으면 쓰지 않는다 · 여러 개를 한 번에(체력 · 의지력 · 영력 같은 쌓이는 효과만, 필요한 만큼만)
