@@ -494,7 +494,14 @@ export function usePlayHost() {
   // ───── 텃밭 ─────
   const gardenAction = (action) => {
     const cur = playerRef.current
-    if (action.type === 'compost') { useItem(action.id || 'nw-garden-compost'); return } // V.01-47 텃밭에서 바로 거름 주기
+    if (action.type === 'compost') { // V.01-47 텃밭에서 바로 거름 주기 · V.01-49 결과를 텃밭 화면에 보여 준다
+      const id = action.id || 'nw-garden-compost', it = itemOf(id)
+      if (!((cur.inventory?.[id] || 0) > 0)) return { error: `${it?.name ?? '거름'}이(가) 없다.` }
+      const n = gardenPlots(cur).filter((pl) => pl && !harvestReady(pl, Date.now())).length
+      if (!n) return { error: '지금 자라고 있는 작물이 없다. 씨앗을 심은 뒤에 뿌린다.' }
+      useItem(id)
+      return { message: it?.effect?.gardenTo ? `${it.name}을(를) 뿌렸다. 자라는 밭 ${n}곳이 심은 지 ${it.effect.gardenTo}분 만에 여문다.` : `${it?.name ?? '거름'}을(를) 뿌렸다. 자라는 밭 ${n}곳이 ${it?.effect?.gardenSpeed ?? 30}분 빨리 여문다.` }
+    }
     if (action.type === 'harvestAll') { // V.01-33 한 번에 수확: 다 여문 밭을 모두(소지품이 차면 거기까지)
       let p = cur, n = 0, err = null
       const logs = []

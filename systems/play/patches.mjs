@@ -1046,3 +1046,8 @@ SOURCE_PATCHES.push({ file: 'game/items.js', edits: [["  if (isHuntItem(item)) {
 SOURCE_PATCHES.push({ file: 'game/items.js', edits: [["  if (item.kind === 'tool' && !item.effect?.gardenSpeed) return", "  if (item.kind === 'tool' && !item.effect?.gardenSpeed && !item.effect?.gardenTo) return"]] })
 SOURCE_PATCHES.push({ file: 'ui/components/locations/Garden.jsx', edits: [["거름 주기 (텃밭 거름 {countOf(player, 'nw-garden-compost')})</button>",
   "거름 주기 (텃밭 거름 {countOf(player, 'nw-garden-compost')})</button>\n        <button type=\"button\" data-garden-fine-compost disabled={countOf(player, 'nw-fine-compost') < 1 || !plots.some((x) => x && !harvestReady(x, now))} onClick={() => action('compost', { id: 'nw-fine-compost' })} className=\"flat-btn !py-1 text-xs disabled:opacity-40\" title=\"자라는 중인 밭이 모두 심은 지 10분 만에 여문다\">고급진 거름 ({countOf(player, 'nw-fine-compost')})</button>"]] })
+// V.01-48.1 소지품 태그 「#텃밭」: 씨앗 · 거름 · 텃밭 작물을 한 번에 찾는다
+SOURCE_PATCHES.push({ file: 'game/itemSearch.js', edits: [
+  ["  if (e.hunt) out.add('#개척')\n", "  if (e.hunt) out.add('#개척')\n  if (e.gardenSpeed || e.gardenTo || (item?.tags ?? []).includes('텃밭') || /^seed-|-seed$/.test(item?.id ?? '')) out.add('#텃밭')\n"],
+  ["'#개척', '#음식',", "'#개척', '#텃밭', '#음식',"],
+] })
