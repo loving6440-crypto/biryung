@@ -9,18 +9,24 @@ const left = (ms) => {
 }
 
 // V.01-45 신수 그림(assets/beasts/<종류>.png) — 그림이 없거나 못 불러오면 예전처럼 한자 인장
-const BEAST_IMG = new Set(['cheongnyong', 'gumiho', 'baekho', 'jujak', 'hyeonmu'])
-function Seal({ b, size = 56 }) {
+// V.01-50 도트가 깨지지 않게: 그림은 원래 도트 크기(한 칸 = 1px)로 두고, 정수배로만 키운다(픽셀 그대로).
+//   정수배로 못 들어가는 작은 칸(맡을 아이 고르기 목록)에서는 부드럽게 줄인다 — 어긋난 도트보다 낫다.
+const BEAST_NATIVE = {"cheongnyong": 121, "gumiho": 105, "baekho": 82, "jujak": 109, "hyeonmu": 110}
+function Seal({ b, size = 56, big = false }) {
   const s = size + (b.stage ?? 0) * 6
   const kind = b.kind ?? b.id
   const [bad, setBad] = useState(false)
-  if (BEAST_IMG.has(kind) && !bad) {
-    const g = Math.round(s * 1.35)
+  const nat = BEAST_NATIVE[kind]
+  if (nat && !bad) {
+    const want = Math.round(s * 1.35)
+    const k = big ? Math.max(1, Math.floor(want / nat)) : Math.floor(want / nat)
+    const crisp = k >= 1
+    const g = crisp ? nat * k : want
     return (
       <span aria-hidden="true" className="relative inline-flex shrink-0 items-center justify-center rounded-full" data-beast-img={kind}
-        style={{ width: g, height: g, background: `radial-gradient(circle, ${b.color}55 0%, ${b.color}22 60%, transparent 72%)`, boxShadow: '0 0 0 2px #cbb27f66' }}>
-        <img src={`assets/beasts/${kind}.png`} alt="" draggable={false} onError={() => setBad(true)}
-          style={{ width: '100%', height: '100%', objectFit: 'contain', imageRendering: 'pixelated' }} />
+        style={{ width: g, height: g, background: `radial-gradient(circle, ${b.color}55 0%, ${b.color}22 60%, transparent 72%)` }}>
+        <img src={`assets/beasts/${kind}.png`} alt="" draggable={false} onError={() => setBad(true)} width={g} height={g}
+          style={{ width: g, height: g, imageRendering: crisp ? 'pixelated' : 'auto' }} />
       </span>
     )
   }
@@ -99,7 +105,7 @@ function Beast({ b, foods, act }) {
   return (
     <article className="rounded-lg border border-edge/20 bg-shade/25 p-3" data-beast={b.kind} data-beast-id={b.id}>
       <div className="flex items-start gap-3">
-        <Seal b={b} />
+        <Seal b={b} big />
         <div className="min-w-0 flex-1">
           <p className="flex flex-wrap items-baseline gap-x-2">
             <b className="text-[15px] text-paper" data-beast-label="">{b.name}</b>
