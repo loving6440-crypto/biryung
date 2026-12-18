@@ -1109,6 +1109,7 @@ export function usePlayHost() {
   }, [storyFight, battleActive])
   const storyBattle = ({ key, tier, i = 0, name, blurb, ctx = {} }) => {
     if (battleRef.current || playerRef.current.sleeping || playerRef.current.training) { notify('지금은 싸울 수 없다. (잠 · 수련 · 다른 전투 중)'); return false }
+    if ((globalThis.BiryeongParty?.room?.members?.length || 0) > 3) { notify('현재 인원으로는 전투를 진행할 수 없습니다.'); return false } // V.01-52 본편 이야기 전투는 3인 정원
     const pool = BESTIARY_ENEMIES.filter((e) => e.tier === tier && !e.boss && (e.partySize ?? 1) <= 1)
     const base = pool[Math.min(i, pool.length - 1)] ?? BESTIARY_ENEMIES.find((e) => e.tier === tier)
     if (!base) return false
@@ -1134,6 +1135,9 @@ export function usePlayHost() {
     if (!room?.id) { notify('일행이 없다. [접속자 확인하기]에서 초대해 일행을 만든다.'); return false }
     const enemy = enemyById(enemyId)
     if (!enemy) { notify('그 상대를 찾지 못했다.'); return false }
+    // V.01-52 일행은 4명까지지만 전투 정원은 상대마다 다르다: 「다인 전투」 상대는 그 인원(2 · 3), 보스는 3, 나머지 일행 전투는 4
+    const cap = (enemy.partySize ?? 1) > 1 ? enemy.partySize : enemy.boss ? 3 : 4
+    if (!join && (room.members?.length || 0) > cap) { notify('현재 인원으로는 전투를 진행할 수 없습니다.'); return false }
     beginVitals()
     { const c0 = playerRef.current; commit({ ...c0, seen: { ...(c0.seen ?? {}), [enemy.id]: (c0.seen?.[enemy.id] || 0) + 1 } }) } // V.01-47 단체 전투 요괴도 적 도감에 오른다
     setStoryFight({ key: enemy.id, stage: `room:${room.id}`, enemy: { ...enemy }, size: 4, mode: 'room', join, npcUsed: true, first: false })
