@@ -926,6 +926,107 @@ end $$;
 revoke all on function public.bry_market_buy_weapon(text, bigint, int) from public;
 grant execute on function public.bry_market_buy_weapon(text, bigint, int) to anon, authenticated;
 
+-- ── 19) 일행 최대 4명(V.01-51) ──
+--   도깨비들의 터 일행(rooms)과 일행 전투 모집(stage 'room:…')은 4명까지. 본편 이야기 전투 모집은 그대로 3명.
+create or replace function public.bry_party_join(p_token text, p_id bigint, p_member jsonb) returns jsonb
+  language plpgsql security definer set search_path = biryeong_private, public, extensions as $$
+declare a biryeong_private.accounts := who(p_token); p biryeong_private.parties;
+begin
+  if octet_length(coalesce(p_member::text, '')) > 6000 then raise exception 'invalid_value'; end if;
+  select * into p from parties where id = p_id for update;
+  if not found or p.status <> 'open' then raise exception 'not_found'; end if;
+  if exists (select 1 from jsonb_array_elements(p.members) x where x->>'u' = a.username) then return jsonb_build_object('party', party_json(p)); end if;
+  if jsonb_array_length(p.members) >= (case when p.stage like 'room:%' then 4 else 3 end) then raise exception 'party_full'; end if;
+  update parties set members = members || jsonb_build_array(jsonb_build_object('u', a.username, 'name', coalesce(p_member->>'name', a.display_name), 'm', p_member)), updated_at = now(), seq = seq + 1
+    where id = p_id returning * into p;
+  return jsonb_build_object('party', party_json(p));
+end $$;
+
+create or replace function public.bry_party_list(p_token text, p_stage text) returns jsonb
+  language plpgsql security definer set search_path = biryeong_private, public, extensions as $$
+declare a biryeong_private.accounts := who(p_token);
+begin
+  return jsonb_build_object('parties', (select coalesce(jsonb_agg(party_json(p) order by p.id desc), '[]'::jsonb)
+    from parties p where p.stage = p_stage and p.status = 'open' and p.updated_at > now() - interval '15 minutes' and jsonb_array_length(p.members) < (case when p.stage like 'room:%' then 4 else 3 end)));
+end $$;
+
+create or replace function public.bry_party_help_list(p_token text, p_foes jsonb) returns jsonb
+  language plpgsql security definer set search_path = biryeong_private, public, extensions as $$
+declare a biryeong_private.accounts := who(p_token);
+begin
+  if jsonb_typeof(coalesce(p_foes, '[]'::jsonb)) <> 'array' or jsonb_array_length(coalesce(p_foes, '[]'::jsonb)) > 40 then raise exception 'invalid_value'; end if;
+  perform throttle_do('helplist:' || a.id, 30, 60);
+  return jsonb_build_object('parties', (select coalesce(jsonb_agg(party_json(p) order by p.id desc), '[]'::jsonb)
+    from parties p where p.foe in (select jsonb_array_elements_text(coalesce(p_foes, '[]'::jsonb))) and p.status = 'open' and p.updated_at > now() - interval '15 minutes' and p.host <> a.id and jsonb_array_length(p.members) < (case when p.stage like 'room:%' then 4 else 3 end)
+      and not (p.members @> jsonb_build_array(jsonb_build_object('u', a.username)))));
+end $$;
+
+create or replace function public.bry_invite(p_token text, p_username text) returns jsonb
+  language plpgsql security definer set search_path = biryeong_private, public, extensions as $$
+declare a biryeong_private.accounts := who(p_token); t biryeong_private.accounts; r biryeong_private.rooms;
+begin
+  select * into t from accounts where username = lower(btrim(coalesce(p_username, '')));
+  if not found or t.id = a.id then raise exception 'not_found'; end if;
+  perform throttle_do('invite:' || a.id, 12, 600);
+  r := my_room(a);
+  if r.id is not null and r.members->0->>'u' <> a.username then raise exception 'not_leader'; end if;
+  if r.id is not null and jsonb_array_length(r.members) >= 4 then raise exception 'party_full'; end if;
+  if r.id is not null and r.members @> jsonb_build_array(jsonb_build_object('u', t.username)) then raise exception 'already_member'; end if;
+  update invites set status = 'expired' where from_id = a.id and to_id = t.id and status = 'pending';
+  insert into invites (from_id, to_id) values (a.id, t.id);
+  return jsonb_build_object('ok', true);
+end $$;
+
+create or replace function public.bry_invite_answer(p_token text, p_id bigint, p_accept boolean) returns jsonb
+  language plpgsql security definer set search_path = biryeong_private, public, extensions as $$
+declare a biryeong_private.accounts := who(p_token); i biryeong_private.invites; f biryeong_private.accounts; r biryeong_private.rooms; me jsonb;
+begin
+  select * into i from invites where id = p_id and to_id = a.id for update;
+  if not found or i.status <> 'pending' or i.created_at < now() - interval '10 minutes' then raise exception 'not_found'; end if;
+  if not p_accept then update invites set status = 'declined' where id = i.id; return jsonb_build_object('ok', true); end if;
+  select * into f from accounts where id = i.from_id;
+  me := jsonb_build_object('u', a.username, 'name', a.display_name);
+  r := my_room(f);
+  if r.id is not null and r.members->0->>'u' <> f.username then update invites set status = 'expired' where id = i.id; raise exception 'not_leader'; end if;
+  if r.id is not null and jsonb_array_length(r.members) >= 4 and not (r.members @> jsonb_build_array(jsonb_build_object('u', a.username))) then update invites set status = 'expired' where id = i.id; raise exception 'party_full'; end if;
+  update invites set status = 'accepted' where id = i.id;
+  if r.id is null then
+    insert into rooms (kind, members, everyone) values ('invite', jsonb_build_array(jsonb_build_object('u', f.username, 'name', f.display_name)), jsonb_build_array(jsonb_build_object('u', f.username, 'name', f.display_name))) returning * into r;
+    perform room_open_notice(r.id, false);
+  end if;
+  perform public.bry_room_leave(p_token, x.id) from rooms x where x.status = 'open' and x.id <> r.id and x.kind = 'invite' and x.members @> jsonb_build_array(jsonb_build_object('u', a.username));
+  if not (r.members @> jsonb_build_array(jsonb_build_object('u', a.username))) then
+    update rooms set members = members || jsonb_build_array(me),
+      everyone = case when everyone @> jsonb_build_array(jsonb_build_object('u', a.username)) then everyone else everyone || jsonb_build_array(me) end where id = r.id;
+    insert into room_msgs (room_id, body) values (r.id, format('[%s 님이 일행에 들어왔습니다.]', a.display_name));
+  end if;
+  return jsonb_build_object('ok', true, 'room', r.id);
+end $$;
+
+create or replace function public.bry_presence(p_token text, p_seen bigint default 0) returns jsonb
+  language plpgsql security definer set search_path = biryeong_private, public, extensions as $$
+declare a biryeong_private.accounts := who(p_token); r biryeong_private.rooms;
+begin
+  perform maint_tick();
+  r := my_room(a);
+  return jsonb_build_object(
+    'invites', (select coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'from', card(f), 'at', i.created_at) order by i.id), '[]'::jsonb)
+      from invites i join accounts f on f.id = i.from_id where i.to_id = a.id and i.status = 'pending' and i.created_at > now() - interval '10 minutes'),
+    'room', case when r.id is null then null else room_json(r) || jsonb_build_object('last', (select coalesce(max(id), 0) from room_msgs where room_id = r.id),
+      'unread', (select count(*) from room_msgs m where m.room_id = r.id and m.id > coalesce(p_seen, 0) and m.sender <> a.username)) end,
+    'mail', (select count(*) from grants g where (g.target = a.id or g.target is null) and g.created_at > now() - interval '30 days' and not exists (select 1 from grant_claims c where c.grant_id = g.id and c.account_id = a.id)),
+    -- vD.01 안 읽은 밀담 수도 여기서 — 밀담 알림(띠링)이 25~30초 안에 온다
+    'dm', (select count(*) from dm_threads t where a.id in (t.user_low, t.user_high) and t.last_by is not null and t.last_by <> a.id and t.last_at > case when t.user_low = a.id then t.seen_low else t.seen_high end),
+    'fight', case when r.id is null then null else (select party_json(p) || jsonb_build_object('host_name', (select x->>'name' from jsonb_array_elements(p.members) x limit 1))
+      from parties p where p.stage = 'room:' || r.id and p.status = 'open' and p.host <> a.id and p.updated_at > now() - interval '15 minutes' and jsonb_array_length(p.members) < 4
+        and not (p.members @> jsonb_build_array(jsonb_build_object('u', a.username))) order by p.id desc limit 1) end,
+    -- vD.02.3 관리자의 팝업 공지(정해 둔 시간 안에 접속해 있는 사람에게 한 번 뜬다)
+    'popup', (select jsonb_build_object('id', pp.id, 'body', pp.body, 'reload', pp.reload, 'at', pp.created_at) from popups pp where pp.until > now() order by pp.id desc limit 1),
+    'bell', case when r.id is null then null else
+      (select jsonb_build_object('id',b.id,'room',b.room_id,'sender',b.sender,'name',b.name,'at',b.at)
+       from room_bells b where b.room_id = r.id order by b.id desc limit 1) end);
+end $$;
+
 -- ── 7) 버전 ───────────────────────────────────────────────────────
 create or replace function public.bry_status() returns jsonb language sql stable security definer set search_path = biryeong_private as $$
   select jsonb_build_object('ok', true, 'version', 'V.01', 'admin_code_set', exists (select 1 from admin_secret),

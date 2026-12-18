@@ -15,7 +15,7 @@ export default function RoomFight({ enemy, disabled }) {
       <button type="button" data-room-fight={enemy.id} disabled={disabled || !leader} onClick={() => bridge.api?.roomFight?.(enemy.id)} className="flat-btn mt-2 justify-center !border-[#8fbaff88] text-[#cfe0ff] disabled:opacity-45">
         일행과 함께 겨루기
       </button>
-      <p className="mt-1 text-[10px] text-paper/50">{leader ? `도깨비들의 터 일행 ${others}명에게 알림이 간다. 세 명까지.` : `전투 돌입은 파티장(${room.members.find((x) => x.u === lead)?.name ?? lead})만 할 수 있다. 파티장이 열면 알림이 온다.`}</p>
+      <p className="mt-1 text-[10px] text-paper/50">{leader ? `도깨비들의 터 일행 ${others}명에게 알림이 간다. 네 명까지.` : `전투 돌입은 파티장(${room.members.find((x) => x.u === lead)?.name ?? lead})만 할 수 있다. 파티장이 열면 알림이 온다.`}</p>
     </>
   )
 }

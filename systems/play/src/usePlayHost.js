@@ -1136,7 +1136,7 @@ export function usePlayHost() {
     if (!enemy) { notify('그 상대를 찾지 못했다.'); return false }
     beginVitals()
     { const c0 = playerRef.current; commit({ ...c0, seen: { ...(c0.seen ?? {}), [enemy.id]: (c0.seen?.[enemy.id] || 0) + 1 } }) } // V.01-47 단체 전투 요괴도 적 도감에 오른다
-    setStoryFight({ key: enemy.id, stage: `room:${room.id}`, enemy: { ...enemy }, size: 3, mode: 'room', join, npcUsed: true, first: false })
+    setStoryFight({ key: enemy.id, stage: `room:${room.id}`, enemy: { ...enemy }, size: 4, mode: 'room', join, npcUsed: true, first: false })
     return true
   }
   /** vC.06 돕는 선배: 이미 깬 다인 전투의 다른 학생 파티에 다시 들어간다(영력 · 최초 보상 없음, 냥 2배) */

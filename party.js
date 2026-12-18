@@ -67,9 +67,9 @@
         if (u.me) li.append(h('span', 'online-me', '나'));
         else {
           const acts = h('div', 'online-acts');
-          const lead = room ? (room.leader ?? room.members?.[0]?.u) : null, full = room && room.members.length >= 3, inRoom = room && room.members.some((x) => x.u === u.username);
+          const lead = room ? (room.leader ?? room.members?.[0]?.u) : null, full = room && room.members.length >= 4, inRoom = room && room.members.some((x) => x.u === u.username);
           const inv = btn('ghost-btn', inRoom ? '일행' : '초대', () => invite(u));
-          if (inRoom || (room && lead !== me()) || full) { inv.disabled = true; inv.title = inRoom ? '이미 같은 일행이다' : full ? '일행은 세 명까지다' : '더 초대하기는 파티장만 할 수 있다'; } // vD.02
+          if (inRoom || (room && lead !== me()) || full) { inv.disabled = true; inv.title = inRoom ? '이미 같은 일행이다' : full ? '일행은 네 명까지다' : '더 초대하기는 파티장만 할 수 있다'; } // vD.02
           acts.append(inv, btn('ghost-btn', '선물', () => openGift(u)));
           li.append(acts);
         }
@@ -215,7 +215,7 @@
     if (answered.has(key) || inviteBox.querySelector(`[data-invite="${key}"]`)) return;
     const api = App.playApi();
     const card = h('div', 'invite-card'); card.dataset.invite = key;
-    card.append(h('p', '', `${f.host_name || '일행'}님이 일행 전투를 연다 — [${api?.enemyName?.(f.foe) ?? f.foe}] (${f.members?.length || 1}/3)`),
+    card.append(h('p', '', `${f.host_name || '일행'}님이 일행 전투를 연다 — [${api?.enemyName?.(f.foe) ?? f.foe}] (${f.members?.length || 1}/4)`),
       btn('flat-btn', '함께 싸운다', () => { answered.add(key); card.remove(); const a = App.playApi(); if (!a?.roomFight) { toast('일행 전투', '실행 화면을 불러오는 중이다.'); return; } a.roomFight(f.foe, f.id); }),
       btn('ghost-btn', '지금은 안 된다', () => { answered.add(key); card.remove(); }));
     inviteBox.append(card);
@@ -401,7 +401,7 @@
     }
     const head = h('div', 'party-room-head');
     const lead = room.leader ?? room.members?.[0]?.u;
-    head.append(h('span', '', `${room.kind === 'battle' ? '전투 일행' : '일행'} (${room.members.length}/3) · ${room.members.map((x) => `${x.name || x.u}${x.u === lead ? '(파티장)' : ''}`).join(', ')}${lead === me() ? '' : ' — 더 초대하기 · 전투 열기는 파티장만'}`), btn('ghost-btn party-leave', '일행에서 나가기', async () => {
+    head.append(h('span', '', `${room.kind === 'battle' ? '전투 일행' : '일행'} (${room.members.length}/4) · ${room.members.map((x) => `${x.name || x.u}${x.u === lead ? '(파티장)' : ''}`).join(', ')}${lead === me() ? '' : ' — 더 초대하기 · 전투 열기는 파티장만'}`), btn('ghost-btn party-leave', '일행에서 나가기', async () => {
       if (!window.confirm('일행에서 나갈까? 혼자 남으면 일행이 끝나고, 대화는 모두가 읽을 수 있게 된다.')) return;
       try { await call('bry_room_leave', { p_room: room.id }); room = null; await presence(); renderParty(); } catch (e) { toast('도깨비들의 터', errText(e)); }
     }));

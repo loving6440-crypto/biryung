@@ -72,7 +72,7 @@ const cutCost = (m) => (['fan', 'staff'].includes(m?.fx) ? 4 : 8)
 /** 3인 상대 만들기 */
 // vC.07.3 체력은 실제로 함께 싸우는 사람 수(NPC 포함)에 맞춘다: 1명 1배 · 2명 1.8배 · 3명 2.6배
 // vD.02 2명이 싸워도 줄이지 않는다 — 3인 기준 그대로
-const hpMul = (n) => (n <= 1 ? 1 : PARTY_HP)
+const hpMul = (n) => (n <= 1 ? 1 : n >= 4 ? PARTY_HP + 0.8 : PARTY_HP) // V.01-51 일행 4명이면 3.4배
 // vC.07.6 보스: 보관고 보스(boss)는 기믹까지 그대로, 본편 보스(패턴이 있는 이야기 상대)는 가져가기 제한(bringLimit)만 건다
 function partyEnemy(enemy, size = 3, n = 3, limit = false) {
   // 「다인 전투」 상대(partySize 2 · 3)는 이미 그 인원 기준의 체력이라, 모인 사람 수와의 비율만큼만 고친다(적게 모이면 조금 줄고, 많이 모이면 조금 는다)
@@ -81,7 +81,7 @@ function partyEnemy(enemy, size = 3, n = 3, limit = false) {
   //   보관고 다인 보스는 그 partySize, 본편 보스(패턴 · 가져가기 제한)는 본편 전투가 모두 3인이라 3
   const designParty = (enemy.partySize ?? 1) > 1 ? enemy.partySize : (limit && !enemy.boss ? 3 : 1)
   const flags = { boss: !!enemy.boss, bringLimit: !!limit, designParty, psyBoss: !!(enemy.boss || limit) }
-  return size > 1 ? { ...enemy, ...flags, hp: Math.round(enemy.hp * hpMul(n) / hpMul(base)), partySize: Math.max(1, Math.min(3, n)) } : { ...enemy, ...flags, partySize: 1 }
+  return size > 1 ? { ...enemy, ...flags, hp: Math.round(enemy.hp * hpMul(n) / hpMul(base)), partySize: Math.max(1, Math.min(4, n)) } : { ...enemy, ...flags, partySize: 1 }
 }
 /** vC.07.6 보스 전투 준비: 고른 것을 안전한 모양으로(아이템 낱개 3개 · 영능력 2개 · 영력결계 끄기) */
 export const BRING_ITEMS = 3, BRING_PSYCHICS = 2
@@ -610,7 +610,7 @@ export default function StoryParty({ fight, me, player, stats, seen, specials, p
     {live() && <div className="mt-4">
       <p className="text-xs text-paper/60">같은 진도의 학생이 모집 중인 파티 {parties.length ? `(${parties.length})` : ''}</p>
       {!parties.length ? <p className="mt-1 text-xs text-paper/45">지금은 없다.</p> : <ul className="mt-1 space-y-1.5">{parties.map((p) => <li key={p.id} className="flex items-center justify-between gap-2 rounded border border-edge/25 px-3 py-2 text-sm">
-        <span>{p.members.map((x) => x.name + (x.helper ? '(돕는 선배)' : '')).join(' · ')} <small className="text-paper/50">({p.members.length}/3)</small></span>
+        <span>{p.members.map((x) => x.name + (x.helper ? '(돕는 선배)' : '')).join(' · ')} <small className="text-paper/50">({p.members.length}/{String(p.stage || '').startsWith('room:') ? 4 : 3})</small></span>
         <button type="button" data-story-join className="flat-btn !py-1 text-xs" onClick={() => joinParty(p.id)}>참가</button>
       </li>)}</ul>}
     </div>}
