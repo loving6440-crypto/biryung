@@ -1051,3 +1051,23 @@ SOURCE_PATCHES.push({ file: 'game/itemSearch.js', edits: [
   ["  if (e.hunt) out.add('#개척')\n", "  if (e.hunt) out.add('#개척')\n  if (e.gardenSpeed || e.gardenTo || (item?.tags ?? []).includes('텃밭') || /^seed-|-seed$/.test(item?.id ?? '')) out.add('#텃밭')\n"],
   ["'#개척', '#음식',", "'#개척', '#텃밭', '#음식',"],
 ] })
+// V.01-53 적힌 효과는 혼자든 일행이든 똑같이:
+//   · 「일행 전원」 아이템(과자 · 케이크 · 축귀문 · 오복 부적 · 꽃물 떡 · 빙수 · 화채 · 전골 · 봉인첩)은 혼자일 땐 나에게 — 남에게만 듣는 폭죽 · 붉은여우 부적만 일행 전용
+//   · 고독 · 초보용 고독 · 지네 독단지 · 봉인 고독함도 혼자 쓸 수 있다(고독은 추가전투에서만, 일행 전투와 같은 규칙)
+SOURCE_PATCHES.push({ file: 'game/items.js', edits: [
+  ["  if ((item.effect?.enemyVulnerability || item.effect?.instantKill) && !isParty) return {ok:false, why:'현재 단체 전투에서만 사용할 수 있다'}\n", "  if (item.effect?.instantKill && inBattle && !isParty && !globalThis.__BRY_EXTRA_FIGHT) return { ok: false, why: '추가전투에서만 쓸 수 있다' }\n"],
+  ["  if (item.party && !isParty) return { ok: false, why: '일행(파티) 상태에서만 쓸 수 있다' }", "  if (item.party && !isParty && (item.effect?.partyBoost || item.effect?.borrowPsychic)) return { ok: false, why: '일행의 다른 사람에게만 듣는 물건이라 일행 전투에서만 쓸 수 있다' }"],
+] })
+SOURCE_PATCHES.push({ file: 'game/battleItems.js', edits: [
+  ["  if (effect.charms) {", "  if (effect.enemyVulnerability) { s.es = { ...(s.es ?? {}), vuln: Math.max(s.es?.vuln || 0, effect.enemyVulnerability) }; parts.push(`${s.enemy?.name ?? '적'}이(가) ${effect.enemyVulnerability}턴 동안 피해를 20% 더 받는다`) }\n  if (effect.instantKill) { s.ehp = 0; s.over = 'win'; s.godok = true; parts.push(`${s.enemy?.name ?? '적'}이(가) 즉시 쓰러졌다`) }\n  if (effect.charms) {"],
+] })
+SOURCE_PATCHES.push({ file: 'game/battle.js', edits: [
+  ["    es.takenNow = (es.takenNow || 0) + dealt\n", "    if (es.vuln > 0 && !s.party) { const add = Math.ceil(dealt * 0.2); s.ehp = Math.max(0, s.ehp - add); dealt += add; ev.push({ kind: 'warn', text: `고독의 독! 피해 +${add} (20%)` }); if (s.ehp <= 0 && s.over !== 'win') s.over = 'win' } // V.01-53 혼자 쓴 고독류\n    es.takenNow = (es.takenNow || 0) + dealt\n"],
+  ["  if (ctx.firstTarget !== false) { // V.01-40 天外天", "  if (!s.party && s.es.vuln > 0) { s.es.vuln -= 1; if (!s.es.vuln) delete s.es.vuln } // V.01-53\n  if (ctx.firstTarget !== false) { // V.01-40 天外天"],
+] })
+SOURCE_PATCHES.push({ file: 'ui/components/locations/Battle.jsx', edits: [
+  ["      onFinish({ win: state.over === 'win', fled: state.over === 'fled', enemy: state.enemy, hp: state.php, mp: mpRef.current, log: fullLogRef.current })", "      onFinish({ win: state.over === 'win', fled: state.over === 'fled', enemy: state.enemy, hp: state.php, mp: mpRef.current, log: fullLogRef.current, godok: !!state.godok })"],
+] })
+SOURCE_PATCHES.push({ file: 'ui/components/locations/Battle.jsx', edits: [
+  ["    const r = applyItemToBattle(cur, itemFx.effect, { name: itemFx.name })\n    setB(r.state)\n    if (r.events.length) push(r.events)\n", "    const r = applyItemToBattle(cur, itemFx.effect, { name: itemFx.name })\n    setB(r.state)\n    if (r.events.length) push(r.events)\n    if (r.state.over) finish(r.state) // V.01-53 혼자 쓴 고독\n"],
+] })

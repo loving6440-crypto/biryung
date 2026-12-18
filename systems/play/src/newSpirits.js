@@ -70,7 +70,7 @@ export const NEW_SPIRIT_ITEMS = [
   {
     id: 'white-wolf-amulet', kind: 'consumable', name: '백랑 송곳니 부적', price: null, tags: ['완성품', '전투 중 사용 가능', '#전투', '#기운(버프)'], pixel: { t: 'necklace', p: 'ghost' },
     desc: '백랑 송곳니를 끈에 꿴 것. 목에 걸면 늑대처럼 먼저 뛰어든다.',
-    effect: { battleStat: { aggression: 6, agility: 3 }, onlyBattle: true }, effectText: '전투 중: 호전 +6 · 신속 +3 (다인 전투는 그 전투 동안, 단독 전투는 20분)', battle: true,
+    effect: { battleStat: { aggression: 6, agility: 3 }, onlyBattle: true }, effectText: '전투 중: 호전 +6 · 신속 +3 (그 전투 동안)', battle: true,
   },
 ]
 

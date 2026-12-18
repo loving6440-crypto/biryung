@@ -130,6 +130,7 @@ export default function App() {
 
   let screen = null
   if (path != null) {
+    globalThis.__BRY_EXTRA_FIGHT = route.screen === 'extra' // V.01-53 고독은 혼자든 일행이든 추가전투에서만
     switch (route.screen) {
       // at/<곳>/<할 일> — 초록동색의 장소 화면 그대로. 그 자리에 가면 그 자리의 기능이 나온다.
       case 'at':

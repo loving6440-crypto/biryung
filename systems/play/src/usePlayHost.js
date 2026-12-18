@@ -610,6 +610,7 @@ export function usePlayHost() {
     if (enemy.role === '보스') { bump('bossWins'); collect('bosses', enemy.id) }
   }
   const finishHuntBattle = (result) => {
+    clearBattleBuffs() // V.01-53
     const r = resolveHuntEncounter(playerRef.current, result)
     if (r.error) { addLog(r.error); return }
     { const c0 = playerRef.current, gain = r.player.spirit - c0.spirit // V.01-38 모란: 간파 없이 이긴 개척 조우도 영력 2배
@@ -649,9 +650,22 @@ export function usePlayHost() {
     if (next.hp !== p.hp || next.mp !== p.mp) setTimeout(() => addLog('솔의 특수 강화: 쓰러지지 않고 이겨 전투 직전의 체력 · 의지력으로 돌아왔다.'), 0)
     return next
   }
+  // V.01-53 전투 중에 쓴 육조 아이템(battleStat)의 기운은 그 전투가 끝나면 사라진다 — 일행 전투와 같게
+  const clearBattleBuffs = () => { const c = playerRef.current; if (c && (c.buffs ?? []).some((b) => b.battleOnly)) commit({ ...c, buffs: c.buffs.filter((b) => !b.battleOnly) }) }
+  /** 혼자 싸울 때 「일행 전원」 효과는 나에게: 일행 전투(mbattle)와 같은 결과가 나게 효과 칸을 바꾼다 */
+  const soloEffect = (e0) => {
+    const e = { ...e0 }
+    if (e.partyHp) { e.hp = (e.hp || 0) + e.partyHp; delete e.partyHp }
+    if (e.partyMp) { e.mp = (e.mp || 0) + e.partyMp; delete e.partyMp }
+    if (e.partyStat) { const bs = { ...(e.battleStat ?? {}) }; for (const [k, v] of Object.entries(e.partyStat)) bs[k] = (bs[k] || 0) + v; e.battleStat = bs; delete e.partyStat }
+    if (e.partyCleanse) { e.cleanse = true; delete e.partyCleanse }
+    if (e.partyCharms) { e.charms = (e.charms || 0) + e.partyCharms; delete e.partyCharms }
+    return e
+  }
   // V.01-38 매화의 특수 강화: 전투 중 의지력은 따로 센 150이라, 끝나도 내 의지력은 그대로 둔다
   const plumMp = (cur, m) => cur.weaponSpecial?.[equipOf(cur).weapon] === 'plum' ? cur.mp : Math.max(0, Math.min(cur.mpMax, Math.round(m ?? cur.mp)))
   const finishBattle = ({ win, fled, enemy, hp: endHp, godok = false, story = null }) => {
+    clearBattleBuffs()
     if (fled) { bump('fled'); addLog(`${enemy.name}과의 전투에서 물러났다. (보상도 손실도 없다)`); return }
     const cur = playerRef.current
     const special = cur.weaponSpecial?.[equipOf(cur).weapon]
@@ -866,7 +880,8 @@ export function usePlayHost() {
         if (need >= 1 && need < n) { n = need; notify(`필요한 만큼 ${n}개만 썼다.`) }
       }
     }
-    const e = n > 1 ? Object.fromEntries(Object.entries(e0).map(([k, v]) => [k, !STACKABLE.includes(k) ? v : typeof v === 'number' ? v * n : k === 'mpStats' ? Array(n).fill(v).flat() : k === 'giveHp' || k === 'giveMp' ? { ...v, self: (v.self || 0) * n } : v])) : e0 // vD.02.2 쌓이는 효과만 n배
+    const eRaw = n > 1 ? Object.fromEntries(Object.entries(e0).map(([k, v]) => [k, !STACKABLE.includes(k) ? v : typeof v === 'number' ? v * n : k === 'mpStats' ? Array(n).fill(v).flat() : k === 'giveHp' || k === 'giveMp' ? { ...v, self: (v.self || 0) * n } : v])) : e0 // vD.02.2 쌓이는 효과만 n배
+    const e = battleRef.current ? soloEffect(eRaw) : eRaw // V.01-53 혼자 싸울 때 「일행 전원」 효과는 나에게 — 일행 전투와 똑같이
     const healOnly = Object.keys(e).every((k) => ['hp', 'mp', 'giveHp', 'giveMp'].includes(k))
     if (battleRef.current && afflictRef.current.itemSeal) { notify('주머니를 빼앗겨 지금은 아이템을 쓸 수 없다.'); return }
     if (battleRef.current && afflictRef.current.healBlock && healOnly && (e.hp || e.giveHp)) { notify('돌림병 탓에 지금은 회복 아이템이 듣지 않는다.'); return }
@@ -899,8 +914,8 @@ export function usePlayHost() {
     for (const b of e.buffs ?? []) added.push({ stat: b.stat, amount: b.amount, ms: b.hours * 3600_000 })
     if (e.buffAll) for (const k of STAT_KEYS) added.push({ stat: k, amount: e.buffAll.amount, ms: e.buffAll.hours * 3600_000 })
     if (e.randomBuff) { const pool = [...STAT_KEYS]; for (let i = 0; i < e.randomBuff.count && pool.length; i++) added.push({ stat: pool.splice(Math.floor(Math.random() * pool.length), 1)[0], amount: e.randomBuff.amount, ms: e.randomBuff.hours * 3600_000 }) }
-    if (e.battleStat) for (const [k, v] of Object.entries(e.battleStat)) added.push({ stat: k, amount: v, ms: 20 * 60_000 })
-    const buffs = added.length ? [...(cur.buffs ?? []).filter((b) => b.until > now0 && b.src !== id), ...added.map((b) => ({ src: id, stat: b.stat, amount: b.amount, until: now0 + b.ms }))] : cur.buffs
+    if (e.battleStat) for (const [k, v] of Object.entries(e.battleStat)) added.push({ stat: k, amount: v, ms: battleRef.current ? 2 * 3600_000 : 20 * 60_000, battleOnly: !!battleRef.current }) // V.01-53 전투 중에 쓰면 그 전투 동안(일행 전투와 같게)
+    const buffs = added.length ? [...(cur.buffs ?? []).filter((b) => b.until > now0 && b.src !== id), ...added.map((b) => ({ src: id, stat: b.stat, amount: b.amount, until: now0 + b.ms, ...(b.battleOnly ? { battleOnly: true } : {}) }))] : cur.buffs
     if (added.length) { const hours = Math.round(added[0].ms / 360_000) / 10; parts.push(`${added.map((b) => `${STAT_META[b.stat]?.label ?? b.stat} +${b.amount}`).join(' · ')} (${hours >= 1 ? `${hours}시간` : `${Math.round(added[0].ms / 60_000)}분`})`) }
     const healBlocked = battleRef.current && afflictRef.current.healBlock && !(e.cleanse || e.giveCleanse)
     const giveHp = e.giveHp ? e.giveHp.self : 0
@@ -915,7 +930,8 @@ export function usePlayHost() {
     if (mp !== cur.mp) parts.push(e.mpFull ? '의지력 완전 회복' : `의지력 +${Math.round(mp - cur.mp)}`)
     const inventory = { ...cur.inventory, [id]: cur.inventory[id] - n }
     if (inventory[id] <= 0) delete inventory[id]
-    const next = commit({ ...cur, ...(buffs ? { buffs } : {}), inventory, hp, mp, money: e.sellMoney ? (cur.money || 0) + e.sellMoney : cur.money, weakUntil, ...(e.spirit ? { spirit: (cur.spirit || 0) + e.spirit } : {}) })
+    if (battleRef.current && e.instantKill) parts.push('함께 싸운 모두(나)가 사흘 동안 [저주]') // V.01-53 혼자 써도 일행 전투와 같게
+    const next = commit({ ...cur, ...(battleRef.current && e.instantKill ? { curseUntil: Math.max(cur.curseUntil || 0, now0 + 3 * 24 * 3600_000) } : {}), ...(buffs ? { buffs } : {}), inventory, hp, mp, money: e.sellMoney ? (cur.money || 0) + e.sellMoney : cur.money, weakUntil: battleRef.current && e.instantKill ? Math.max(weakUntil || 0, now0 + 3 * 24 * 3600_000) : weakUntil, ...(e.spirit ? { spirit: (cur.spirit || 0) + e.spirit } : {}) })
     if (e.spirit) parts.push(`영력 +${(next.spirit || 0) - (cur.spirit || 0)}`)
     if (e.timed) { // vD.02 n분 동안의 기운(같은 기운은 센 쪽 · 긴 쪽으로)
       const c1 = playerRef.current, nowT = Date.now(), k = e.timed.kind
@@ -947,7 +963,7 @@ export function usePlayHost() {
     if (e.cureWeak) parts.push('[쇠약] 즉시 회복')
     else if (e.weakCap != null) parts.push('[쇠약] 남은 시간이 1시간으로 줄었다')
     if (e.sellMoney) parts.push(`${e.sellMoney}냥 획득`)
-    if (battleRef.current && (touchesBattleState(e) || e.giveCleanse)) setSoloItemFx({ seq: Date.now() + Math.random(), name: item.name, effect: { enemyHit: e.enemyHit, drainSpirit: e.drainSpirit, reveal: e.reveal, charms: e.charms, cleanse: e.cleanse || e.giveCleanse, dmgCut: e.dmgCut } })
+    if (battleRef.current && (touchesBattleState(e) || e.giveCleanse || e.enemyVulnerability || e.instantKill)) setSoloItemFx({ seq: Date.now() + Math.random(), name: item.name, effect: { enemyHit: e.enemyHit, drainSpirit: e.drainSpirit, reveal: e.reveal, charms: e.charms, cleanse: e.cleanse || e.giveCleanse, dmgCut: e.dmgCut, enemyVulnerability: e.enemyVulnerability, instantKill: e.instantKill } })
     if (battleRef.current) setBattleUsedItems((arr) => (arr.includes(id) ? arr : [...arr, id]))
     bump('itemsUsed')
     if (roll(perkV('itemSave'))) { const c = playerRef.current; commit({ ...c, inventory: { ...c.inventory, [id]: (c.inventory?.[id] || 0) + 1 } }); addLog(`칭호의 기능: ${item.name}을(를) 아껴 썼다. (줄지 않음)`) }
@@ -1165,6 +1181,7 @@ export function usePlayHost() {
     return out
   }
   const finishStoryBattle = (result) => {
+    clearBattleBuffs() // V.01-53
     const fight = storyFight
     setStoryFight(null)
     if (!fight) return
