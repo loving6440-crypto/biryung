@@ -97,7 +97,9 @@ export function cleanPick(raw, member, boss) {
   }
   const own = member?.psychics || []
   out.bring = bring
-  out.psychicBring = [...new Set((Array.isArray(raw?.psychics) ? raw.psychics : []).filter((x) => typeof x === 'string' && own.includes(x)))].slice(0, BRING_PSYCHICS)
+  const __psy = [...new Set((Array.isArray(raw?.psychics) ? raw.psychics : []).filter((x) => typeof x === 'string' && own.includes(x)))]
+  const __y = __psy.includes('steal-yacha-nachal') // V.01-61 손바닥놀이: 영능력 하나 더(무구 고유 효과는 makeMember 에서 끈다)
+  out.psychicBring = [...(__y ? ['steal-yacha-nachal'] : []), ...__psy.filter((x) => x !== 'steal-yacha-nachal').slice(0, BRING_PSYCHICS + (__y ? 1 : 0))]
   return out
 }
 const ITEM_ERR = { 'extra-only': '고독은 추가전투에서만 쓸 수 있다. (본편 · 퇴마 실습에서는 쓸 수 없다)', already: '이미 효과가 걸려 있다.', 'bad-target': '그 사람에게는 쓸 수 없다.', 'not-your-turn': '이 아이템은 내 차례에만 쓸 수 있다.', busy: '지금은(행동불능 · 도깨비불 충전 중) 아이템을 쓸 수 없다.', 'item-seal': '주머니를 빼앗겨 지금은 아이템을 쓸 수 없다.', 'heal-block': '돌림병 탓에 지금은 회복 아이템이 듣지 않는다.', 'not-brought': '보스 전투에는 가져온 아이템만 쓸 수 있다.', 'not-fighting': '지금은 쓸 수 없다.', 'not-battle-item': '전투에서 쓰는 아이템이 아니다.' }
@@ -495,7 +497,7 @@ export default function StoryParty({ fight, me, player, stats, seen, specials, p
     const to = target && target !== 'self' && mb.members.some((x) => x.id === target) ? target : me.id
     const r = useItemMB(mb, me.id, it, to)
     if (r.error) { setMsg(itemErr(r.error)); setItemsOpen(false); return }
-    onSpendItem(id); setItemsOpen(false)
+    onSpendItem(id, to === me.id); setItemsOpen(false) // V.01-61 나에게 쓴 것만 판 밖 효과도
     if (pa.length) onCureAil?.(pa.map((o) => o.key)) // vD.02.1 몸의 이상은 내 기록에서 푼다
     if (to !== me.id) onLog?.([`${it.name}을(를) ${mb.members.find((x) => x.id === to)?.name ?? '일행'}에게 건넸다.`])
     if (mb.members.find((x) => x.id === me.id)?.act?.action === 'item') resolveWithStory(mb, me.id, false)
@@ -547,7 +549,7 @@ export default function StoryParty({ fight, me, player, stats, seen, specials, p
     const p = pendingItem.current, ack = view.acks?.[me.id]
     if (p && ack?.k === p.k) {
       pendingItem.current = null
-      if (ack.ok) { onSpendItem(p.id); if (p.ail) onCureAil?.(p.ail); if (p.to !== me.id) onLog?.([`${itemOf(p.id)?.name ?? p.id}을(를) ${view.members.find((x) => x.id === p.to)?.name ?? '일행'}에게 건넸다.`]) } else setMsg(itemErr(ack.err))
+      if (ack.ok) { onSpendItem(p.id, p.to === me.id); if (p.ail) onCureAil?.(p.ail); if (p.to !== me.id) onLog?.([`${itemOf(p.id)?.name ?? p.id}을(를) ${view.members.find((x) => x.id === p.to)?.name ?? '일행'}에게 건넸다.`]) } else setMsg(itemErr(ack.err))
     } else if (p && Date.now() - p.at > 20000) { pendingItem.current = null; setMsg('방장의 판이 아이템을 받지 못했다. 다시 써 본다.') }
     const log = view.log || []
     if (logSeen.current == null) { logSeen.current = log.length ? log[log.length - 1].id : 0; return }

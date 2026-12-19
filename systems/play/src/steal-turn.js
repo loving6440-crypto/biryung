@@ -5,10 +5,12 @@
 //   es.bryDot [턴마다 피해…] · es.bryGuardStun 다음 방어 태세를 행동불능으로 · es.brySilence 영능력 봉인 라운드 · es.brySpirit 남은 영력
 
 /** 상대 차례의 머리에서 한 번: 스며드는 피해 · 행동불능 · 영능력 봉인을 처리하고, 실제로 할 행동을 돌려준다. */
-export function bryHead(es0, head, ehp, name) {
+export function bryHead(es0, head, ehp, name, enemy = null) {
   const es = { ...(es0 || {}) }
   let intent = head
   const notes = []
+  const ehpIn = ehp // V.01-61 가위눌림: 지난 차례 뒤로 직접 맞은 피해만 본다(이번 차례의 스며드는 피해로는 깨지 않는다)
+  const gains = []
   if (Array.isArray(es.bryDot) && es.bryDot.length) {
     const d = Math.min(Math.max(0, ehp - 1), es.bryDot[0])
     es.bryDot = es.bryDot.slice(1)
@@ -29,8 +31,18 @@ export function bryHead(es0, head, ehp, name) {
   if (es.bryStomp) { es.bryStomp = { ...es.bryStomp, t: es.bryStomp.t - 1 }; if (es.bryStomp.t <= 0) { hurt(es.bryStomp.d, `들어 올렸던 발이 ${name} 위로 떨어진다! 피해 {d}.`); delete es.bryStomp } else notes.push(`들어 올린 발이 아직 허공에 있다(${es.bryStomp.t}턴 뒤 떨어진다).`) }
   if (es.bryInfight) { hurt(es.bryInfight, `${name}이(가) 제 몸을 친다! 피해 {d}.`); delete es.bryInfight; intent = 'none' }
   if (es.bryBanish) { intent = 'none'; notes.push(`${name}은(는) 백귀의 행렬에 끌려가 있다.`); tick('bryBanish') }
+  if (es.bryPlague2) {
+    const p2 = { ...es.bryPlague2, t: es.bryPlague2.t + 1 }
+    if (p2.t % p2.every === 0) { hurt(Math.max(1, Math.ceil(p2.d * p2.p)), `역병이 ${name}의 몸을 갉는다(${Math.round(p2.p * 100)}%). 피해 {d}.`); p2.p = Math.round((p2.p + p2.step) * 100) / 100 }
+    es.bryPlague2 = p2
+  }
+  if (es.bryNuke) {
+    const nk = { ...es.bryNuke, t: es.bryNuke.t - 1 }
+    if (nk.t <= 0) { const x = Math.min(ehp, nk.d); ehp -= x; notes.push(`메마른 바람이 몰아쳐 ${name}을(를) 휩쓴다! 피해 ${x}.`); delete es.bryNuke; if (ehp <= 0) intent = 'none' } // 이 피해로는 쓰러질 수 있다
+    else { es.bryNuke = nk; notes.push(`메마른 바람이 모여든다… (${nk.t}턴 뒤)`) }
+  }
   if (es.brySleep) {
-    if (ehp < es.brySleep.hp) { delete es.brySleep; notes.push(`아픔에 ${name}이(가) 가위에서 깨어난다.`) }
+    if ((es.brySleep.direct ? ehpIn : ehp) < es.brySleep.hp) { delete es.brySleep; notes.push(`아픔에 ${name}이(가) 가위에서 깨어난다.`) }
     else { intent = 'none'; notes.push(`${name}은(는) 가위에 눌려 꼼짝 못 한다.`); es.brySleep = { ...es.brySleep, n: es.brySleep.n - 1, hp: ehp }; if (es.brySleep.n <= 0) delete es.brySleep }
   }
   if (es.bryHan && ATK.includes(intent)) { hurt(es.bryHan.d, `들러붙은 한이 ${name}의 움직임을 갉는다. 피해 {d}.`); tick('bryHan') }
@@ -44,7 +56,15 @@ export function bryHead(es0, head, ehp, name) {
   if (es.bryWeak) { if (['smash', 'special', 'group', 'charge'].includes(intent)) { intent = 'jab'; notes.push(`기운이 빠진 ${name}은(는) 약공밖에 하지 못한다.`) } tick('bryWeak') }
   if (es.bryBind) { if (intent === 'smash' || intent === 'charge') { intent = 'guard'; notes.push(`쇠사슬에 묶인 ${name}이(가) 몸을 웅크린다.`) } tick('bryBind') }
   if (es.bryRage) { if (['jab', 'guard', 'charge'].includes(intent)) { intent = 'smash'; notes.push(`연모의 불길에 ${name}이(가) 앞뒤 가리지 않고 들이받는다.`) } tick('bryRage') }
-  if (es.bryDodge && intent === 'jab') { intent = 'none'; notes.push(`여우 둔갑에 ${name}의 약공이 허공을 가른다.`); tick('bryDodge') }
+  if (es.bryForceSmash) { if (!['none', 'stun'].includes(intent)) { if (intent !== 'smash') notes.push(`혼이 묶인 ${name}이(가) 강공밖에 하지 못한다.`); intent = 'smash' } tick('bryForceSmash') }
+  if (es.bryBurnG && intent === 'guard') hurt(es.bryBurnG, `방어 태세를 잡은 ${name}의 몸이 불꽃에 탄다. 피해 {d}.`)
+  if (es.bryOrb) { if (intent === 'special') { gains.push({ by: es.bryOrb.by, mp: 15, hp: 0.3 }); notes.push(`여우구슬이 ${name}의 영능력을 한 모금 삼켰다.`) } tick('bryOrb') }
+  if (es.bryMirror) {
+    if (intent === 'jab' || intent === 'smash') { const atk = Math.max(1, Number(enemy?.atk) || 10); hurt(intent === 'smash' ? atk * 2 : atk, `정든 얼굴에 홀린 ${name}이(가) 제 몸을 친다! 피해 {d}.`); intent = 'none' }
+    tick('bryMirror')
+  }
+  if (es.bryRecoil) tick('bryRecoil')
+  if (es.bryDodge && intent === 'jab') { intent = 'none'; notes.push(`그림자에 숨어 ${name}의 약공이 허공을 가른다.`); tick('bryDodge'); if (!es.bryDodge) delete es.bryNoGuard }
   if (es.bryBlind) { if (ATK.includes(intent) && R() < es.bryBlind.c) { intent = 'none'; notes.push(`날개에 덮여 앞이 안 보이는 ${name}의 공격이 빗나간다.`) } tick('bryBlind') }
   if (es.bryNumb) { if (intent !== 'none' && R() < es.bryNumb.c) { intent = 'none'; notes.push(`꽃가루에 저린 ${name}이(가) 움직이지 못한다.`) } tick('bryNumb') }
   es.bryAttackHalfAct=es.bryAttackHalf>0
@@ -55,14 +75,28 @@ export function bryHead(es0, head, ehp, name) {
     if (!es.brySilence) delete es.brySilence
   }
   if (intent === 'stun') { intent = 'none'; notes.push(`${name}은(는) 몸이 묶여 아무것도 하지 못한다.`) }
-  return { es, intent, ehp, notes }
+  return { es, intent, ehp, notes, gains }
 }
 
 export function stolenTurn(state, s, id, ctx, rng, stats, mpNow0, H) {
   const def = H.PSYCHICS.find((p) => p.id === id)
   const k = def?.k
   if (!k) return { state, events: [{ kind: 'warn', text: '쓸 수 없는 영능력이다.' }], mpCost: 0, invalid: true }
-  const mpCost = k.allyAttacksBuff ? Math.min(80, Math.max(0,Math.floor(ctx.targetAttacks||0))*5) : H.mpCostOf(stats,k.mp || 0)
+  // V.01-61 목구멍의 거미: 켜고 끄는 토글 — 턴을 쓰지 않는다(일행 전투는 mbattle.submit 이 먼저 처리한다)
+  if (k.borrowToggle) {
+    const on = !state.ps?.bryBorrow
+    const ps = { ...(state.ps || {}) }
+    if (on) ps.bryBorrow = true; else delete ps.bryBorrow
+    return { state: { ...state, ps }, keepTurn: true, mpCost: 0, events: [{ kind: 'player', text: on ? `✦ ${def.label}! 의지력이 모자라면 모자란 만큼 체력으로 대신 낸다(켜짐).` : `${def.label}을(를) 껐다.` }] }
+  }
+  if (k.bossPassive) return { state, events: [{ kind: 'warn', text: '보스 전투 전에 영능력을 고를 때 켜고 끄는 상시 능력이다.' }], mpCost: 0, invalid: true }
+  const chosenMp = k.mpChoose ? Math.max(k.mpChoose[0], Math.min(k.mpChoose[1], Math.floor(Number(ctx.amount) || 0))) : 0
+  if (k.mpChoose && !chosenMp) return { state, events: [{ kind: 'warn', text: `쓸 의지력을 ${k.mpChoose[0]}~${k.mpChoose[1]} 사이로 정해야 한다.` }], mpCost: 0, invalid: true }
+  if (k.uses && (s.stealUses?.[`${id}:u`] || 0) >= k.uses) return { state, events: [{ kind: 'warn', text: `이 영능력은 한 전투에 ${k.uses}번까지 쓸 수 있다.` }], mpCost: 0, invalid: true }
+  if (k.firstTurnOnly && (s.myTurns || 0) > 1) return { state, events: [{ kind: 'warn', text: '자신의 첫 턴에만 사용할 수 있다.' }], mpCost: 0, invalid: true }
+  if (k.selfRevive && state.ps?.bryRevive) return { state, events: [{ kind: 'warn', text: '이미 부활 대기 상태다.' }], mpCost: 0, invalid: true }
+  if (k.shelter && ctx.selfId != null && !ctx.target) return { state, events: [{ kind: 'warn', text: '행렬에 숨길 일행을 지정해야 한다.' }], mpCost: 0, invalid: true }
+  const mpCost = k.allyAttacksBuff ? Math.min(80, Math.max(0,Math.floor(ctx.targetAttacks||0))*5) : k.mpChoose ? H.mpCostOf(stats, chosenMp) : H.mpCostOf(stats,k.mp || 0)
   if (mpCost > mpNow0) return { state, events: [{ kind: 'warn', text: `의지력이 모자라 쓸 수 없다! (필요 ${mpCost}, 지금 ${mpNow0})` }], mpCost: 0, invalid: true }
   if (k.partyOnly && !ctx.selfId) return { state, events: [{kind:'warn',text:'일행 전투에서만 사용할 수 있는 영능력이다.'}], mpCost:0, invalid:true }
   if (k.onceBattle && (s.stealUses?.[id]||0)) return { state, events:[{kind:'warn',text:'이 영능력은 전투당 한 번만 사용할 수 있다.'}],mpCost:0,invalid:true }
@@ -73,6 +107,7 @@ export function stolenTurn(state, s, id, ctx, rng, stats, mpNow0, H) {
   const bits = []
   const out = {}
   const es = { ...(s.es || {}) }
+  if (s.ps?.bryAbsorb && !k.absorb) { s.ps = { ...s.ps }; delete s.ps.bryAbsorb }
   if (k.onceBattle) s.stealUses = {...(s.stealUses || {}),[id]:1}
   const hpMax = s.phpMax || H.maxHp(stats)
   const maxRoll = 2 * Math.max(1, Math.floor(stats.aggression || 0)) + Math.floor(stats.insight || 0) + 1
@@ -93,6 +128,19 @@ export function stolenTurn(state, s, id, ctx, rng, stats, mpNow0, H) {
     s.php = Math.floor(s.php) - pay
     out.paid = pay
     if (pay) bits.push(`체력 ${pay}을(를) 바쳤다`)
+  }
+  if (k.shMax) {
+    // V.01-61 지귀심화: 지금 체력이 아니라 최대 체력을 바친다 — 이 전투 동안은 바친 만큼 회복할 수 없다(끝나면 돌아온다)
+    const pay = Math.min(Math.max(0, hpMax - 1), Math.ceil(hpMax * k.shMax))
+    s.phpMax = hpMax - pay
+    s.php = Math.min(Math.floor(s.php), s.phpMax)
+    out.phpMax = s.phpMax
+    if (pay) bits.push(`최대 체력 ${pay}을(를) 바쳤다(이번 전투 최대 체력 ${s.phpMax})`)
+  }
+  if (k.atkUp) {
+    const up = Math.round(((s.ps?.bryAtkUp || 0) + k.atkUp) * 100) / 100
+    s.ps = { ...(s.ps || {}), bryAtkUp: up }
+    bits.push(`이번 전투의 모든 공격에 공격력 +${Math.round(up * 100)}%`)
   }
   let dealt = 0
   // vD.01 두 번에 걸쳐 쓰는 것(엄니 갈기): 처음엔 기를 모으고(막기), 두 라운드 안에 다시 쓰면 크게 들이받는다
@@ -136,6 +184,7 @@ export function stolenTurn(state, s, id, ctx, rng, stats, mpNow0, H) {
     if (k.shx && out.paid) dmg += out.paid * k.shx
     if (k.mpburn) { const extra = Math.max(0, Math.floor((mpNow0 - mpCost) * k.mpburn)); if (extra) { out.extraMp = extra; dmg += Math.floor(extra * 1.2); bits.push(`의지력 ${extra}을(를) 더 태웠다`) } }
     if (k.a) dmg += Math.floor((k.a[0] === 'max' ? Math.max(...H.STAT6.map((x) => Number(stats[x]) || 0)) : Number(stats[k.a[0]]) || 0) * k.a[1])
+    if (k.aR) { const top = k.aR[0] === 'max' ? Math.max(...H.STAT6.map((x) => Number(stats[x]) || 0)) : Number(stats[k.aR[0]]) || 0; const f = k.aR[1] + rng() * (k.aR[2] - k.aR[1]); const add = Math.floor(top * f); dmg += add; bits.push(`거울 너머의 힘 +${add}(가장 높은 스탯 ×${Math.round(f * 100) / 100})`) }
     if (k.rb) dmg += Math.min(30, k.rb * Math.max(0, (s.round || 1) - 1))
     if (k.pc) dmg += Math.min(maxRoll, Math.floor(s.ehp * k.pc))
     if (k.back) dmg += Math.min(maxRoll * 2, Math.floor(Math.max(0, hpMax - s.php) * k.back))
@@ -143,6 +192,15 @@ export function stolenTurn(state, s, id, ctx, rng, stats, mpNow0, H) {
     dealt = Math.min(s.ehp, dmg)
     s.ehp = Math.max(0, s.ehp - dmg)
     bits.push(`${rolls.length > 1 ? `${rolls.length}번 연달아(${rolls.join('+')}) ` : ''}${dmg} 피해${exec ? ' (약해진 틈 · 2배)' : ''}${mult > 1 && !exec ? ` (×${Math.round(mult * 10) / 10})` : ''}${braced ? ' (방어에 절반으로 막힘)' : ''}`)
+  }
+  if (k.uses) s.stealUses = { ...(s.stealUses || {}), [`${id}:u`]: (s.stealUses?.[`${id}:u`] || 0) + 1 }
+  if (k.dotLast && s.ehp > 0) {
+    // V.01-61 해와 달: 마지막 한 번은 바로 들어가지 않고 다섯 턴에 나누어 스며든다
+    const d = roll(k.dotLast[0]), t = k.dotLast[1]
+    const part = Array.from({ length: t }, (_, i) => Math.floor(d / t) + (i < d % t ? 1 : 0))
+    const cur = Array.isArray(es.bryDot) ? es.bryDot : []
+    es.bryDot = Array.from({ length: Math.max(cur.length, t) }, (_, i) => (cur[i] || 0) + (part[i] || 0))
+    bits.push(`마지막 한 번(${d})은 ${t}턴에 나누어 스며든다`)
   }
   if (k.sf && dealt) {
     // 불길이 아군에게도 번진다(본인 포함). 이 피해로는 쓰러지지 않는다. 다른 일행의 몫은 mbattle 이 out.splash 로 처리한다.
@@ -169,7 +227,7 @@ export function stolenTurn(state, s, id, ctx, rng, stats, mpNow0, H) {
     if (k.wk) { es.bryWeak = Math.max(es.bryWeak || 0, k.wk); bits.push(`상대의 기운을 뺐다 — ${k.wk}턴 동안 강공 · 영능력 · 단체 공격 · 기 모으기가 약공이 된다`) }
     if (k.expose) { es.bryExpose = Math.max(es.bryExpose || 0, k.expose); bits.push(`병을 옮겼다 — ${k.expose}턴 동안 상대가 웅크리지 못한다`) }
     if (k.spb) { const left = spiritLeft(); const lost = Math.floor(left / k.spb); es.brySpirit = left - lost; bits.push(lost ? `금빛 울림이 상대의 영력 ${lost}을(를) 흩었다(남은 영력 ${es.brySpirit})` : '흩을 영력이 남아 있지 않았다') }
-    if (k.dodge) { es.bryDodge = Math.max(es.bryDodge || 0, k.dodge); bits.push(`여우로 둔갑했다 — 상대의 약공 ${k.dodge}번을 흘려 낸다`) }
+    if (k.dodge) { es.bryDodge = Math.max(es.bryDodge || 0, k.dodge); bits.push(`그림자에 숨었다 — 상대의 약공 ${k.dodge}번을 흘려 낸다`) }
     if (k.rage) { es.bryRage = k.rage; bits.push(`연모의 불길이 옮겨붙었다 — ${k.rage}턴 동안 상대가 웅크리지 않고 강공만 한다`) }
     if (k.sleep) { es.brySleep = { n: s.enemy.boss ? Math.max(1, Math.floor(k.sleep / 2)) : k.sleep, hp: s.ehp }; bits.push(`가위를 눌렀다 — 최대 ${es.brySleep.n}턴 잠든다(아프면 깬다)`) }
     if (k.bind) { es.bryBind = k.bind; bits.push(`명부의 쇠사슬로 옭아맸다 — ${k.bind}턴 동안 강공 · 기 모으기가 웅크리기가 된다`) }
@@ -184,6 +242,17 @@ export function stolenTurn(state, s, id, ctx, rng, stats, mpNow0, H) {
     if (k.numb) { es.bryNumb = { n: k.numb[0], c: s.enemy.boss ? k.numb[1] / 2 : k.numb[1] }; bits.push(`저린 꽃가루를 뿌렸다 — ${k.numb[0]}턴 동안 상대 행동이 ${es.bryNumb.c}% 확률로 실패한다`) }
     if (k.delay) { es.bryStomp = { t: k.delay[0], d: atkRoll(k.delay[1]) }; bits.push(`산만 한 발을 들어 올렸다 — ${k.delay[0]}턴 뒤 ${es.bryStomp.d} 피해로 내리찍는다`) }
     if (k.infight) { es.bryInfight = Math.ceil((Number(s.enemy.atk) || 10) * k.infight); bits.push(`싸움을 붙였다 — 상대가 다음 차례에 제 몸을 친다(${es.bryInfight} 피해, 행동 없음)`) }
+    // ── V.01-61 두 번째 수정 시트 ──
+    if (k.noGuardDodge) { es.bryNoGuard = true; bits.push('그림자에 숨어 있는 동안은 막기를 할 수 없다') }
+    if (k.sleepR) { const n = k.sleepR[0] + Math.floor(rng() * (k.sleepR[1] - k.sleepR[0] + 1)); es.brySleep = { n, hp: s.ehp, direct: true }; bits.push(`가위를 눌렀다 — ${n}턴 동안 잠든다(직접 공격을 받으면 깬다 · 스며드는 피해로는 깨지 않는다)`) }
+    if (k.forceSmash) { es.bryForceSmash = k.forceSmash; bits.push(`혼을 묶었다 — 상대는 앞으로 ${k.forceSmash}번 연달아 강공만 한다(기 모으기 없이)`) }
+    if (k.orb) { es.bryOrb = { n: k.orb, by: ctx.selfId ?? null }; bits.push(`구슬을 머금었다 — 앞으로 ${k.orb}턴 안에 상대가 영능력을 쓸 때마다 의지력 15 · 최대 체력 30%를 앗아 온다`) }
+    if (k.mirror) { es.bryMirror = k.mirror; bits.push(`정든 얼굴을 씌웠다 — 앞으로 ${k.mirror}턴 동안 상대의 약공 · 강공은 모두 제 몸을 친다`) }
+    if (k.plague2) { if (es.bryPlague2) bits.push('역병은 이미 퍼져 있다'); else { es.bryPlague2 = { t: 0, every: k.plague2[0], d: roll(1), p: k.plague2[1], step: k.plague2[2] }; bits.push(`역병을 옮겼다 — ${k.plague2[0]}턴마다 공격력 ${Math.round(k.plague2[1] * 100)}%부터(${es.bryPlague2.d} 기준) 점점 세게 갉는다`) } }
+    if (k.fixMiss) { es.bryFixMiss = k.fixMiss; bits.push(`하늘을 덮었다 — 이번 전투에서 적과 아군의 공격이 빗나갈 확률이 ${k.fixMiss}%로 고정된다(활 등 명중 보정이 있으면 그쪽이 먼저)`) }
+    if (k.burnGuard) { es.bryBurnG = atkRoll(k.burnGuard); bits.push(`몸을 태우는 불꽃 — 전투가 끝날 때까지 상대가 방어 태세를 잡을 때마다 ${es.bryBurnG} 피해`) }
+    if (k.recoil) { es.bryRecoil = { n: k.recoil[0], p: k.recoil[1] }; bits.push(`진형을 세웠다 — 앞으로 ${k.recoil[0]}턴 동안 상대는 자기가 준 피해의 ${Math.round(k.recoil[1] * 100)}%를 돌려받는다`) }
+    if (k.delayNuke) { const d = chosenMp * k.delayNuke[1] + roll(1); es.bryNuke = { t: k.delayNuke[0] + 1, d }; s.pstun = Math.max(s.pstun || 0, k.delayNuke[0]); out.selfStun = k.delayNuke[0]; bits.push(`의지력 ${chosenMp}을(를) 쏟았다 — ${k.delayNuke[0]}턴 동안 움직이지 못하고, 그 뒤 ${d} 피해가 몰아친다`) }
   }
   if (k.dot) {
     es.bryDot = Array.from({ length: k.dot[0] }, () => roll(k.dot[1]))
@@ -196,6 +265,13 @@ export function stolenTurn(state, s, id, ctx, rng, stats, mpNow0, H) {
     if (take > 0) { if (k.spiritToMp) out.spiritMp = take; else out.spiritSteal = take; bits.push(`상대의 영력 ${take}을(를) 앗아왔다(남은 영력 ${es.brySpirit})`) } else bits.push('앗아올 영력이 남아 있지 않았다')
   }
   let heal = 0
+  const toAlly = k.allyTarget && ctx.selfId != null && ctx.target && ctx.target !== ctx.selfId
+  if (k.hR) {
+    let pct = k.hR[0] + rng() * (k.hR[1] - k.hR[0])
+    if (k.dim) { const used = s.stealUses?.[`${id}:d`] || 0; pct *= Math.pow(k.dim, used); s.stealUses = { ...(s.stealUses || {}), [`${id}:d`]: used + 1 }; if (used) bits.push(`꼬리가 줄어 회복이 ${Math.round(Math.pow(k.dim, used) * 100)}%로`) }
+    if (toAlly) { out.allyHeal = { target: ctx.target, pct, cleanse: !!k.cl }; bits.push(`지정한 일행의 최대 체력 ${Math.round(pct * 100)}%를 아물게 하고 상태 이상을 턴다`) }
+    else heal += Math.ceil(hpMax * pct)
+  }
   if (k.ls && dealt) heal += Math.ceil(dealt * k.ls)
   if (k.h) {
     let hh = hpMax * k.h
@@ -217,7 +293,7 @@ export function stolenTurn(state, s, id, ctx, rng, stats, mpNow0, H) {
   }
   if (heal) {
     const before = Math.floor(s.php)
-    s.php = Math.min(hpMax, before + heal)
+    s.php = Math.min(s.phpMax || hpMax, before + heal)
     if (s.php > before) bits.push(`체력 +${s.php - before}`)
   }
   if (k.eq) {
@@ -234,9 +310,9 @@ export function stolenTurn(state, s, id, ctx, rng, stats, mpNow0, H) {
     } else bits.push('되비출 것이 없었다(내가 더 멀쩡하다)')
   }
   if (k.hpSacrificePair) { const pay = Math.min(Math.max(0,s.php-1), Math.ceil(hpMax*0.1)+Math.ceil(s.php*0.1)); s.php-=pay; bits.push(`최대·현재 체력 각 10%에 상당하는 체력 ${pay}을 바쳤다`) }
-  if (k.cl) {
-    const had = Object.keys(s.ps || {}).length || s.curse > 0
-    s.ps = {}
+  if (k.cl && !toAlly) {
+    const had = Object.keys(s.ps || {}).some((x) => !x.startsWith('bry')) || s.curse > 0
+    s.ps = Object.fromEntries(Object.entries(s.ps || {}).filter(([x]) => x.startsWith('bry'))) // V.01-61 내가 건 이로운 효과(bry…)는 남긴다
     s.curse = 0
     s.bound = false
     bits.push(had ? '몸에 걸린 것을 모두 털어냈다' : '털어낼 것이 없었다(걸린 것이 없다)')
@@ -311,7 +387,29 @@ export function stolenTurn(state, s, id, ctx, rng, stats, mpNow0, H) {
   if (k.firstTurnStatBuff) { const stat=H.STAT6.includes(ctx.statKey)?ctx.statKey:'aggression';out.statBuff={target:ctx.target||ctx.selfId,stat,n:3,amount:5};if(!ctx.selfId)s.ps={...(s.ps||{}),bryBuff:3,bryBuffStat:stat,bryBuffAmount:5};bits.push(`${stat} 3라운드 +5`) }
   if (k.firstTurnProtect) { out.firstTurnProtect=true;bits.push('이번 전투에서 일행의 피해를 대신 받는다') }
   if (k.redirectNext) { out.redirectNext=ctx.target||ctx.selfId;bits.push('적의 다음 공격 대상을 지정했다') }
-  if (k.extraTurns) { out.extraTurns=k.extraTurns;bits.push('즉시 추가 행동 2회') }
+  if (k.extraTurns) { out.extraTurns=k.extraTurns;bits.push(`즉시 추가 행동 ${k.extraTurns}회`) }
+  if (k.absorb) { s.ps = { ...(s.ps || {}), bryAbsorb: true }; bits.push('다음 공격은 막아 낸 만큼 체력으로 바꾸고 피해를 받지 않는다') }
+  if (k.selfRevive) { s.ps = { ...(s.ps || {}), bryRevive: true }; bits.push('부활 대기 — 쓰러지면 한 번 체력 1로 다시 일어선다') }
+  if (k.grudge) { s.ps = { ...(s.ps || {}), bryGrudge: { n: 0, sum: 0, need: k.grudge } }; bits.push(`원한을 감는다 — 다음 턴부터 받는 피해 ${k.grudge}번을 모아 되돌린다`) }
+  if (k.shelter) { out.shelter = ctx.target; bits.push('지정한 일행을 백귀의 행렬에 숨긴다(3턴 동안 공격받지 않고, 적을 노리는 행동도 못 한다)') }
+  if (k.resetLimits) {
+    const su = { ...(s.stealUses || {}) }
+    let n = 0
+    for (const key of Object.keys(su)) { const base = key.split(':')[0]; const kk = H.PSYCHICS.find((p) => p.id === base)?.k; if (base === id || !kk) continue; if ((kk.onceBattle && key === base) || key.endsWith(':u') || key.endsWith(':ch') || key.endsWith(':d')) { delete su[key]; n++ } }
+    s.stealUses = su
+    out.resetLimits = true
+    bits.push(n ? '이번 전투에서 쓴 영능력의 횟수 제한을 되돌렸다' : '되돌릴 횟수 제한이 없었다')
+  }
+  if (k.redistribute) {
+    // V.01-61 가뭄의 해: 체력 + 의지력을 합쳐 다시 나눈다(ctx.amount = 남길 체력)
+    const mpMax = Number(ctx.mpMax ?? globalThis.__BRY_MPMAX) || Infinity, cap = s.phpMax || hpMax
+    const total = Math.floor(s.php) + mpNow0
+    const hp = Math.max(1, Math.min(cap, total, Math.floor(Number(ctx.amount) || Math.floor(s.php))))
+    const mp = Math.min(mpMax, total - hp)
+    out.redistMp = mpNow0 - mp
+    s.php = hp
+    bits.push(`체력 ${hp} · 의지력 ${mp}(으)로 다시 나눴다`)
+  }
   if (k.reflectNextRaw) {out.reflectNextRaw=true;s.bryReflectNextRaw=true;bits.push('다음 공격의 원래 피해를 되돌릴 준비를 했다')}
   if (k.mimicEnemy) { const copy=H.PSYCHICS.find(p=>p.stolen && p.id!==id && p.src?.includes(s.enemy?.id)); out.borrowedPsychic=copy.id;s.bryMimic=copy.id;bits.push(`${copy.label} 영능력을 이번 전투 중 취득했다`) }
   if (k.ch) {
@@ -347,5 +445,6 @@ export function stolenTurn(state, s, id, ctx, rng, stats, mpNow0, H) {
     ev.push({ kind: 'end', text: `${s.enemy.name}이(가) 쓰러졌다.` })
   }
   const { paid: _p, swallowed: _s, spiritMp:_sm, extraMp = 0, ...rest } = out
-  return { state: s, events: ev, mpCost: mpCost + extraMp - gain + (out.shareMpAmount||0), ...rest, ...(rolled && ctx.boost ? { boostUsed: true } : {}) }
+  const { redistMp = 0, ...rest2 } = rest
+  return { state: s, events: ev, mpCost: mpCost + extraMp - gain + (out.shareMpAmount||0) + redistMp, ...rest2, ...(rolled && ctx.boost ? { boostUsed: true } : {}) }
 }

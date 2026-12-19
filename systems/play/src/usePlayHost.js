@@ -926,7 +926,10 @@ export function usePlayHost() {
     let hp = cur.hp
     if (!healBlocked && (e.hpFull || e.hp || giveHp)) hp = e.hpFull ? cur.hpMax : Math.min(cur.hpMax, cur.hp + (e.hp || 0) + giveHp)
     if (e.hpCost) hp = Math.max(1, hp - e.hpCost)
-    const mp = e.mpFull ? cur.mpMax : mpGain ? Math.min(cur.mpMax, cur.mp + mpGain) : cur.mp
+    // V.01-61 매화의 특수 강화로 혼자 싸우는 중이면 의지력은 판 안의 150에 든다(일행 전투와 같게) — 바깥 의지력은 그대로
+    const plumNow = battleRef.current && cur.weaponSpecial?.[equipOf(cur).weapon] === 'plum'
+    const mp = plumNow ? cur.mp : e.mpFull ? cur.mpMax : mpGain ? Math.min(cur.mpMax, cur.mp + mpGain) : cur.mp
+    if (plumNow && (e.mpFull || mpGain)) parts.push(e.mpFull ? '매화의 의지력 완전 회복' : `매화의 의지력 +${mpGain}`)
     if (hp !== cur.hp) parts.push(e.hpFull ? '체력 완전 회복' : `체력 ${hp > cur.hp ? '+' : ''}${Math.round(hp - cur.hp)}`)
     if (mp !== cur.mp) parts.push(e.mpFull ? '의지력 완전 회복' : `의지력 +${Math.round(mp - cur.mp)}`)
     const inventory = { ...cur.inventory, [id]: cur.inventory[id] - n }
@@ -964,7 +967,7 @@ export function usePlayHost() {
     if (e.cureWeak) parts.push('[쇠약] 즉시 회복')
     else if (e.weakCap != null) parts.push('[쇠약] 남은 시간이 1시간으로 줄었다')
     if (e.sellMoney) parts.push(`${e.sellMoney}냥 획득`)
-    if (battleRef.current && (touchesBattleState(e) || e.giveCleanse || e.enemyVulnerability || e.instantKill)) setSoloItemFx({ seq: Date.now() + Math.random(), name: item.name, effect: { enemyHit: e.enemyHit, drainSpirit: e.drainSpirit, reveal: e.reveal, charms: e.charms, cleanse: e.cleanse || e.giveCleanse, dmgCut: e.dmgCut, enemyVulnerability: e.enemyVulnerability, instantKill: e.instantKill } })
+    if (battleRef.current && (touchesBattleState(e) || e.giveCleanse || e.enemyVulnerability || e.instantKill || (plumNow && (e.mpFull || mpGain)))) setSoloItemFx({ seq: Date.now() + Math.random(), name: item.name, effect: { enemyHit: e.enemyHit, drainSpirit: e.drainSpirit, reveal: e.reveal, charms: e.charms, cleanse: e.cleanse || e.giveCleanse, dmgCut: e.dmgCut, enemyVulnerability: e.enemyVulnerability, instantKill: e.instantKill, ...(plumNow ? { plumMp: mpGain, plumMpFull: !!e.mpFull } : {}) } })
     if (battleRef.current) setBattleUsedItems((arr) => (arr.includes(id) ? arr : [...arr, id]))
     bump('itemsUsed')
     if (roll(perkV('itemSave'))) { const c = playerRef.current; commit({ ...c, inventory: { ...c.inventory, [id]: (c.inventory?.[id] || 0) + 1 } }); addLog(`칭호의 기능: ${item.name}을(를) 아껴 썼다. (줄지 않음)`) }
@@ -1243,7 +1246,26 @@ export function usePlayHost() {
   /** vC.07.6 보스 전투 슬롯(아이템 3개 · 영능력 2개 조합) 저장 */
   const saveBossSlot = (i, items, psychics) => { commit(__saveBossSlot(playerRef.current, i, items, psychics)); persist() }
   /** 3인 전투에서 쓴 아이템 하나를 소지품에서 뺀다 */
-  const spendItem = (id) => { const cur = playerRef.current; const n = cur.inventory?.[id] || 0; if (n <= 0) return false; const inventory = { ...cur.inventory }; if (n <= 1) delete inventory[id]; else inventory[id] = n - 1; commit({ ...cur, inventory }); addLog(`[${itemOf(id)?.name ?? id}]을(를) 썼다.`); return true }
+  // V.01-61 일행 전투에서 쓴 아이템도 판 밖의 효과(시간 기운 · 몸의 이상 · 쇠약 · 영력)는 혼자 쓸 때와 똑같이 내 기록에 남긴다.
+  //   체력 · 의지력 · 이 전투의 스탯은 일행 판(mbattle)이 맡고, 끝나면 판의 값으로 돌아온다.
+  const itemOutside = (cur, e) => {
+    const now0 = Date.now(), parts = [], added = []
+    if (e.buff) added.push({ stat: e.buff.stat, amount: e.buff.amount, ms: e.buff.hours * 3600_000 })
+    for (const b of e.buffs ?? []) added.push({ stat: b.stat, amount: b.amount, ms: b.hours * 3600_000 })
+    if (e.buffAll) for (const k of STAT_KEYS) added.push({ stat: k, amount: e.buffAll.amount, ms: e.buffAll.hours * 3600_000 })
+    if (e.randomBuff) { const pool = [...STAT_KEYS]; for (let i = 0; i < e.randomBuff.count && pool.length; i++) added.push({ stat: pool.splice(Math.floor(Math.random() * pool.length), 1)[0], amount: e.randomBuff.amount, ms: e.randomBuff.hours * 3600_000 }) }
+    let p = cur
+    if (added.length) { p = { ...p, buffs: [...(p.buffs ?? []).filter((b) => b.until > now0), ...added.map((b) => ({ src: 'party-item', stat: b.stat, amount: b.amount, until: now0 + b.ms }))] }; parts.push(added.map((b) => `${STAT_META[b.stat]?.label ?? b.stat} +${b.amount}`).join(' · ')) }
+    if (e.cureWeak) { p = { ...p, weakUntil: p.curseUntil > now0 ? p.curseUntil : 0 }; parts.push('[쇠약] 회복') }
+    else if (e.weakCap != null && (p.weakUntil || 0) > now0) { p = { ...p, weakUntil: Math.max(p.curseUntil > now0 ? p.curseUntil : 0, Math.min(p.weakUntil, now0 + e.weakCap)) }; parts.push('[쇠약] 남은 시간이 줄었다') }
+    if (e.spirit) { p = { ...p, spirit: (p.spirit || 0) + e.spirit }; parts.push(`영력 +${e.spirit}`) }
+    if (e.cureAil) { const r = cureAilments(p, e.cureAil); p = r.player; if (r.cured.length) parts.push(`${r.cured.map(ailLabel).join(' · ')} 나았다`) }
+    if (e.shortenAil) { const r = shortenAilments(p, e.shortenAil); p = r.player }
+    if (e.ailGuard) { const g = Object.fromEntries(Object.entries(p.ailGuard ?? {}).filter(([, t]) => t > now0)); for (const x of e.ailGuard) g[x] = now0 + NURSE_GUARD_MIN * 60000; p = { ...p, ailGuard: g } }
+    if (e.timed) { const k = e.timed.kind, t0 = p.timed?.[k], live = t0 && t0.until > now0 ? t0 : null; p = { ...p, timed: { ...Object.fromEntries(Object.entries(p.timed ?? {}).filter(([, x]) => x.until > now0)), [k]: { v: Math.max(Number(e.timed.v) || 0, live?.v || 0), until: Math.max(now0 + (Number(e.timed.min) || 0) * 60000, live?.until || 0) } } }; parts.push(`${e.timed.min}분 동안 ${TIMED_LABEL[k]?.(e.timed.v) ?? k}`) }
+    return { player: p, parts }
+  }
+  const spendItem = (id, self = true) => { const cur = playerRef.current; const n = cur.inventory?.[id] || 0; if (n <= 0) return false; const inventory = { ...cur.inventory }; if (n <= 1) delete inventory[id]; else inventory[id] = n - 1; const o = self ? itemOutside({ ...cur, inventory }, itemOf(id)?.effect ?? {}) : { player: { ...cur, inventory }, parts: [] }; commit(o.player); addLog(`[${itemOf(id)?.name ?? id}]을(를) 썼다.${o.parts.length ? ` (${o.parts.join(' · ')})` : ''}`); return true }
   const spendMp = (amount) => { const cur = playerRef.current; if ((cur.mp || 0) < amount) return false; commit({ ...cur, mp: cur.mp - amount }); return true }
 
   /** Battle · HuntBattleModal 에 그대로 넘기는 props */
@@ -1453,7 +1475,7 @@ const openTierNow = () => Math.max(1, Math.min(10, Number(globalThis.BiryeongQue
     if (r.money) addLog(`[낚시] 어망의 것을 팔아 ${r.money}냥을 받았다.`)
     if (r.gain && Object.keys(r.gain).length) addLog(`[낚시] 손질해서 얻은 것: ${Object.entries(r.gain).map(([id, n]) => `${itemOf(id)?.name ?? id} ×${n}`).join(', ')}`)
     if (lv1 > lv0) { addLog(`[낚시] 낚시 숙련이 ${lv1}이(가) 되었다!`); notify(`낚시 숙련 ${lv1}`) }
-    if (r.fight) setTimeout(() => bridge.nav(`battle/${r.fight}`), 600)
+    if (r.fight) { globalThis.__BRY_BATTLE_RETURN = location.hash; setTimeout(() => bridge.nav(`battle/${r.fight}`), 600) } // V.01-61 싸운 뒤 낚시터로 돌아온다
     persist()
     return { ...r, player: undefined, lv: lv1 }
   }

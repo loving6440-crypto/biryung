@@ -140,6 +140,34 @@ Object.assign(T, {
     'geumdwaeji#2': { mp:0, hpSacrificePair:true, g:25 },
 })
 
+// V.01-61 — 두 번째 수정 시트(비령_영능력_정리_1). 바뀐 효과만 새로 덮는다. 혼자 · 일행 전투 모두 같은 칸을 쓴다(일행 전용은 partyOnly).
+Object.assign(T, {
+  'dokgak-gwi#1': { mp:20, extraTurns:2 },
+  'gildal#1': { mp:15, dodge:3, noGuardDodge:true },
+  'jigwi#1': { mp:20, shMax:0.05, atkUp:0.1 },
+  'gawi-gwi#1': { mp:20, sleepR:[1, 5] },
+  'udu-mamyeon#1': { mp:20, m:1.2, forceSmash:3 },
+  'gumiho#1': { mp:0, orb:3 },
+  'gumiho#2': { mp:25, hR:[0.1, 0.5], cl:1, dim:0.5, allyTarget:true },
+  'yeou-nui#1': { mp:30, rv:3, mirror:3 },
+  'chokru-gwi#1': { mp:35, selfRevive:true },
+  'bulgae#1': { mp:20, m:1, n:2, dotLast:[1, 5] },
+  'yeoksin#1': { mp:30, plague2:[5, 0.05, 0.02] },
+  'yeoksin#2': { mp:25, gd:1, absorb:true },
+  'geuseunsae#1': { mp:50, firstTurnOnly:true, fixMiss:10 },
+  'hwama#1': { mp:30, m:0.3, p:1, burnGuard:0.3 },
+  'yacha-nachal#1': { mp:0, bossPassive:true },
+  'hanbal#1': { mp:0, borrowToggle:true },
+  'hanbal#2': { mp:0, redistribute:true },
+  'gangcheol#1': { mp:0, mpChoose:[1, 99], delayNuke:[3, 10] },
+  'mudu-gwi#1': { mp:15, resetLimits:true },
+  'baekgwi#1': { mp:25, shelter:3, partyOnly:true, allyTarget:true },
+  'samdugumi#1': { mp:30, extraTurns:3 },
+  'samdugumi#2': { mp:40, grudge:9 },
+  'baekgol-janggun#1': { mp:30, recoil:[10, 0.2] },
+  'cheonma#1': { mp:20, m:2, p:1, aR:['max', 1, 3], uses:3 },
+})
+
 // vC.01: 표(빼앗은 영능력 탭)에서 고쳐 받은 이름. 적이 쓰는 영능력의 이름은 그대로 두고, 빼앗아 내 것이 된 판의 이름만 바뀐다.
 export const STOLEN_NAMES = { "steal-scarecrow": "귀혼", "steal-snake": "목조르기", "steal-foxfire": "화염파", "steal-bulgasari-2": "화염의 이치", "steal-geuseundae": "부처님 손 위", "steal-geuseundae-2": "진리의 어둠", "steal-mongdangbi": "빗자루 바람", "steal-yagwanggwi": "그림자의 끈", "steal-dalgyal-gwisin": "황홀예찬", "steal-dungap-jwi": "서생원", "steal-kim-seobang": "씨름", "steal-mongdal-gwisin": "한붙음", "steal-jangsanbeom-2": "목소리를 듣거라", "steal-heokkaebi": "허상진화", "steal-daemang": "상혼", "steal-songaksi": "목울림", "steal-imae-mangryang": "산으로 물으로", "steal-cheonnyeon-jine": "만년독", "steal-changgwi": "범 내려온다", "steal-myogwi": "낫을 드시오", "steal-jeokwi": "돌림병", "steal-agwi": "승자독식", "steal-geumdwaeji": "금빛의 갈기", "steal-geumdwaeji-2": "금빛의 울림", "steal-gildal": "등잔 밑이 어둡다", "steal-gumiho-2": "환상수", "steal-yeou-nui": "정든 얼굴이 오셨소", "steal-chokru-gwi": "뼛가루 붙이기", "steal-bulgae": "해와 달", "steal-yeoksin": "역병의 신", "steal-yeoksin-2": "금강불괴", "steal-geuseunsae": "천상의 날개", "steal-hwama": "몸을 태우는 불꽃", "steal-yacha-nachal": "손바닥놀이", "steal-hanbal": "목구멍의 거미", "steal-gangcheol": "메마른 바람", "steal-gwimok": "나무껍질의 향", "steal-baekgwi": "백귀야행", "steal-samdugumi": "셋이서 하나", "steal-samdugumi-2": "발치에 감긴 한", "steal-baekgol-janggun": "진형 형성", "steal-yohwa": "꽃가루", "steal-daein": "열 손이 한 손", "steal-jihaguk-daejeok": "아군의 아군은 적", "steal-doul": "나를 보시오", "steal-geoul-gwi": "나와 나의 연쇄", "steal-hondon": "야차", "steal-docheol": "결계장승" }
 
