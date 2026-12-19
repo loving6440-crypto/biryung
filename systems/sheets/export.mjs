@@ -91,6 +91,9 @@ for (const c of garden.GARDEN_CROPS ?? []) add(c.id, '텃밭(비닐하우스) �
 const FILES = { 'explore.js': '본관 탐사', 'annex.js': '별관 탐사', 'hike.js': '산 탐사', 'shrineExplore.js': '사당 탐사', 'exploreActions.js': '탐사 중 행동(기다리기 · 도깨비 놀이 · 보관함)', 'travelEvents.js': '이동 중 사건', 'armory.js': '무구보관소', 'progress.js': '전투 · 진행 보상', 'character.js': '처음부터 지급', 'bag.js': '처음부터 지급', 'locker.js': '물품보관함', 'clubs.js': '동아리 활동', 'meals.js': '급식실', 'store.js': '매점' }
 const texts = Object.fromEntries(readdirSync(G).filter((f) => FILES[f]).map((f) => [f, readFileSync(join(G, f), 'utf8')]))
 for (const i of ITEMS) for (const [f, t] of Object.entries(texts)) if (t.includes(`'${i.id}'`) && !(f === 'travelEvents.js' && LOST_FIND_ITEMS.includes(i.id))) add(i.id, FILES[f]) // vD.04.1 분실물은 이동 중이 아니라 탐사 중에 줍는다
+// V.01-57 낚시(systems/play/src/fishing.js): 낚시꾼의 좌판 · 어망 손질 · 끌어올린 비늘
+{ const FISH_SRC = { 'nw-bait-worm': ['낚시꾼의 좌판 (3냥)', '낚시터 좌판'], 'nw-bait-bug': ['낚시꾼의 좌판 (6냥)', '낚시터 좌판'], 'nw-rod-bamboo': ['낚시꾼의 좌판 (50냥)', '낚시터 좌판'], 'nw-bait-shrimp': ['낚시 — 어망의 새우 · 가재를 손질', '낚시 손질'], 'nw-fish-meat': ['낚시 — 어망의 흔함 · 드묾 물고기를 손질', '낚시 손질'], 'nw-fine-fish': ['낚시 — 어망의 귀함 물고기를 손질', '낚시 손질'], 'nw-fish-bone': ['낚시 — 물고기를 손질하면 가끔', '낚시 손질'], 'imugi-scale': ['낚시 — 폭포 아래 소에서 이무기를 끌어올리면(대개 비늘만 남는다)', '낚시 — 폭포 아래 소'] }
+  for (const [id, [t, s2]] of Object.entries(FISH_SRC)) if (ITEMS.some((x) => x.id === id)) add(id, t, s2) }
 for (const i of ITEMS) {
   if (i.slot === 'weapon') { add(i.id, '전투 튜토리얼 완주 보상(택 1)', '전투 튜토리얼 보상'); add(i.id, '도깨비 증표 10개 교환(무구보관소)', '무구보관소 교환') }
   if (i.id.startsWith('hwatu-')) add(i.id, '별관 패 놀이터 · 탐사')

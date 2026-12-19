@@ -80,7 +80,7 @@ function BattleHall({ battleProps, onFinish, admin }) {
             {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((t) => <TierButton key={t} t={t} tier={tier} admin={admin} onPick={setTier} />)}
           </div>
           <TierNote />
-          <Battle key={`extra-${tier}`} {...battleProps} roster={BESTIARY_ENEMIES.filter((e) => e.tier === tier)} onFinish={onFinish} />
+          <Battle key={`extra-${tier}`} {...battleProps} roster={BESTIARY_ENEMIES.filter((e) => e.tier === tier && !e.fishing)} onFinish={onFinish} />
         </div>
       )}
     </div>
@@ -152,7 +152,7 @@ export default function App() {
           : <Battle key={route.path} {...battleProps} encounter={enemy ?? undefined} onFinish={H.finishBattle} />
         break
       case 'extra':
-        screen = <ExtraPicker tier={tier} admin={admin}><Battle key={route.path} {...battleProps} roster={BESTIARY_ENEMIES.filter((e) => e.tier === tier)} onFinish={H.finishBattle} /></ExtraPicker>
+        screen = <ExtraPicker tier={tier} admin={admin}><Battle key={route.path} {...battleProps} roster={BESTIARY_ENEMIES.filter((e) => e.tier === tier && !e.fishing)} onFinish={H.finishBattle} /></ExtraPicker>
         break
       case 'pioneer': screen = <HuntField player={player} stats={effStats} onAction={H.huntAction} />; break
       case 'workshop': screen = <Workshop player={player} admin={admin} onCraft={H.craftItem} onBench={(list) => H.benchCraftAct('workshop', list)} onKnownCraft={(id, q) => H.knownCraftAct('workshop', id, q)} onStopCraft={H.endCraft} online={false} />; break

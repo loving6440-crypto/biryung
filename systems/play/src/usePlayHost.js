@@ -12,6 +12,7 @@ import { markLineSeen } from '@vault/game/npcLines.js'
 import { canAddInventory, claimPending, limitNewGains } from '@vault/game/inventoryCapacity.js'
 import { lostFindChance, LOST_FIND_ITEMS } from './lostFind.js'
 import * as Beasts from './beasts.js'
+import * as Fishing from './fishing.js' // V.01-57 낚시
 import { sfx as __sfx } from '@vault/game/sfx.js' // vD.06.1 [테마 관리]의 효과음 끄기가 실행 화면에도 닿게
 globalThis.BiryeongSfx = __sfx
 try { if (localStorage.getItem('biryeong-sfx') === 'off') __sfx.setMuted(true) } catch { /* 저장소 없음 */ } // vD.05 신수들의 터: 새끼 신수 기르기
@@ -1415,6 +1416,47 @@ const openTierNow = () => Math.max(1, Math.min(10, Number(globalThis.BiryeongQue
     persist()
     return { line: r.line, grew: r.grew || null, gain: r.gain || null, reward: r.reward || null }
   }
+  // V.01-57 낚시 — Fishing.jsx 가 부른다. 상태는 player.fishing(계정 기록과 함께 저장). 규칙은 fishing.js
+  const chapterDone = (n) => { try { return !!globalThis.BiryeongQuest?.state?.()?.chapters?.[n] } catch { return false } }
+  const fishAct = (kind, a = {}) => {
+    const cur = playerRef.current, now = Date.now()
+    if (!cur) return { error: '아직 준비 중이다.' }
+    if (battleRef.current) return { error: '전투 중에는 낚시를 할 수 없다.' }
+    const opt = { chapterDone, admin, stats: effectiveStats(cur) }
+    let r
+    if (kind === 'cast') r = Fishing.cast(cur, a.spot, { ...opt, dist: a.dist, bait: a.bait }, now)
+    else if (kind === 'miss') r = Fishing.miss(cur, a.how)
+    else if (kind === 'land') r = Fishing.land(cur, now)
+    else if (kind === 'lose') r = Fishing.lose(cur)
+    else if (kind === 'guard') r = Fishing.guard(cur, a.choice, now)
+    else if (kind === 'idle') r = Fishing.idleStart(cur, a.spot, { ...opt, minutes: a.minutes, bait: a.bait }, now)
+    else if (kind === 'idleCollect') r = Fishing.idleCollect(cur, now)
+    else if (kind === 'trap') r = Fishing.trapPlace(cur, a.spot, opt, now)
+    else if (kind === 'trapCollect') r = Fishing.trapCollect(cur, a.spot, now)
+    else if (kind === 'basket') {
+      r = Fishing.basketAct(cur, a.op, a.idxs ?? [])
+      if (!r.error && r.gain && Object.keys(r.gain).length && !canAddInventory(cur.inventory || {}, r.gain)) r = { error: '소지품이 가득 차서 손질한 것을 받을 수 없다.' }
+    } else if (kind === 'buy') {
+      const s = Fishing.SHOP.find((x) => x.id === a.id), n = Math.max(1, Math.min(50, Math.floor(a.n) || 1))
+      if (!s) r = { error: '파는 물건이 아니다.' }
+      else if (!admin && (cur.money || 0) < s.price * n) r = { error: '냥이 모자란다.' }
+      else if (!canAddInventory(cur.inventory || {}, { [s.id]: n })) r = { error: '소지품이 가득 찼다.' }
+      else r = { player: { ...cur, money: (cur.money || 0) - (admin ? 0 : s.price * n), inventory: { ...(cur.inventory || {}), [s.id]: ((cur.inventory || {})[s.id] || 0) + n } }, bought: n }
+    } else return { error: '모르는 동작이다.' }
+    if (r.error) return { error: r.error }
+    let next = r.player
+    if (r.gain && Object.keys(r.gain).length) { const inv = { ...(next.inventory || {}) }; for (const [id, n] of Object.entries(r.gain)) if (itemOf(id)) inv[id] = (inv[id] || 0) + n; next = { ...next, inventory: inv } }
+    const lv0 = Fishing.levelOf(Fishing.stateOf(cur).xp), lv1 = Fishing.levelOf(Fishing.stateOf(next).xp)
+    commit(next)
+    if (kind === 'land' && r.got) { addLog(`[낚시] ${r.got.name}${r.got.cm ? ` ${r.got.cm}cm` : ''}을(를) 낚았다.${r.newRec && !r.first ? ' (새 기록!)' : ''}`); bridge.quest('fish', r.got.f || r.got.name) }
+    if (r.got && Array.isArray(r.got) && r.got.length) addLog(`[낚시] 거둔 것: ${r.got.map((c) => c.name).join(', ')}`)
+    if (r.money) addLog(`[낚시] 어망의 것을 팔아 ${r.money}냥을 받았다.`)
+    if (r.gain && Object.keys(r.gain).length) addLog(`[낚시] 손질해서 얻은 것: ${Object.entries(r.gain).map(([id, n]) => `${itemOf(id)?.name ?? id} ×${n}`).join(', ')}`)
+    if (lv1 > lv0) { addLog(`[낚시] 낚시 숙련이 ${lv1}이(가) 되었다!`); notify(`낚시 숙련 ${lv1}`) }
+    if (r.fight) setTimeout(() => bridge.nav(`battle/${r.fight}`), 600)
+    persist()
+    return { ...r, player: undefined, lv: lv1 }
+  }
   bridge.api = player ? {
     upgradeStat, openInventory: () => setInvOpen(true), grant, spendMp, get player() { return playerRef.current }, statCost: (key) => (playerRef.current?.stats?.[key] ?? 1) * STAT_UPGRADE_COST_PER_POINT, statMax: admin ? 999 : STAT_MAX,
     save: persist, storyBattle, storyHelp, storySize, roomFight, adminEdit, psychicDefs: () => PSYCHICS.map(({ id, name, label, stolen, always }) => ({ id, name: name || label || id, stolen: !!stolen, always: !!always })), ailmentDefs: () => AILMENTS.map(({ id, name, hanja, max, minutes, heavy, effect }) => ({ id, name, hanja, max, minutes, heavy, effect })), enemyName: (id) => enemyById(id)?.name ?? id, effStats: () => effStats, giveAway,
@@ -1440,7 +1482,7 @@ const openTierNow = () => Math.max(1, Math.min(10, Number(globalThis.BiryeongQue
     itemName: (id) => itemOf(id)?.name ?? id, count: countOfId,
     // vD.03 벼룩시장: 물건 설명 · 소지품 칸 · 장착 중인 것
     itemInfo: (id) => { const it = itemOf(id); return it ? { id: it.id, name: it.name, kind: it.kind, desc: it.desc || '', effectText: it.effectText || '', price: it.price ?? null, story: !!(it.storyOnly || String(it.id).startsWith('st-') || (it.tags || []).includes('본편')) } : null },
-    beastView: () => Beasts.view(playerRef.current), beastAct, beastFoods: () => [...new Set([...Beasts.FOODS, ...Beasts.KIND_IDS.flatMap((k) => Beasts.KINDS[k].likes)])].filter((id) => countOfId(id) > 0).map((id) => ({ id, name: itemOf(id)?.name ?? id, n: countOfId(id) })),
+    beastView: () => Beasts.view(playerRef.current), beastAct, fishAct, fishChapterDone: chapterDone, fishAdmin: admin, fishStats: () => (playerRef.current ? effectiveStats(playerRef.current) : {}), beastFoods: () => [...new Set([...Beasts.FOODS, ...Beasts.KIND_IDS.flatMap((k) => Beasts.KINDS[k].likes)])].filter((id) => countOfId(id) > 0).map((id) => ({ id, name: itemOf(id)?.name ?? id, n: countOfId(id) })),
     weaponList, packWeapon, weaponPackLabel, weaponPackDetail, // V.01-43 강화한 무구 주고받기
     canAdd: (items) => canAddInventory(playerRef.current?.inventory || {}, items), equippedIds: () => Object.values(equipOf(playerRef.current) || {}).filter(Boolean), equippedBase: () => baseIdOf(equipOf(playerRef.current).weapon ?? '') || null,
     tutorialCount: () => Object.keys(playerRef.current?.tutorialDone ?? {}).length, // 본편: [전투 안내] 몇 단계까지 마쳤나

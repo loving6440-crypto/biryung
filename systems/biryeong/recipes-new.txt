@@ -113,3 +113,10 @@ W|1|alcohol-lamp|small-pot+soybean-oil+cloth-scrap
 W|1|crumpled-hanji|trash+water-moss
 W|1|nw-garden-compost|fine-woodchip*2+mugwort*2+lake-water
 W|2|nw-fine-compost|bone-fragment*3+nw-garden-compost
+W|1|nw-fish-trap|twine*4+fine-woodchip*2
+W|2|nw-rod-bluebamboo|fine-woodchip*3+twine*2+fern
+W|3|nw-rod-dragon|nw-rod-bluebamboo+imugi-scale+twine*3
+W|2|nw-bait-charm|seal-powder+nw-bait-worm*2|3
+K|1|nw-bait-paste|soybean*2+wheat-flour
+K|2|nw-grilled-fish|nw-fine-fish+soybean-oil
+K|2|nw-maeuntang|nw-fish-meat*2+nw-fish-bone+cabbage

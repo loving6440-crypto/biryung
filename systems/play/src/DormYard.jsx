@@ -1,6 +1,7 @@
 // 비령 V.01-22 생활관 앞마당 — 마당을 둘러보고 자리를 살핀다(본편 5장 · 7장에서 찾아간다).
 import { useEffect, useState } from 'react'
 import { YARD } from './storyPlaces.js'
+import Fishing from './Fishing.jsx' // V.01-57 연못 낚시
 
 export default function DormYard({ onVisit }) {
   const [spot, setSpot] = useState(null)
@@ -19,6 +20,7 @@ export default function DormYard({ onVisit }) {
         ))}
       </div>
       {cur && <div className="ink-panel mt-4 rounded-xl p-5"><p className="mb-2 text-[11px] tracking-widest text-gold">앞마당 · {cur.name}</p><p className="text-sm leading-relaxed text-paper/85">{cur.text}</p></div>}
+      {cur?.id === 'pond' && <Fishing spot="pond" />}
     </section>
   )
 }

@@ -71,8 +71,8 @@ function seeded(seed) { let s = (seed >>> 0) || 1; return () => { s = (s * 16645
 const hashStr = (t) => { let x = 2166136261; for (const c of String(t)) { x ^= c.charCodeAt(0); x = Math.imul(x, 16777619) } return x >>> 0 }
 
 function pickHunt(tier, rnd) {
-  const pool = BESTIARY_ENEMIES.filter((e) => e.tier === tier && !e.boss)
-  const any = pool.length ? pool : BESTIARY_ENEMIES.filter((e) => (e.tier ?? 1) <= tier && !e.boss)
+  const pool = BESTIARY_ENEMIES.filter((e) => e.tier === tier && !e.boss && !e.fishing)
+  const any = pool.length ? pool : BESTIARY_ENEMIES.filter((e) => (e.tier ?? 1) <= tier && !e.boss && !e.fishing)
   const e = any[Math.floor(rnd() * any.length)]
   return e ? { enemy: e.id, n: tier <= 3 ? 5 : 3 } : null
 }

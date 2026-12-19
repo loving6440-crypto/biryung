@@ -1087,3 +1087,47 @@ SOURCE_PATCHES.push({ file: 'ui/components/GameModal.jsx', edits: [
 SOURCE_PATCHES.push({ file: 'ui/components/BringPicker.jsx', edits: [
   ["        {slotMsg && <p role=", "        {(total > 0 || psySel.length > 0) && <div className=\"mt-2 flex gap-2\" data-bring-go-top><button type=\"button\" onClick={() => onConfirm(sel, psySel)} className=\"flex-1 rounded border border-gold bg-gold px-4 py-1.5 text-sm font-medium text-ink hover:brightness-110\">이대로 간다</button><span className=\"self-center text-[11px] text-paper/55\">아이템 {total} · 영능력 {psySel.length}</span></div>}\n        {slotMsg && <p role="],
 ] })
+// V.01-57 낚시 괴이 넷(물여우 · 수살귀의 손 · 물귀신 · 이무기): 낚시터에서 [끌어올린다]를 고르면 싸운다. 추가전투 목록에는 나오지 않는다(fishing: true).
+SOURCE_PATCHES.push({ file: 'game/bestiary.js', edits: [["  },\n]\n", `  },
+  // ───────── 낚시 괴이 (V.01-57) — 추가전투에는 나오지 않고, 낚시터에서 끌어올렸을 때만 싸운다 ─────────
+  {
+    id: 'fish-mulyeou', name: '물여우', tier: 2, rec: '6~8', role: '단독', difficulty: '보통', fishing: true,
+    partySize: 1, tags: ['낚시 괴이'],
+    blurb: '청화계곡 여울에 숨어 사는 작은 물짐승. 물가에 비친 그림자에 모래를 쏘아, 그림자를 맞은 사람을 앓게 한다.',
+    hp: 116, atk: 12, act: 10, spirit: 9,
+    special: { label: '그림자 쏘기', note: '물가에 비친 그림자에 모래를 쏜다. 막을 수 없다.', effect: { dmg: { add: 'spirit/2' } } },
+  },
+  {
+    id: 'fish-susalgwi', name: '수살귀의 손', tier: 4, rec: '15', role: '단독', difficulty: '보통', fishing: true,
+    partySize: 1, tags: ['낚시 괴이'],
+    blurb: '청화강에 빠져 죽은 이가 물 밖으로 내미는 손. 발목을 잡으면 놓지 않는다.',
+    hp: 214, atk: 25, act: 22, spirit: 18,
+    special: { label: '발목 잡기', note: '물 밑으로 끌어당긴다. 약해진 사람일수록 더 깊이 끌려간다.', effect: { dmg: { add: 'spirit/2' }, execute: true } },
+  },
+  {
+    id: 'fish-mulgwisin', name: '물귀신', tier: 6, rec: '29~30', role: '단독', difficulty: '보통', fishing: true,
+    partySize: 1, tags: ['낚시 괴이'],
+    blurb: '청화호수의 수면에 비친 얼굴. 보는 사람을 따라 웃다가, 어느 순간 먼저 웃기 시작한다.',
+    hp: 430, atk: 38, act: 33, spirit: 38,
+    special: { label: '수면의 웃음', note: '수면의 얼굴이 크게 웃는다. 그 웃음에 휩쓸리면 두 배로 다친다.', effect: { dmg: { mult: 2 }, blockable: true } },
+  },
+  {
+    id: 'fish-imugi', name: '이무기', tier: 9, rec: '50', role: '단독', difficulty: '어려움', fishing: true,
+    partySize: 1, tags: ['낚시 괴이'],
+    blurb: '폭포 아래 소에서 천 년을 기다린 이무기. 여의주를 얻지 못한 채 물 밖의 것을 노려본다.',
+    hp: 820, atk: 88, act: 58, spirit: 58,
+    special: { label: '소용돌이', note: '소를 휘저어 소용돌이를 일으킨다. 약해진 사람일수록 깊이 빨려 든다.', effect: { dmg: { add: 'spirit/2' }, execute: true } },
+  },
+]
+`]] })
+SOURCE_PATCHES.push({ file: 'ui/components/locations/Hike.jsx', edits: [["  const roster = BESTIARY_ENEMIES.filter((e) => e.tier === tier)", "  const roster = BESTIARY_ENEMIES.filter((e) => e.tier === tier && !e.fishing)"]] })
+// V.01-57 낚시터: 뒷산 오른길에 청화계곡(상류) · 폭포 아래 소를 더하고, 청화강 · 청화호수에 [낚싯대를 드리운다]
+SOURCE_PATCHES.push({ file: 'game/hike.js', edits: [
+  ["      {\n        id: 'river',\n        name: '청화강',\n", "      {\n        id: 'valley',\n        name: '청화계곡',\n        text: ['청화강 상류, 바위 사이로 물이 희게 부서지며 내려오는 계곡. 물이 차고 맑아 바닥의 조약돌까지 셀 수 있다. 여울목마다 버들치 떼가 은빛으로 뒤집힌다.', '가끔 물가에 비친 그림자에 무언가 모래를 쏘아 댄다는 이야기가 있다. 그림자를 물에 너무 오래 비추지 않는 편이 좋다.'],\n        choices: [{ id: 'fishing', name: '낚싯대를 드리운다', widget: 'fishing', fishSpot: 'valley' }],\n      },\n      {\n        id: 'river',\n        name: '청화강',\n        choices: [{ id: 'fishing', name: '낚싯대를 드리운다', widget: 'fishing', fishSpot: 'river' }],\n"],
+  ["        id: 'lake',\n        name: '청화호수',\n", "        id: 'lake',\n        name: '청화호수',\n        choices: [{ id: 'fishing', name: '낚싯대를 드리운다', widget: 'fishing', fishSpot: 'lake' }],\n"],
+  ["      {\n        id: 'campsite',", "      {\n        id: 'falls',\n        name: '폭포 아래 소',\n        text: ['오른길 끝, 금역 깊은 곳에서 떨어지는 폭포 아래의 깊은 소(沼). 물보라가 늘 안개처럼 피어오르고, 소의 가운데는 바닥이 보이지 않을 만큼 검푸르다.', '무엇이 천 년을 기다리고 있다는 소문이 있다. 본편 7장을 마친 학생들만 이곳까지 내려올 수 있다.'],\n        choices: [{ id: 'fishing', name: '낚싯대를 드리운다', widget: 'fishing', fishSpot: 'falls' }],\n      },\n      {\n        id: 'campsite',"],
+] })
+SOURCE_PATCHES.push({ file: 'ui/components/locations/Hike.jsx', edits: [
+  ["import BeastCare from '@story/BeastCare.jsx'", "import BeastCare from '@story/BeastCare.jsx'\nimport Fishing from '@story/Fishing.jsx'"],
+  ["    if (node.widget === 'beastCare') return <BeastCare />", "    if (node.widget === 'beastCare') return <BeastCare />\n    if (node.widget === 'fishing') return <Fishing spot={node.fishSpot} />"],
+] })
