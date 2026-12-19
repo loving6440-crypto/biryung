@@ -23,16 +23,35 @@ export const RODS = [
   { id: 'nw-rod-bluebamboo', name: '청죽 낚싯대', level: 2, limit: 2, save: 0, note: '호수까지 · 줄이 버티는 한계 +2' },
   { id: 'nw-rod-dragon', name: '용수염 낚싯대', level: 3, limit: 3, save: 1, note: '폭포까지 · 한계 +3 · 줄이 끊기기 직전 한 번 버틴다' },
 ]
+// V.01-60 미끼 — 낚시터마다 쓰는 미끼가 다섯 가지이고, 어종마다 무는 미끼가 하나 정해져 있다(fishData.js 의 b).
+//   그 미끼를 쓸 때만 그 어종이 문다. 부적 미끼는 전설 · 영물(귀함 일부)이 물고, 괴이가 걸릴 확률도 두 배.
 export const BAITS = [
-  { id: 'nw-bait-worm', name: '지렁이', note: '흔함 · 드묾이 잘 문다', test: (e, t) => t === 'c' || t === 'u' },
-  { id: 'nw-bait-paste', name: '떡밥', note: '붕어 · 잉어 무리', test: (e) => /붕어|잉어|납자루|떡/.test(FISH[e.f]?.name ?? '') },
-  { id: 'nw-bait-bug', name: '날벌레', note: '산천어 · 열목어 · 쏘가리 · 버들치 · 쉬리', test: (e) => /산천어|열목어|쏘가리|버들치|쉬리|모치|송어|꺽지/.test(FISH[e.f]?.name ?? '') },
-  { id: 'nw-bait-shrimp', name: '새우 미끼', note: '농어 · 메기 · 가물치 · 장어 같은 육식어', test: (e) => /농어|메기|가물치|장어|강준치|끄리|쏘가리|숭어/.test(FISH[e.f]?.name ?? '') },
-  { id: 'nw-bait-charm', name: '부적 미끼', note: '전설 · 괴이 확률 2배', test: (e, t) => t === 'l' },
+  { key: 'worm', id: 'nw-bait-worm', name: '지렁이', note: '바닥을 뒤지는 미꾸리 · 메기 · 자라 · 가재 무리' },
+  { key: 'paste', id: 'nw-bait-paste', name: '떡밥', note: '붕어 · 잉어 · 누치 같은 무리 지어 먹는 물고기' },
+  { key: 'rice', id: 'nw-bait-rice', name: '밥알', note: '송사리 · 피라미 · 금붕어 같은 작은 물고기' },
+  { key: 'bug', id: 'nw-bait-bug', name: '날벌레', note: '물 위로 뛰어올라 먹는 물고기 · 버들치 · 산천어' },
+  { key: 'larva', id: 'nw-bait-larva', name: '물벌레', note: '돌 틈 · 바닥에 붙어 사는 종개 · 퉁가리 · 가재' },
+  { key: 'moss', id: 'water-moss', name: '물이끼', note: '이끼를 뜯어 먹는 맑은 물 물고기' },
+  { key: 'shrimp', id: 'nw-bait-shrimp', name: '새우 미끼', note: '동자개 · 망둑 · 짠물 물고기' },
+  { key: 'minnow', id: 'nw-bait-minnow', name: '생미끼', note: '작은 물고기를 잡아먹는 쏘가리 · 메기 · 농어 · 장어' },
+  { key: 'clam', id: 'nw-bait-clam', name: '조개살', note: '게 · 가자미 · 조개 무리 · 바닥 짠물 물고기' },
+  { key: 'incense', id: 'nw-bait-incense', name: '향 미끼', note: '영기를 먹고 사는 폭포 아래의 물고기' },
+  { key: 'charm', id: 'nw-bait-charm', name: '부적 미끼', note: '전설 · 영물. 괴이가 걸릴 확률 두 배' },
 ]
+export const BAIT = Object.fromEntries(BAITS.map((b) => [b.key, b]))
+export const baitById = (id) => BAITS.find((b) => b.id === id) ?? null
+export const SPOT_BAITS = { pond: ['worm', 'paste', 'rice', 'bug', 'charm'], valley: ['worm', 'bug', 'larva', 'moss', 'charm'], river: ['worm', 'paste', 'shrimp', 'minnow', 'charm'], lake: ['paste', 'shrimp', 'minnow', 'clam', 'charm'], falls: ['bug', 'larva', 'minnow', 'incense', 'charm'] }
+export const baitsOf = (spot) => (SPOT_BAITS[spot] ?? []).map((k) => BAIT[k])
+const baitOkAt = (spot, id) => baitsOf(spot).some((b) => b.id === id)
+const baitErr = (spot) => `${SPOTS[spot].name}에서 쓰는 미끼가 아니다. (${baitsOf(spot).map((b) => b.name).join(' · ')})`
 export const SHOP = [
   { id: 'nw-bait-worm', price: 3, n: 1 },
   { id: 'nw-bait-bug', price: 6, n: 1 },
+  { id: 'nw-bait-larva', price: 5, n: 1 },
+  { id: 'water-moss', price: 4, n: 1 },
+  { id: 'nw-bait-shrimp', price: 8, n: 1 },
+  { id: 'nw-bait-clam', price: 8, n: 1 },
+  { id: 'nw-bait-minnow', price: 10, n: 1 },
   { id: 'nw-rod-bamboo', price: 50, n: 1 },
 ]
 export const TRAP_ITEM = 'nw-fish-trap'
@@ -119,27 +138,25 @@ const TIER_W = { near: { c: 68, u: 20, r: 3, l: 0.2, j: 8.8 }, mid: { c: 58, u: 
 const pickW = (pairs, rng) => { const tot = pairs.reduce((a, [, w]) => a + w, 0); if (tot <= 0) return null; let x = rng() * tot; for (const [k, w] of pairs) { x -= w; if (x <= 0) return k } return pairs[pairs.length - 1][0] }
 /** 한 번 걸리는 것. 괴이는 따로 굴린다(손낚시만). */
 export function rollCatch(spot, t, { dist = 'mid', bait = null, idle = false, imugiBoost = false } = {}, rng = Math.random) {
-  const list = SPOT_FISH[spot]
+  const list = SPOT_FISH[spot], key = baitById(bait)?.key ?? null
   const w = { ...TIER_W[dist] ?? TIER_W.mid }
+  if (key === 'charm') { w.j = 6; w.l = 0.2 } // 부적 미끼는 영물 · 전설만 물어서 빈 바늘(잡동사니)이 너무 잦지 않게
   if (idle) { w.l = 0; w.r /= 2 }
-  if (bait === 'nw-bait-charm') w.l *= 2
-  const order = ['l', 'r', 'u', 'c']
-  let tier = pickW(Object.entries(w), rng)
-  if (tier === 'j') { const j = list.j[Math.floor(rng() * list.j.length)]; return { kind: 'junk', tier: 'j', name: j.n, use: j.use } }
-  const B = BAITS.find((b) => b.id === bait)
-  for (let i = order.indexOf(tier); i < order.length; i++) {
-    const tt = order[i]
-    const cand = list[tt].filter((e) => timeOk(e.t, t)).map((e) => [e, (/극히/.test(e.t) ? 0.2 : 1) * (B && B.test(e, tt) ? 2 : 1) * (imugiBoost && FISH[e.f]?.name === '이무기 새끼' ? 3 : 1)])
-    if (!cand.length) continue
-    const e = pickW(cand, rng)
-    const range = sizeRange(e, tt)
-    const bias = dist === 'far' ? 0.15 : dist === 'near' ? -0.1 : 0
-    const r = Math.max(0, Math.min(1, rng() * (1 - Math.abs(bias)) + Math.max(0, bias)))
-    const cm = Math.round((range[0] + (range[1] - range[0]) * r) * 10) / 10
-    return { kind: 'fish', tier: tt, f: e.f, name: FISH[e.f].name, v: FISH[e.f].v, time: e.t, note: e.note ?? '', cm, range, temper: tt === 'l' ? 'legend' : temperOf(e.f) }
+  const junk = () => { const j = list.j[Math.floor(rng() * list.j.length)]; return { kind: 'junk', tier: 'j', name: j.n, use: j.use } }
+  // 이 미끼를 무는 어종 중 지금 나올 수 있는 것만. 물 어종이 있는 등급끼리만 비율을 나눈다.
+  const cands = {}
+  for (const tt of ['c', 'u', 'r', 'l']) {
+    const c = list[tt].filter((e) => (!key || e.b === key) && timeOk(e.t, t)).map((e) => [e, (/극히/.test(e.t) ? 0.2 : 1) * (imugiBoost && FISH[e.f]?.name === '이무기 새끼' ? 3 : 1)])
+    if (c.length && w[tt] > 0) cands[tt] = c
   }
-  const j = list.j[Math.floor(rng() * list.j.length)]
-  return { kind: 'junk', tier: 'j', name: j.n, use: j.use }
+  const tier = pickW([...Object.keys(cands).map((tt) => [tt, w[tt]]), ['j', w.j]], rng)
+  if (tier === 'j' || !cands[tier]) return junk()
+  const tt = tier, e = pickW(cands[tt], rng)
+  const range = sizeRange(e, tt)
+  const bias = dist === 'far' ? 0.15 : dist === 'near' ? -0.1 : 0
+  const r = Math.max(0, Math.min(1, rng() * (1 - Math.abs(bias)) + Math.max(0, bias)))
+  const cm = Math.round((range[0] + (range[1] - range[0]) * r) * 10) / 10
+  return { kind: 'fish', tier: tt, f: e.f, name: FISH[e.f].name, v: FISH[e.f].v, time: e.t, note: e.note ?? '', cm, range, temper: tt === 'l' ? 'legend' : temperOf(e.f) }
 }
 
 /** 줄다리기에서 물고기가 할 움직임 순서. 전설은 어종마다 정해진 6수가 되풀이된다(외울 수 있다). */
@@ -218,6 +235,8 @@ export function cleanOf(c, rng = Math.random) {
   if (c.t === 'l') return null
   const n = FISH[c.f]?.name ?? ''
   if (/새우|가재|새뱅이/.test(n)) return { 'nw-bait-shrimp': 2 }
+  if (/조개|재첩|대합|우렁|다슬기/.test(n)) return { 'nw-bait-clam': 2 }
+  if (c.t === 'c' && /미끼/.test(SPOT_FISH[c.s]?.c?.find((e) => e.f === c.f)?.note ?? '')) return { 'nw-bait-minnow': 2 }
   const out = { [c.t === 'r' ? 'nw-fine-fish' : 'nw-fish-meat']: 1 }
   if (c.t === 'r' || rng() < 0.3) out['nw-fish-bone'] = 1
   return out
@@ -254,6 +273,7 @@ export function cast(p, spot, { dist = 'mid', bait, stats, chapterDone, admin = 
   if (!rod) return { error: '낚싯대가 없다. 낚시꾼의 좌판에서 대나무 낚싯대를 살 수 있다.' }
   if (rod.level < s.rod) return { error: `${s.name}에서는 ${RODS[s.rod - 1].name} 이상이 있어야 한다.` }
   if (!bait || !(inv[bait] > 0)) return { error: '미끼가 없다.' }
+  if (!baitOkAt(spot, bait)) return { error: baitErr(spot) }
   const f = stateOf(p), lv = levelOf(f.xp)
   if (dist === 'far' && !unlocksOf(lv).far) return { error: '멀리 던지기는 낚시 숙련 5부터다.' }
   if ((f.basket?.length ?? 0) >= BASKET_MAX) return { error: `어망이 가득 찼다(${BASKET_MAX}). 팔거나 손질하거나 놓아주자.` }
@@ -322,6 +342,7 @@ export function idleStart(p, spot, { minutes, bait, chapterDone, admin = false }
   const ch = IDLE_CHOICES.find((x) => x.min === minutes)
   if (!ch) return { error: '걸어 둘 시간을 고르자.' }
   if (ch.lv > levelOf(f.xp)) return { error: `2시간 걸어 두기는 낚시 숙련 ${ch.lv}부터다.` }
+  if (bait && !baitOkAt(spot, bait)) return { error: baitErr(spot) }
   if (!bait || (inv[bait] || 0) < ch.n) return { error: `미끼가 ${ch.n}개 있어야 한다.` }
   return { player: { ...withF(p, { idle: { spot, until: now + ch.min * 60000, n: ch.n, bait, min: ch.min } }), inventory: take(inv, bait, ch.n) } }
 }
@@ -398,12 +419,28 @@ export function basketAct(p, kind, idxs, rng = Math.random) {
   return { player: { ...withF(p, { basket, dex, released: (f.released || 0) + released }), money: (p.money || 0) + money }, money, gain, released, skipped }
 }
 
-/** 어보: 낚시터별 어종과 내 기록 */
+/** 어종 표의 「시간」 칸을 날씨 조건과 등장 시간대로 나눈다. 날씨 조건이 없으면 '' */
+const SLOT_HOURS = { 새벽: '새벽(3~6시)', 아침: '아침(6~11시)', 점심: '점심(11~17시)', 저녁: '저녁(17~20시)', 밤: '밤(20~6시)', 낮: '낮(6~17시)' }
+export function condOf(text = '') {
+  let s = String(text).replace(/\(극히 드묾\)/, '').trim(), weather = ''
+  const W = [[/비 오는 |비 내리는 /, '비'], [/비 갠 |비 온 /, '비 갠 뒤'], [/흐린 /, '흐림'], [/안개 낀 /, '안개'], [/천둥 치는 /, '천둥']]
+  for (const [rx, w] of W) if (rx.test(s + ' ')) { weather = w; s = (s + ' ').replace(rx, '').trim() }
+  s = s.replace(/^(날|뒤)$/, '').trim()
+  if (!s || s === '언제나') return { weather, time: '언제나' }
+  if (/3시 10분/.test(s)) return { weather, time: s }
+  const time = s.replace(/새벽|아침|점심|저녁|낮|밤/, (m) => SLOT_HOURS[m] ?? m)
+  return { weather, time }
+}
+const SPOTS_OF = {}
+for (const sp of Object.keys(SPOT_FISH)) for (const t of ['c', 'u', 'r', 'l']) for (const e of SPOT_FISH[sp][t]) { (SPOTS_OF[e.f] ??= []); if (!SPOTS_OF[e.f].includes(sp)) SPOTS_OF[e.f].push(sp) }
+export const spotsOfFish = (f) => (SPOTS_OF[f] ?? []).map((sp) => SPOTS[sp].name)
+
+/** 어보: 낚시터별 어종과 내 기록. 못 낚은 어종도 낚을 수 있는 터 · 미끼 · 날씨 조건 · 등장 시간대는 보인다. */
 export function dexView(p) {
   const f = stateOf(p), dex = f.dex ?? {}
   return SPOT_IDS.map((sp) => ({
-    spot: sp, name: SPOTS[sp].name,
-    tiers: ['c', 'u', 'r', 'l'].map((t) => ({ t, list: SPOT_FISH[sp][t].map((e) => ({ f: e.f, name: FISH[e.f].name, v: FISH[e.f].v, time: e.t, note: e.note ?? '', rec: dex[e.f] ?? null, stars: starsOf(e.f, dex[e.f]) })) })),
+    spot: sp, name: SPOTS[sp].name, baits: baitsOf(sp).map((b) => b.name),
+    tiers: ['c', 'u', 'r', 'l'].map((t) => ({ t, list: SPOT_FISH[sp][t].map((e) => ({ f: e.f, name: FISH[e.f].name, v: FISH[e.f].v, time: e.t, ...condOf(e.t), bait: BAIT[e.b]?.name ?? '', where: spotsOfFish(e.f), note: e.note ?? '', rec: dex[e.f] ?? null, stars: starsOf(e.f, dex[e.f]) })) })),
     junk: SPOT_FISH[sp].j.map((j) => ({ name: j.n, n: f.junk?.[j.n] || 0 })),
   }))
 }

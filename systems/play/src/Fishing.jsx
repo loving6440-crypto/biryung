@@ -64,7 +64,7 @@ export default function Fishing({ spot }) {
 function FishTab({ spot, p, lv, act, refresh }) {
   const f = F.stateOf(p), inv = p.inventory ?? {}
   const rod = F.bestRod(inv)
-  const baits = F.BAITS.filter((b) => (inv[b.id] || 0) > 0)
+  const baits = F.baitsOf(spot).filter((b) => (inv[b.id] || 0) > 0) // V.01-60 이 낚시터에서 쓰는 미끼만
   const [bait, setBait] = useState(baits[0]?.id ?? '')
   const [dist, setDist] = useState('mid')
   const [stage, setStage] = useState(f.pending && f.pending.spot === spot ? 'resume' : 'ready')
@@ -92,8 +92,9 @@ function FishTab({ spot, p, lv, act, refresh }) {
             {baits.length ? baits.map((b) => (
               <button key={b.id} type="button" onClick={() => setBait(b.id)} aria-pressed={bait === b.id} title={b.note}
                 className={`flex items-center gap-1 rounded-lg px-2 py-1 ${bait === b.id ? 'bg-gold-fill/30' : 'bg-edge/10'}`}><ItemIcon id={b.id} size={20} />{b.name} ×{inv[b.id]}</button>
-            )) : <span className="text-paper/60">미끼가 없다(좌판 · 조리실 · 공작소)</span>}
+            )) : <span className="text-paper/60">이곳에서 쓰는 미끼가 없다(좌판 · 조리실 · 공작소)</span>}
           </div>
+          <p className="text-[11px] text-paper/55" data-fish-baits>이곳의 미끼: {F.baitsOf(spot).map((b) => `${b.name} ${inv[b.id] || 0}`).join(' · ')} — 어종마다 무는 미끼가 하나씩 정해져 있다(어보에서 확인).</p>
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className="text-paper/60">거리</span>
             {[['near', '가까이'], ['mid', '가운데'], ['far', '멀리']].map(([id, l]) => (
@@ -223,7 +224,7 @@ function ResultCard({ r, onOk }) {
 
 function IdlePanel({ spot, p, lv, act }) {
   const f = F.stateOf(p), inv = p.inventory ?? {}, now = Date.now()
-  const [bait, setBait] = useState(F.BAITS.find((b) => (inv[b.id] || 0) > 0)?.id ?? '')
+  const [bait, setBait] = useState(F.baitsOf(spot).find((b) => (inv[b.id] || 0) > 0)?.id ?? '')
   const id = f.idle
   return (
     <div className="space-y-2 border-t border-edge/15 pt-3" data-fish-idle>
@@ -234,7 +235,7 @@ function IdlePanel({ spot, p, lv, act }) {
       ) : (
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <select value={bait} onChange={(e) => setBait(e.target.value)} className="rounded bg-edge/10 px-2 py-1 text-paper">
-            {F.BAITS.filter((b) => (inv[b.id] || 0) > 0).map((b) => <option key={b.id} value={b.id}>{b.name} ×{inv[b.id]}</option>)}
+            {F.baitsOf(spot).filter((b) => (inv[b.id] || 0) > 0).map((b) => <option key={b.id} value={b.id}>{b.name} ×{inv[b.id]}</option>)}
           </select>
           {F.IDLE_CHOICES.map((c) => <Btn key={c.min} ghost disabled={c.lv > lv || (inv[bait] || 0) < c.n} on={() => act('idle', { spot, minutes: c.min, bait })}>{c.min >= 60 ? `${c.min / 60}시간` : `${c.min}분`} · 미끼 {c.n}{c.lv > lv ? ` (숙련 ${c.lv})` : ''}</Btn>)}
         </div>
@@ -295,15 +296,16 @@ function DexTab({ p, first }) {
   return (
     <div className="space-y-3" data-fish-dex>
       <div className="flex flex-wrap gap-1.5">{view.map((v) => <button key={v.spot} type="button" onClick={() => setSp(v.spot)} className={v.spot === cur.spot ? 'flat-btn' : 'flat-btn-ghost'}>{v.name}</button>)}</div>
-      <p className="text-[11px] text-paper/50">★ 낚음 · ★★ 대물(그 어종 크기 위쪽 10%) · ★★★ 열 마리(전설은 놓아주기). 못 낚은 어종은 이름만 보인다. 업적 / 도감의 [물고기] 칸에서도 볼 수 있다.</p>
+      <p className="text-[11px] text-paper/50">★ 낚음 · ★★ 대물(그 어종 크기 위쪽 10%) · ★★★ 열 마리(전설은 놓아주기). 못 낚은 어종은 이름 대신 미끼 · 날씨 · 시간대만 보인다. 업적 / 도감의 [물고기] 칸에서도 볼 수 있다.</p>
+      <p className="text-[11px] text-paper/60">{cur.name}의 미끼: {cur.baits.join(' · ')}</p>
       {cur.tiers.map(({ t, list }) => (
         <div key={t}>
           <p className={`text-xs ${TIER_CLS[t]}`}>{F.TIER_NAME[t]} ({list.filter((x) => x.rec).length}/{list.length})</p>
           <ul className="mt-1 grid gap-1 sm:grid-cols-2">
             {list.map((x) => (
               <li key={x.f} className="flex items-center justify-between rounded bg-edge/[0.06] px-2 py-1 text-[11px]" title={x.rec ? x.note : ''}>
-                <span className={x.rec ? 'text-paper' : 'text-paper/45'}>{x.name}{x.v ? ' ✦' : ''}</span>
-                <span className="text-paper/55">{x.rec ? `${F.starText(x.stars)} · 최대 ${x.rec.best}cm · ${x.rec.n}마리` : x.time}</span>
+                <span className={x.rec ? 'text-paper' : 'text-paper/45'}>{x.rec ? `${x.name}${x.v ? ' ✦' : ''}` : '???'}</span>
+                <span className="text-right text-paper/55">{x.rec ? `${F.starText(x.stars)} · 최대 ${x.rec.best}cm · ${x.rec.n}마리 · ` : ''}{x.bait} · {x.weather ? `${x.weather} · ` : ''}{x.time}</span>
               </li>
             ))}
           </ul>

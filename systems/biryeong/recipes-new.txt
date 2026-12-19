@@ -120,3 +120,5 @@ W|2|nw-bait-charm|seal-powder+nw-bait-worm*2|3
 K|1|nw-bait-paste|soybean*2+wheat-flour
 K|2|nw-grilled-fish|nw-fine-fish+soybean-oil
 K|2|nw-maeuntang|nw-fish-meat*2+nw-fish-bone+cabbage
+K|1|nw-bait-rice|rice|3
+W|2|nw-bait-incense|mugwort-incense+nw-bait-worm*2|3

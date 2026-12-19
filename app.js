@@ -1184,7 +1184,7 @@
     if (!d) { body.append(emptyBox('魚', '물고기 도감을 불러오는 중이다.', '잠시 뒤 다시 열어 줘.')); return; }
     const all = dexAll();
     body.append(h('p', 'panel-label codex-group', `물고기 · 낚아 본 것 ${d.count.caught} / ${d.count.total}`));
-    body.append(h('p', 'dex-hint', '★ 낚음 · ★★ 대물(그 어종 크기 위쪽 10%) · ★★★ 열 마리(전설은 놓아주기). 못 낚은 어종은 이름과 나오는 때만 보인다. 물고기는 소지품에 들어가지 않고 어망 · 이 도감에 남는다(잉어만 소지품으로 들어간다).'));
+    body.append(h('p', 'dex-hint', '★ 낚음 · ★★ 대물(그 어종 크기 위쪽 10%) · ★★★ 열 마리(전설은 놓아주기). 못 낚은 어종은 낚을 수 있는 터 · 미끼 · 날씨 조건 · 등장 시간대만 보인다. 물고기는 소지품에 들어가지 않고 어망 · 이 도감에 남는다(잉어만 소지품으로 들어간다).'));
     const ids = d.spots.map((v) => v.spot), f = ids.includes(save.dexFishSpot) ? save.dexFishSpot : ids[0];
     const chips = h('div', 'dex-chips');
     d.spots.forEach((v) => {
@@ -1193,14 +1193,16 @@
     });
     body.append(chips);
     const cur = d.spots.find((v) => v.spot === f);
+    body.append(h('p', 'dex-hint', `${cur.name}의 미끼 — ${cur.baits.join(' · ')}`));
     cur.tiers.forEach(({ t, list }) => {
       body.append(h('p', `panel-label codex-group fish-tier-${t}`, `${d.tiers[t]} · ${list.filter((x) => x.rec).length} / ${list.length}`));
       const grid = h('div', 'dex-list');
       list.forEach((x) => {
         const k = all || !!x.rec, card = h('div', `dex-card${k ? ' is-got' : ''} is-fish`);
         card.dataset.dexFish = x.f; card.dataset.known = x.rec ? '1' : '0';
-        const head = h('div', 'dex-head'); head.append(h('span', `dex-icon is-fish fish-tier-${t}`, '魚'), h('strong', '', `${x.name}${x.v ? ' ✦' : ''}`), h('small', '', x.rec ? d.stars(x.stars) : d.tiers[t]));
-        card.append(head, dexLine('나오는 때', x.time));
+        const head = h('div', 'dex-head'); head.append(h('span', `dex-icon is-fish fish-tier-${t}`, k ? '魚' : '?'), h('strong', '', k ? `${x.name}${x.v ? ' ✦' : ''}` : Q), h('small', '', x.rec ? d.stars(x.stars) : ''));
+        // V.01-60 못 낚은 어종: 낚을 수 있는 터 · 미끼 · 날씨 조건(없으면 공란) · 등장 시간대만
+        card.append(head, dexLine('낚을 수 있는 터', x.where.join(' · ')), dexLine('미끼', x.bait), dexLine('날씨 조건', x.weather || ''), dexLine('등장 시간대', x.time));
         if (k) {
           if (x.note) card.append(h('p', 'dex-note', x.note));
           if (x.rec) card.append(dexLine('내 기록', `${x.rec.n}마리 · 가장 큰 것 ${x.rec.best}cm${x.rec.rel ? ` · 놓아준 것 ${x.rec.rel}` : ''}`));
