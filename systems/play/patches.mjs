@@ -1071,3 +1071,19 @@ SOURCE_PATCHES.push({ file: 'ui/components/locations/Battle.jsx', edits: [
 SOURCE_PATCHES.push({ file: 'ui/components/locations/Battle.jsx', edits: [
   ["    const r = applyItemToBattle(cur, itemFx.effect, { name: itemFx.name })\n    setB(r.state)\n    if (r.events.length) push(r.events)\n", "    const r = applyItemToBattle(cur, itemFx.effect, { name: itemFx.name })\n    setB(r.state)\n    if (r.events.length) push(r.events)\n    if (r.state.over) finish(r.state) // V.01-53 혼자 쓴 고독\n"],
 ] })
+// V.01-54 육조가 전부 만렙(40)이어도 점복학(운세) 수업은 하루 한 번 마칠 수 있어야 한다.
+//   예전엔 올릴 스탯을 못 골라 「보너스 고르기」가 영영 남아 다음 날 수업이 새로 열리지 않았다(일·주간 수업 횟수가 막힘).
+SOURCE_PATCHES.push({ file: 'game/progress.js', edits: [
+  ["/** 오늘 기준의 수업 상태.", "/** V.01-54 올릴 수 있는 육조가 하나도 없으면 운세 보너스는 고를 것이 없다 → 남아 있어도 없는 셈 */\nconst fortunePending = (player, st) => !!st?.pendingStat && STAT_KEYS.some((k) => (player.stats?.[k] ?? 0) < STAT_MAX)\n\n/** 오늘 기준의 수업 상태."],
+  ["  if (st.day !== today && !st.waitUntil && !st.pendingStat) {\n    return", "  if (st.day !== today && !st.waitUntil && !fortunePending(player, st)) {\n    return"],
+  ["    } else if (st.day !== today && !st.waitUntil && !st.pendingStat) {", "    } else if (st.day !== today && !st.waitUntil && !fortunePending(p, st)) {"],
+  ["      player: bumpDaily(bumpWeekly(setLesson(player, courseId, { ...st, done: true, waitUntil: null, pendingStat: true }), 'lesson', 1, now), 'lesson', 1, now),\n      logs: [`${name}: 운세를 뽑았다. 올릴 스탯을 하나 고를 수 있다.`],",
+   "      player: bumpDaily(bumpWeekly(setLesson(player, courseId, { ...st, done: true, waitUntil: null, pendingStat: fortunePending(player, { pendingStat: true }) }), 'lesson', 1, now), 'lesson', 1, now),\n      logs: [fortunePending(player, { pendingStat: true }) ? `${name}: 운세를 뽑았다. 올릴 스탯을 하나 고를 수 있다.` : `${name}: 운세를 뽑았다. 육조가 모두 최대라 올릴 스탯은 없지만 수업은 마쳤다.`],"],
+] })
+SOURCE_PATCHES.push({ file: 'ui/components/GameModal.jsx', edits: [
+  ["        {lesson.pendingStat && (", "        {lesson.pendingStat && STAT_KEYS.some((k) => ((player?.stats ?? stats)[k] ?? 0) < STAT_MAX) && ( /* V.01-54 올릴 것이 없으면 숨김 */"],
+] })
+// V.01-54 보스 전투 슬롯을 담은 뒤 긴 목록을 내려가지 않고 바로 출발: 슬롯 아래에도 [이대로 간다]
+SOURCE_PATCHES.push({ file: 'ui/components/BringPicker.jsx', edits: [
+  ["        {slotMsg && <p role=", "        {(total > 0 || psySel.length > 0) && <div className=\"mt-2 flex gap-2\" data-bring-go-top><button type=\"button\" onClick={() => onConfirm(sel, psySel)} className=\"flex-1 rounded border border-gold bg-gold px-4 py-1.5 text-sm font-medium text-ink hover:brightness-110\">이대로 간다</button><span className=\"self-center text-[11px] text-paper/55\">아이템 {total} · 영능력 {psySel.length}</span></div>}\n        {slotMsg && <p role="],
+] })
