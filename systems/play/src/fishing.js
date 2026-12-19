@@ -225,9 +225,12 @@ export function cleanOf(c, rng = Math.random) {
 
 // ── 상태 바꾸기 ──
 const withF = (p, f) => ({ ...p, fishing: { ...stateOf(p), ...f } })
+// V.01-59 물고기는 소지품(아이템)이 아니라 어망 · 어보에만 남는다. 원래 아이템인 잉어만 소지품으로 들어간다.
+export const ITEM_FISH = { f167: 'carp' }
 function record(p, c, spot, now) {
-  const f = stateOf(p)
-  const basket = [...(f.basket ?? []), { f: c.f, name: c.name, t: c.tier, s: spot, cm: c.cm ?? 0, at: now }]
+  const f = stateOf(p), asItem = c.kind === 'fish' && ITEM_FISH[c.f]
+  if (asItem) { c.item = asItem; p = { ...p, inventory: { ...(p.inventory ?? {}), [asItem]: ((p.inventory ?? {})[asItem] || 0) + 1 } } }
+  const basket = asItem ? [...(f.basket ?? [])] : [...(f.basket ?? []), { f: c.f, name: c.name, t: c.tier, s: spot, cm: c.cm ?? 0, at: now }]
   const dex = { ...(f.dex ?? {}) }
   let newRec = false, big = false
   if (c.kind === 'fish') {

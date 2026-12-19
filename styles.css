@@ -1026,3 +1026,8 @@ button,label,.panel-label,.codex-text strong{word-break:keep-all}
 
 /* V.01-12 서신 내용 칸 */
 .gift-note.letter-note { width: 100%; min-height: 8em; resize: vertical; font: inherit; line-height: 1.5; }
+
+/* V.01-59 물고기 도감 */
+.dex-icon.is-fish{display:inline-grid;place-items:center;width:28px;height:28px;font-family:serif;font-size:15px;color:#cfe3e0;border:1px solid #33475a;background:#0b1622}
+.dex-icon.fish-tier-u{color:#7dd3fc}.dex-icon.fish-tier-r{color:#d4b078}.dex-icon.fish-tier-l{color:#e0707a}
+.panel-label.fish-tier-u{color:#7dd3fc}.panel-label.fish-tier-r{color:#d4b078}.panel-label.fish-tier-l{color:#e0707a}

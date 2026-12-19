@@ -9,6 +9,7 @@ import { createRoot } from 'react-dom/client'
 import App from './App.jsx'
 import { bridge } from './bridge.js'
 import { ALL_ROUTES } from './routes.js'
+import { dexView as fishDexView, dexCount as fishDexCount, TIER_NAME as FISH_TIER, starText as fishStars } from './fishing.js' // V.01-59 업적 / 도감 [물고기]
 
 let root = null
 let generation = 0
@@ -18,6 +19,7 @@ window.BiryeongPlay = {
   reload() { generation += 1; bridge.api = null; render() },
   show(path) { bridge.setRoute(path) },
   api: () => bridge.api,
+  fishDex: (p) => ({ spots: fishDexView(p || {}), count: fishDexCount(p || {}), tiers: FISH_TIER, stars: fishStars }),
   routes: ALL_ROUTES.map((r) => ({ path: r.path, label: r.label, group: r.group })),
 }
 window.dispatchEvent(new CustomEvent('biryeong:play-ready'))

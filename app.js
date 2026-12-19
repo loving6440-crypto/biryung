@@ -1177,6 +1177,43 @@
     const list2 = h('div', 'dex-list'); stolen.forEach((x) => draw(list2, x, '奪')); body.append(list2);
   }
 
+  // V.01-59 물고기 도감 — 물고기는 아이템이 아니라 따로 적힌다(낚시터별 · 흔함 · 드묾 · 귀함 · 전설). 기록은 player.fishing.dex
+  const fishDex = () => { try { return Play()?.fishDex?.(dexPlayer()) || null; } catch (_) { return null; } };
+  function renderDexFish(body) {
+    const d = fishDex();
+    if (!d) { body.append(emptyBox('魚', '물고기 도감을 불러오는 중이다.', '잠시 뒤 다시 열어 줘.')); return; }
+    const all = dexAll();
+    body.append(h('p', 'panel-label codex-group', `물고기 · 낚아 본 것 ${d.count.caught} / ${d.count.total}`));
+    body.append(h('p', 'dex-hint', '★ 낚음 · ★★ 대물(그 어종 크기 위쪽 10%) · ★★★ 열 마리(전설은 놓아주기). 못 낚은 어종은 이름과 나오는 때만 보인다. 물고기는 소지품에 들어가지 않고 어망 · 이 도감에 남는다(잉어만 소지품으로 들어간다).'));
+    const ids = d.spots.map((v) => v.spot), f = ids.includes(save.dexFishSpot) ? save.dexFishSpot : ids[0];
+    const chips = h('div', 'dex-chips');
+    d.spots.forEach((v) => {
+      const got = v.tiers.reduce((n, t) => n + t.list.filter((x) => x.rec).length, 0), tot = v.tiers.reduce((n, t) => n + t.list.length, 0);
+      chips.append(btn(`dex-chip${v.spot === f ? ' is-on' : ''}`, `${v.name} ${got}/${tot}`, () => { save.dexFishSpot = v.spot; persist(); renderCodex('fish'); }));
+    });
+    body.append(chips);
+    const cur = d.spots.find((v) => v.spot === f);
+    cur.tiers.forEach(({ t, list }) => {
+      body.append(h('p', `panel-label codex-group fish-tier-${t}`, `${d.tiers[t]} · ${list.filter((x) => x.rec).length} / ${list.length}`));
+      const grid = h('div', 'dex-list');
+      list.forEach((x) => {
+        const k = all || !!x.rec, card = h('div', `dex-card${k ? ' is-got' : ''} is-fish`);
+        card.dataset.dexFish = x.f; card.dataset.known = x.rec ? '1' : '0';
+        const head = h('div', 'dex-head'); head.append(h('span', `dex-icon is-fish fish-tier-${t}`, '魚'), h('strong', '', `${x.name}${x.v ? ' ✦' : ''}`), h('small', '', x.rec ? d.stars(x.stars) : d.tiers[t]));
+        card.append(head, dexLine('나오는 때', x.time));
+        if (k) {
+          if (x.note) card.append(h('p', 'dex-note', x.note));
+          if (x.rec) card.append(dexLine('내 기록', `${x.rec.n}마리 · 가장 큰 것 ${x.rec.best}cm${x.rec.rel ? ` · 놓아준 것 ${x.rec.rel}` : ''}`));
+        }
+        grid.append(card);
+      });
+      body.append(grid);
+    });
+    if (cur.junk?.length) {
+      body.append(h('p', 'panel-label codex-group', `잡동사니 · ${cur.junk.filter((j) => j.n || all).length} / ${cur.junk.length}`));
+      body.append(h('p', 'dex-note', cur.junk.map((j) => (j.n ? `${j.name} ×${j.n}` : all ? j.name : Q)).join(' · ')));
+    }
+  }
   function renderDexEnemies(body) {
     const p = dexPlayer();
     const met = CODEX.enemies.filter((e) => dexAll() || (p.seen?.[e.id] || 0) > 0); // 만나지 않은 적은 아예 보이지 않는다
@@ -1246,7 +1283,7 @@
   codexDialog.addEventListener('click', (e) => { if (e.target === codexDialog) codexDialog.close(); });
   function renderCodex(tab) {
     pullPlay(); checkAchievements();
-    const TABS = ['achievements', 'titles', 'items', 'psychics', 'enemies'];
+    const TABS = ['achievements', 'titles', 'items', 'fish', 'psychics', 'enemies'];
     const current = TABS.includes(tab) ? tab : 'achievements';
     codexTab = current;
     const panelBody = $('#codexBody'), panelTabs = $('#codexTabs');
@@ -1257,14 +1294,16 @@
       { id: 'achievements', label: `업적 ${Object.keys(save.achievements).length} / ${ACHIEVEMENTS.length}` },
       { id: 'titles', label: `칭호 ${ownedTitles().length} / ${TITLES.length}` },
       { id: 'items', label: `아이템 ${CODEX.items.filter((i) => dexAll() || p.codex?.items?.[i.id]).length} / ${CODEX.items.length}` },
+      { id: 'fish', label: `물고기 ${fishDex()?.count.caught ?? 0} / ${fishDex()?.count.total ?? 0}` }, // V.01-59
       { id: 'psychics', label: `영능력 ${CODEX.psychics.filter((x) => dexAll() || x.always || (p.psychics || []).includes(x.id)).length} / ${CODEX.psychics.length}` },
       { id: 'enemies', label: `적 ${CODEX.enemies.filter((e) => dexAll() || (p.seen?.[e.id] || 0) > 0).length}` },
     ], current, (id) => renderCodex(id));
-    if (Auth.isAdmin() && ['items', 'psychics', 'enemies'].includes(current)) {
+    if (Auth.isAdmin() && ['items', 'fish', 'psychics', 'enemies'].includes(current)) {
       const bar = h('div', 'dex-admin'); bar.append(btn('ghost-btn codex-use', dexAll() ? '관리자: 내 기록대로 보기' : '관리자: 모두 보기', () => { save.adminDexAll = !dexAll(); persist(); renderCodex(current); }));
       panelBody.append(bar);
     }
     if (current === 'items') { renderDexItems(panelBody); return; }
+    if (current === 'fish') { renderDexFish(panelBody); return; }
     if (current === 'psychics') { renderDexPsychics(panelBody); return; }
     if (current === 'enemies') { renderDexEnemies(panelBody); return; }
     const row = (got, name, text, side) => { const r = h('div', `codex-row${got ? ' is-got' : ''}`); const t = h('div', 'codex-text'); t.append(h('strong', '', name), h('p', '', text)); r.append(h('span', 'codex-mark', got ? '◆' : '◇'), t, side); return r; };

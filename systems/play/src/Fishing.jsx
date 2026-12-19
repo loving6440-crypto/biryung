@@ -211,7 +211,7 @@ function ResultCard({ r, onOk }) {
       {g ? (
         <>
           <p className={`font-serif text-xl ${TIER_CLS[g.tier] ?? ''}`}>{g.name}{g.v ? ' ✦' : ''}</p>
-          <p className="mt-1 text-xs text-paper/70">{F.TIER_NAME[g.tier]}{g.cm ? ` · ${g.cm}cm` : ''}{r.big ? ' · 대물!' : ''}{r.first ? ' · 어보에 새로 올랐다' : r.newRec ? ' · 새 기록!' : ''}</p>
+          <p className="mt-1 text-xs text-paper/70">{F.TIER_NAME[g.tier]}{g.cm ? ` · ${g.cm}cm` : ''}{r.big ? ' · 대물!' : ''}{r.first ? ' · 어보에 새로 올랐다' : r.newRec ? ' · 새 기록!' : ''}{g.item ? ' · 소지품으로 들어갔다' : ''}</p>
           {g.note && <p className="mt-1 text-xs text-paper/60">{g.note}</p>}
           <p className="mt-1 text-[11px] text-paper/50">어망에 넣었다. 어망에서 팔거나 손질하거나 놓아줄 수 있다.</p>
         </>
@@ -295,7 +295,7 @@ function DexTab({ p, first }) {
   return (
     <div className="space-y-3" data-fish-dex>
       <div className="flex flex-wrap gap-1.5">{view.map((v) => <button key={v.spot} type="button" onClick={() => setSp(v.spot)} className={v.spot === cur.spot ? 'flat-btn' : 'flat-btn-ghost'}>{v.name}</button>)}</div>
-      <p className="text-[11px] text-paper/50">★ 낚음 · ★★ 대물(그 어종 크기 위쪽 10%) · ★★★ 열 마리(전설은 놓아주기). 못 낚은 어종은 이름만 보인다.</p>
+      <p className="text-[11px] text-paper/50">★ 낚음 · ★★ 대물(그 어종 크기 위쪽 10%) · ★★★ 열 마리(전설은 놓아주기). 못 낚은 어종은 이름만 보인다. 업적 / 도감의 [물고기] 칸에서도 볼 수 있다.</p>
       {cur.tiers.map(({ t, list }) => (
         <div key={t}>
           <p className={`text-xs ${TIER_CLS[t]}`}>{F.TIER_NAME[t]} ({list.filter((x) => x.rec).length}/{list.length})</p>
