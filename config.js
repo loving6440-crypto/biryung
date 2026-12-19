@@ -25,4 +25,6 @@ window.BIRYEONG_PORTRAITS = {
   '서창현': { base: 'assets/portraits/seo-base.webp', sweat: 'assets/portraits/seo-sweat.webp', smile: 'assets/portraits/seo-smile.webp' },
   '연호수': { base: 'assets/portraits/yeon-base.webp', smile: 'assets/portraits/yeon-smile.webp', frown: 'assets/portraits/yeon-frown.webp' },
   '윤진서': { base: 'assets/portraits/yoon-base.webp', smile: 'assets/portraits/yoon-smile.webp', worried: 'assets/portraits/yoon-worried.webp', surprised: 'assets/portraits/yoon-surprised.webp', serious: 'assets/portraits/yoon-serious.webp' },
+  '제갈영': { base: 'assets/portraits/jegal-base.webp' }, // V.01-56 4장 첫 등장
+  '이솔아': { base: 'assets/portraits/sol-base.webp' },
 };
