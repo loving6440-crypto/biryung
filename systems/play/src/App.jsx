@@ -21,6 +21,7 @@ import Annex from '@vault/ui/components/locations/Annex.jsx'
 import Gym from '@vault/ui/components/locations/Gym.jsx'
 import Shrine from '@vault/ui/components/locations/Shrine.jsx'
 import Cafeteria from '@vault/ui/components/locations/Cafeteria.jsx'
+import Forecast from './Forecast.jsx' // V.01-58 급식실 일기예보
 import { BESTIARY_ENEMIES, enemyById, REC_STATS } from '@vault/game/battle.js'
 import { COURSES, TIER_HANJA } from '@vault/game/constants.js'
 import { COURSE_INFO } from '@vault/game/courseInfo.js'
@@ -143,7 +144,7 @@ export default function App() {
         else if (loc === 'infirmary') screen = <Infirmary view={act} player={player} onStartRest={H.beginRest} onStopRest={H.endRest} />
         else if (loc === 'dorm' && act === 'store') screen = <Store player={player} onBuy={H.buyItem} onSell={H.sellToStore} onBuyRecipe={H.buyRecipe} onMeet={H.meetNpc} onLineSeen={H.lineSeen} admin={admin} onGiveNpc={H.giveNpc} />
         else if (loc === 'dorm' && act === 'yard') screen = <DormYard onVisit={H.visitSpot} />
-        else if (loc === 'dorm' && act === 'cafeteria') screen = <Cafeteria online={!!globalThis.__BRY_CAFE?.online()} onSubmitted={() => {}} />
+        else if (loc === 'dorm' && act === 'cafeteria') screen = <><Forecast /><Cafeteria online={!!globalThis.__BRY_CAFE?.online()} onSubmitted={() => {}} /></>
         else if (loc === 'dorm') screen = <Dormitory view={act} control={effStats.control} spirit={player.spirit} training={player.training ?? null} sleeping={player.sleeping ?? null} onStartTraining={H.beginTraining} onStopTraining={H.endTraining} onStartSleep={H.beginSleep} onStopSleep={H.endSleep} />
         else screen = <p className="text-sm text-crimson">없는 곳: {route.path}</p>
         break

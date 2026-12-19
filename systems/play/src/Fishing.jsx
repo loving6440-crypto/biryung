@@ -38,7 +38,7 @@ export default function Fishing({ spot }) {
     <section aria-label={`${S?.name ?? ''} 낚시`} data-fishing={spot} className="mt-4 ink-panel rounded-xl p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="font-serif text-lg text-gold">{S?.name} · 낚시</p>
-        <p className="text-[11px] text-paper/60" data-fish-tide>오늘의 물때 · {tide.weather}{tide.afterRain ? '(비 갠 뒤)' : ''} · {tide.moon.label} · {tide.band}</p>
+        <p className="text-[11px] text-paper/60" data-fish-tide>지금 {tide.band} · {tide.weather}{tide.afterRain ? '(비 갠 뒤)' : ''} · 달 {tide.moon.label} · 일기예보는 급식실</p>
       </div>
       <div className="mt-2 flex items-center gap-2 text-[11px] text-paper/70" data-fish-level>
         <span className="shrink-0">낚시 숙련 {lv}</span>

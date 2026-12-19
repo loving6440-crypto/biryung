@@ -6,6 +6,7 @@
 //   · 어보: 어종마다 별 셋(★ 낚음 · ★★ 대물 · ★★★ 열 마리, 전설은 놓아주기), 낚시 숙련 1~20
 // 영력은 주지 않는다. 냥 · 재료 · 기록이 보상이다.
 import { FISH, SPOT_FISH } from './fishData.js'
+import { weatherAt, kst } from './weather.js' // V.01-58 시간대마다 이어지는 날씨
 
 export const SPOTS = {
   pond: { id: 'pond', name: '앞마당 연못', where: '생활관 앞마당', chapter: 0, rod: 1, guard: { name: '두꺼비 신령', enemy: null, release: '하루 동안 미끼가 10% 확률로 남는다.', pull: '두꺼비 신령이 느릿하게 눈을 끔뻑이더니 연못 아래로 돌아간다. 「나는 싸우지 않는다, 아해야.」' } },
@@ -41,28 +42,18 @@ export const IDLE_CHOICES = [{ min: 30, n: 3, lv: 1 }, { min: 60, n: 6, lv: 1 },
 
 // ── 시간 · 날씨 · 달 ──
 const pad = (n) => String(n).padStart(2, '0')
-export const dayKey = (now = Date.now()) => { const d = new Date(now); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` }
+export const dayKey = (now = Date.now()) => { const d = kst(now); return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}` }
 const hashOf = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) } return h >>> 0 }
-const weatherOfDay = (key) => {
-  const h = hashOf(`${key}:biryeong-weather`), r = h % 100
-  if (r < 60) return '맑음'
-  if (r < 75) return '흐림'
-  if (r < 90) return (h >>> 8) % 3 === 0 ? '천둥' : '비'
-  return '안개'
-}
 const SYNODIC = 29.530588853
 export function moonOf(now = Date.now()) {
   const age = (((now - Date.UTC(2000, 0, 6, 18, 14)) / 86400000) % SYNODIC + SYNODIC) % SYNODIC
   return { age, full: age >= 13.8 && age <= 15.8, dark: age >= 28.5 || age < 1, label: age >= 13.8 && age <= 15.8 ? '보름' : age >= 28.5 || age < 1 ? '그믐' : age < 7.4 ? '초승' : age < 13.8 ? '상현' : age < 22.1 ? '하현' : '그믐 무렵' }
 }
 export function tideOf(now = Date.now()) {
-  const d = new Date(now), key = dayKey(now)
-  const weather = weatherOfDay(key)
-  const rainy = (w) => w === '비' || w === '천둥'
-  const afterRain = !rainy(weather) && rainy(weatherOfDay(dayKey(now - 86400000)))
-  const h = d.getHours(), m = d.getMinutes(), month = d.getMonth() + 1
-  const night = h >= 18 || h < 6
-  return { key, weather, afterRain, moon: moonOf(now), hour: h, minute: m, month, night, band: h >= 3 && h < 6 ? '새벽' : h >= 6 && h < 10 ? '아침' : h >= 17 && h < 20 ? '저녁' : night ? '밤' : '낮' }
+  const d = kst(now), w = weatherAt(now)
+  const h = d.getUTCHours(), m = d.getUTCMinutes(), month = d.getUTCMonth() + 1
+  const slot = w.slot.id
+  return { key: dayKey(now), weather: w.weather, afterRain: w.afterRain, moon: moonOf(now), hour: h, minute: m, month, slot, night: slot === 'night' || slot === 'dawn', band: w.slot.name }
 }
 
 /** 어종 표의 「시간」 칸(낮 · 밤 · 보름 밤 · 비 오는 날 · 여름 밤 · 새벽 3시 10분 …)이 지금 맞는가 */
@@ -80,12 +71,12 @@ export function timeOk(text = '', t) {
   if (s.includes('여름') && !(t.month >= 6 && t.month <= 8)) return false
   if (s.includes('가을') && !(t.month >= 9 && t.month <= 11)) return false
   if (s.includes('겨울') && !(t.month === 12 || t.month <= 2)) return false
-  const h = t.hour
-  if (s.includes('새벽') && !(h >= 3 && h < 6)) return false
-  if (s.includes('아침') && !(h >= 6 && h < 10)) return false
-  if (s.includes('저녁') && !(h >= 17 && h < 20)) return false
-  if (s.includes('낮') && !(h >= 6 && h < 18)) return false
-  if (/밤/.test(s) && !(h >= 18 || h < 6)) return false
+  const sl = t.slot
+  if (s.includes('새벽') && sl !== 'dawn') return false
+  if (s.includes('아침') && sl !== 'morning') return false
+  if (s.includes('저녁') && sl !== 'evening') return false
+  if (s.includes('낮') && !(sl === 'morning' || sl === 'noon')) return false
+  if (s.includes('밤') && !(sl === 'night' || sl === 'dawn')) return false
   return true
 }
 
