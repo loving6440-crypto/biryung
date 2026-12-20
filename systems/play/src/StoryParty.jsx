@@ -14,6 +14,7 @@ import { activeBs as __activeBs } from '@vault/game/battleItems.js'
 import { createMB, openingInitiative, beginRound, resolveTurn, submit, survive, autoFill, viewOf, noteMB, dropMember, useItemMB, MB_INPUT_MS } from '@vault/game/mbattle.js'
 import MultiBattle from '@vault/ui/components/locations/MultiBattle.jsx'
 import { itemOf, weaponFx, trinketFx, equipOf, itemTurnFree } from '@vault/game/items.js'
+import { gearFxOf } from '@vault/game/statCalc.js' // V.01-62 장비 전투 효과
 import { ownedPassives } from '@vault/game/battle.js'
 import { TIER_REC } from './tierScale.js'
 import BattleBag from './BattleBag.jsx'
@@ -39,7 +40,7 @@ export function memberOf({ id, name, stats, player, revive = false, boost = fals
   return {
     id, name,
     stats: Object.fromEntries(STAT_KEYS.map((k) => [k, Math.max(1, Math.round(stats?.[k] ?? 1))])),
-    fx: weaponFx(player) ?? stats?.fx ?? null, trinket: trinketFx(player) ?? null, special: player.weaponSpecial?.[equipOf(player).weapon] ?? null,
+    fx: weaponFx(player) ?? stats?.fx ?? null, trinket: trinketFx(player) ?? null, gfx: gearFxOf(player), special: player.weaponSpecial?.[equipOf(player).weapon] ?? null,
     revive: !!revive, boost: !!boost,
     has: Object.fromEntries(['st-portrait', 'st-bell302'].filter((k) => (player.inventory?.[k] || 0) > 0).map((k) => [k, true])), // vD.01 본편 물건(영정 조각 등)은 지닌 사람만 쓴다
     hp: player.hp, hpMax: player.hpMax, mp: player.mp, mpMax: player.mpMax,

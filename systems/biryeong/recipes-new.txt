@@ -122,3 +122,11 @@ K|2|nw-grilled-fish|nw-fine-fish+soybean-oil
 K|2|nw-maeuntang|nw-fish-meat*2+nw-fish-bone+cabbage
 K|1|nw-bait-rice|rice|3
 W|2|nw-bait-incense|mugwort-incense+nw-bait-worm*2|3
+W|2|nw-inkbrush-pin|broken-inkstick+split-brush*2+fine-woodchip
+W|2|nw-acorn-beads|acorn*3+five-color-thread
+W|2|nw-boar-tusk-charm|boar-tusk*2+five-color-thread
+W|2|nw-scrap-bracer|trap-scraps*3+sewer-rat+poison-mushroom
+W|2|nw-orchid-sachet|creek-orchid*2+rice-seeds+ginseng
+W|2|nw-pheasant-kwaeja|pheasant-feather*3+dove-feather*2+magpie-plain-feather
+W|2|nw-starlight-norigae|starlight*2+gogok+five-color-thread*2
+W|2|nw-grapevine-bracelet|wild-grape*3+marten-fur+white-squirrel-tail

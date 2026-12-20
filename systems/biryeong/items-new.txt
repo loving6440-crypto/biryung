@@ -106,3 +106,19 @@ nw-fish-bone|bone-fragment|생선 뼈|bone|white|물고기를 손질하면 가�
 nw-grilled-fish|dangwi-tea|생선구이|fish|dbrown|체력 +25|{"hp":25}|{}|생선 살을 콩기름에 노릇하게 구웠다. 껍질이 바삭하다.
 nw-maeuntang|dangwi-tea|매운탕|stew|ember|체력 +30 · 의지력 +20|{"hp":30,"mp":20}|{}|생선 뼈로 우린 국물에 생선 살과 배추를 넣고 얼큰하게 끓였다.
 
+# V.01-62 쓸 데가 없던 개척 재료로 만드는 장비 15종(쉬운 산길 → 영물 재료로 갈수록 육조 · 전투 효과가 커진다)
+nw-inkbrush-pin|gold-crown|먹붓 비녀|hairpin|black|착용 시 이해 +2 · 안목 +1|{}|{"bonus":{"comprehension":2,"insight":1}}|부러진 먹을 갈라진 붓대에 끼워 다듬은 비녀. 머리에 꽂으면 글자가 먼저 떠오른다.
+nw-acorn-beads|gold-crown|도토리 염주|bracelet|brown|착용 시 인내 +2 · 절제 +1|{}|{"bonus":{"endurance":2,"control":1}}|잘 마른 도토리 열여덟 알을 오색실에 꿴 염주. 굴릴 때마다 숲 냄새가 난다.
+nw-boar-tusk-charm|gold-crown|멧돼지 엄니 목걸이|fang|white|착용 시 호전 +3|{}|{"bonus":{"aggression":3}}|멧돼지 송곳니 두 개를 엇갈려 묶은 목걸이. 걸고 있으면 먼저 달려들고 싶어진다.
+nw-scrap-bracer|gold-crown|덫쇠 팔토시|patch|dbrown|착용 시 호전 +2 · 인내 +1 / 개척: 행동 턴 +2|{}|{"bonus":{"aggression":2,"endurance":1},"hunt":{"turns":2}}|버려진 덫의 쇳조각과 들쥐 가죽을 덧대 만든 팔토시. 산길을 오래 버티게 해 준다.
+nw-orchid-sachet|gold-crown|난초 향주머니|pouch|green|착용 시 절제 +2 · 이해 +1 / 개척: 추가 보상 확률 +5%|{}|{"bonus":{"control":2,"comprehension":1},"hunt":{"bonus":5}}|개울가 난초와 볍씨, 산삼 잔뿌리를 넣은 향주머니. 지나간 자리에 좋은 것이 떨어진다.
+nw-pheasant-kwaeja|crane-robe|꿩깃 쾌자|cape|crimson|착용 시 신속 +2 · 안목 +1 / 개척: 채집·수렵 성공률 +3%|{}|{"bonus":{"agility":2,"insight":1},"hunt":{"odds":3}}|꿩 깃과 멧비둘기 · 까치 깃을 엮은 소매 없는 쾌자. 덤불 속에서 소리가 덜 난다.
+nw-starlight-norigae|gold-crown|별빛 노리개|star|gold|착용 시 이해 +3 · 안목 +2 / 전투: 전투 시작 부적 +1(혼자 · 일행 전투 같음)|{}|{"bonus":{"comprehension":3,"insight":2},"gfx":{"charm":1}}|봉수대에서 받은 별빛을 곡옥에 가둔 노리개. 싸움이 시작될 때 부적 한 장이 저절로 접힌다.
+nw-batwing-hood|crane-robe|박쥐 날개 쓰개|wing|purple|착용 시 신속 +3 · 이해 +2 / 전투: 적에게서 받는 피해 -5%(혼자 · 일행 전투 같음)|{}|{"bonus":{"agility":3,"comprehension":2},"gfx":{"cut":0.05}}|박쥐 날개막 위에 여우 꼬리털과 흰 토끼털을 댄 쓰개치마. 날아드는 것을 한 겹 흘린다.
+nw-grapevine-bracelet|gold-crown|머루 덩굴 팔찌|knot|grape|착용 시 신속 +2 · 인내 +3 / 전투: 일반 공격 피해의 5%만큼 체력 회복(혼자 · 일행 전투 같음)|{}|{"bonus":{"agility":2,"endurance":3},"gfx":{"leech":0.05}}|머루 덩굴에 담비 털과 흰 다람쥐 꼬리털을 감은 팔찌. 칠 때마다 조금씩 기운을 빨아 온다.
+nw-sotdae-dopo|crane-robe|솟대 깃 도포|robe|cream|착용 시 절제 +3 · 이해 +3 / 개척: 채집·수렵 성공률 +5%|{}|{"bonus":{"control":3,"comprehension":3},"hunt":{"odds":5}}|솟대 오리 깃과 흰 다람쥐 꼬리털을 오색실로 수놓은 도포. 하늘이 길을 일러 준다.
+nw-darkness-mask|goblin-mask|어둠 탈|mask|black|착용 시 호전 +4 · 안목 +4 / 전투: 모든 공격력 +10%(혼자 · 일행 전투 같음)|{}|{"bonus":{"aggression":4,"insight":4},"gfx":{"atk":0.1}}|동굴 영물의 어둠을 산양 뿔 탈에 칠하고 불쥐 털로 테를 두른 탈. 쓰면 상대의 빈틈이 어둡게 보인다.
+nw-somdari-baeja|crane-robe|솜다리 털배자|fur|cream|착용 시 인내 +5 · 절제 +4 / 전투: 적에게서 받는 피해 -10%(혼자 · 일행 전투 같음)|{}|{"bonus":{"endurance":5,"control":4},"gfx":{"cut":0.1}}|곰 털과 솜다리를 겹겹이 누비고 흰족제비 · 삽사리 털로 깃을 단 배자. 어지간한 매는 털 속에서 잦아든다.
+nw-firerat-ring|gold-crown|불쥐 까치 가락지|ring|ember|착용 시 신속 +4 · 호전 +4 / 전투: 전투 시작 부적 +1 · 일반 공격 피해의 10%만큼 체력 회복(혼자 · 일행 전투 같음)|{}|{"bonus":{"agility":4,"aggression":4},"gfx":{"leech":0.1,"charm":1}}|불쥐 털을 태운 재로 흰까치 깃을 굳혀 곡옥에 두른 가락지. 손끝이 뜨겁다.
+nw-haedong-cheollik|crane-robe|해동청 깃 철릭|suit|sky|착용 시 신속 +5 · 안목 +4 · 호전 +3 / 전투: 모든 공격력 +10% · 적에게서 받는 피해 -10%(혼자 · 일행 전투 같음)|{}|{"bonus":{"agility":5,"insight":4,"aggression":3},"gfx":{"atk":0.1,"cut":0.1}}|해동청 깃과 부엉이 깃을 날개처럼 겹쳐 지은 철릭. 깃마다 백랑의 송곳니로 박은 매듭이 있다. 내리꽂을 때와 피할 때를 몸이 먼저 안다.
+nw-wolf-owl-crown|gold-crown|백랑 부엉이 관|crown|white|착용 시 안목 +4 · 이해 +4 · 절제 +4 / 전투: 전투 시작 부적 +2 · 일반 공격 피해의 15%만큼 체력 회복(혼자 · 일행 전투 같음)|{}|{"bonus":{"insight":4,"comprehension":4,"control":4},"gfx":{"charm":2,"leech":0.15}}|백랑 송곳니 둘에 부엉이 깃을 꽂고 어둠과 별빛으로 물들인 관. 밤의 사냥꾼 둘이 머리 위에서 지켜본다.

@@ -80,6 +80,13 @@ export const NEW_SPIRIT_RECIPES = [
   { id: 'sp-r-fire-rat-cloth', result: 'fire-rat-cloth', inputs: [['fire-rat-fur', 3], ['yarn-ball', 1]], tier: 2 },
   { id: 'sp-r-sapsari-talisman', result: 'sapsari-talisman', inputs: [['sapsal-fur', 2], ['charm-scrap', 2]], tier: 2 },
   { id: 'sp-r-white-wolf-amulet', result: 'white-wolf-amulet', inputs: [['white-wolf-fang', 2], ['twine', 1]], tier: 2 },
+  { id: 'sp-r-nw-batwing-hood', result: 'nw-batwing-hood', inputs: [['bat-wing', 3], ['fox-fur', 2], ['white-rabbit-fur', 1]], tier: 2 }, // V.01-62 개척 재료 장비
+  { id: 'sp-r-nw-sotdae-dopo', result: 'nw-sotdae-dopo', inputs: [['sotdae-duck-feather', 2], ['white-squirrel-tail', 2], ['five-color-thread', 2]], tier: 2 }, // V.01-62 개척 재료 장비
+  { id: 'sp-r-nw-darkness-mask', result: 'nw-darkness-mask', inputs: [['darkness', 2], ['goral-horn', 1], ['fire-rat-fur', 1], ['polishing-stone', 1]], tier: 3 }, // V.01-62 개척 재료 장비
+  { id: 'sp-r-nw-somdari-baeja', result: 'nw-somdari-baeja', inputs: [['bear-fur', 2], ['somdari', 2], ['weasel-fur', 1], ['sapsal-fur', 1]], tier: 3 }, // V.01-62 개척 재료 장비
+  { id: 'sp-r-nw-firerat-ring', result: 'nw-firerat-ring', inputs: [['fire-rat-fur', 2], ['magpie-feather', 2], ['gogok', 1]], tier: 3 }, // V.01-62 개척 재료 장비
+  { id: 'sp-r-nw-haedong-cheollik', result: 'nw-haedong-cheollik', inputs: [['haedongcheong-feather', 2], ['owl-feather', 2], ['white-wolf-fang', 1], ['weasel-fur', 2], ['five-color-thread', 3]], tier: 3 }, // V.01-62 개척 재료 장비
+  { id: 'sp-r-nw-wolf-owl-crown', result: 'nw-wolf-owl-crown', inputs: [['white-wolf-fang', 2], ['owl-feather', 1], ['darkness', 1], ['starlight', 2]], tier: 3 }, // V.01-62 개척 재료 장비
 ]
 
 /** 터마다 영물 하나(remapHuntSites 안에서, 재료 나누기 전에 부른다) */

@@ -1217,3 +1217,31 @@ SOURCE_PATCHES.push({ file: "ui/components/locations/Battle.jsx", edits: [
 SOURCE_PATCHES.push({ file: "ui/components/locations/Battle.jsx", edits: [
   ["          <button type=\"button\" onClick={() => setPhase('pick')} className=\"flat-btn mt-3 justify-center\">\n            상대 고르기\n          </button>", "          {encounter ? (\n            // V.01-61 마주친 요괴(낚시에 걸려 올라온 괴이 등)와 싸운 뒤에는 같은 상대의 [전투 시작]으로 되돌아가지 않고 원래 자리로 돌아간다\n            <button type=\"button\" data-battle-leave onClick={() => { const h = globalThis.__BRY_BATTLE_RETURN; globalThis.__BRY_BATTLE_RETURN = null; if (h && h !== location.hash) location.hash = h; else if (history.length > 1) history.back(); else location.hash = '#/' }} className=\"flat-btn mt-3 justify-center\">\n              돌아가기\n            </button>\n          ) : (\n            <button type=\"button\" onClick={() => setPhase('pick')} className=\"flat-btn mt-3 justify-center\">\n              상대 고르기\n            </button>\n          )}"]
 ] })
+// V.01-62 장비 전투 효과(gfx)
+SOURCE_PATCHES.push({ file: "game/statCalc.js", edits: [
+  ["export function effectiveStats(player, now = Date.now()) {\n", "// V.01-62 장비의 전투 효과(gfx) — 착용한 몸 · 장신구의 gfx 를 더한다. { atk 공격력 비율, cut 받는 피해 비율, charm 시작 부적, leech 일반 공격 흡수 비율 }\nexport function gearFxOf(player) {\n  const out = {}\n  for (const id of Object.values(equipOf(player ?? {}))) { const g = id ? itemOf(id)?.gfx : null; if (g) for (const [k, v] of Object.entries(g)) out[k] = Math.round(((out[k] || 0) + (Number(v) || 0)) * 100) / 100 }\n  if (out.cut) out.cut = Math.min(0.5, out.cut)\n  return Object.keys(out).length ? out : null\n}\nexport function effectiveStats(player, now = Date.now()) {\n"],
+  ["  if (!isWeak(player, now) && !hasBonus && !fx && !special && !tfx) return player.stats\n", "  const gfx = gearFxOf(player)\n  if (!isWeak(player, now) && !hasBonus && !fx && !special && !tfx && !gfx) return player.stats\n"],
+  ["  if (tfx) Object.defineProperty(out, 'trinket', { value: tfx, enumerable: false })\n  return out\n", "  if (tfx) Object.defineProperty(out, 'trinket', { value: tfx, enumerable: false })\n  if (gfx) Object.defineProperty(out, 'gfx', { value: gfx, enumerable: false })\n  return out\n"]
+] })
+// V.01-62 장비 전투 효과 — 공격력 · 받는 피해 · 시작 부적 · 흡수
+SOURCE_PATCHES.push({ file: "game/battle.js", edits: [
+  ["  if (stats.trinket) Object.defineProperty(out, 'trinket', { value: stats.trinket, enumerable: false }) // v-B.08 장신구 효과는 무구 봉인과 상관없다\n", "  if (stats.trinket) Object.defineProperty(out, 'trinket', { value: stats.trinket, enumerable: false }) // v-B.08 장신구 효과는 무구 봉인과 상관없다\n  if (stats.gfx) Object.defineProperty(out, 'gfx', { value: stats.gfx, enumerable: false }) // V.01-62 장비 효과도\n"],
+  ["* (1 + (stats.bryAtkUp || 0))", "* (1 + (stats.bryAtkUp || 0)) * (1 + (stats.gfx?.atk || 0))"],
+  ["    charms: CHARMS,\n", "    charms: CHARMS + (Number(stats?.gfx?.charm) || 0), // V.01-62 장비: 시작 부적\n"],
+  ["    if (s.dmgCut > 0 && s.dmgCut < 1 && dmg > 0) {", "    if (stats.gfx?.cut > 0 && dmg > 0) dmg -= Math.floor(dmg * stats.gfx.cut) // V.01-62 장비: 받는 피해 감소\n    if (s.dmgCut > 0 && s.dmgCut < 1 && dmg > 0) {"],
+  ["    s.ehp = Math.max(0, s.ehp - dmg)\n    ev.push({ kind: 'player', roll: r.hit, dmg, text: `${buffed ? '효험! ' : ''}${strike(r)}${r.miss ? '' : ` ${dmg} 피해${note}`}${buffNote}` })\n    }\n", "    s.ehp = Math.max(0, s.ehp - dmg)\n    ev.push({ kind: 'player', roll: r.hit, dmg, text: `${buffed ? '효험! ' : ''}${strike(r)}${r.miss ? '' : ` ${dmg} 피해${note}`}${buffNote}` })\n    if (stats.gfx?.leech > 0 && dmg > 0 && !((s.ps?.healBlock || 0) > 0)) { const __b = Math.floor(s.php); s.php = Math.min(s.phpMax || s.php, __b + Math.ceil(dmg * stats.gfx.leech)); if (Math.floor(s.php) > __b) ev.push({ kind: 'player', text: `장비가 피를 머금는다 — 체력 +${Math.floor(s.php) - __b}` }) } // V.01-62 장비: 일반 공격 흡수\n    }\n"]
+] })
+// V.01-62 일행 전투에도 장비 효과
+SOURCE_PATCHES.push({ file: "game/mbattle.js", edits: [
+  ["export function makeMember({ id, name, stats, fx, trinket, special,", "export function makeMember({ id, name, stats, fx, trinket, gfx, special,"],
+  ["  if (TRINKET_FX_IDS.includes(trinket)) Object.defineProperty(st, 'trinket', { value: trinket, enumerable: false })\n", "  if (TRINKET_FX_IDS.includes(trinket)) Object.defineProperty(st, 'trinket', { value: trinket, enumerable: false })\n  const __gfx = gfx && typeof gfx === 'object' ? Object.fromEntries(['atk', 'cut', 'charm', 'leech'].filter((k) => Number(gfx[k]) > 0).map((k) => [k, Math.min(k === 'charm' ? 3 : 0.5, Number(gfx[k]))])) : null\n  if (__gfx && Object.keys(__gfx).length) Object.defineProperty(st, 'gfx', { value: __gfx, enumerable: false }) // V.01-62 장비 효과\n"],
+  ["    charms: 3,\n", "    charms: 3 + (Number(st.gfx?.charm) || 0), // V.01-62 장비: 시작 부적\n"]
+] })
+// V.01-62 장비 효과를 사본에도
+SOURCE_PATCHES.push({ file: "ui/components/locations/Battle.jsx", edits: [
+  ["for (const k of ['fx', 'special', 'trinket'])", "for (const k of ['fx', 'special', 'trinket', 'gfx'])"]
+] })
+// V.01-62 장비 효과를 읽는다
+SOURCE_PATCHES.push({ file: "game/statCalc.js", edits: [
+  ["import { equipOf, gearBonus, specialEnhOf, trinketFx, weaponFx } from './items.js'", "import { equipOf, gearBonus, itemOf, specialEnhOf, trinketFx, weaponFx } from './items.js'"]
+] })
