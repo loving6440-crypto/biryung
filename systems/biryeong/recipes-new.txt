@@ -128,5 +128,5 @@ W|2|nw-boar-tusk-charm|boar-tusk*2+five-color-thread
 W|2|nw-scrap-bracer|trap-scraps*3+sewer-rat+poison-mushroom
 W|2|nw-orchid-sachet|creek-orchid*2+rice-seeds+ginseng
 W|2|nw-pheasant-kwaeja|pheasant-feather*3+dove-feather*2+magpie-plain-feather
-W|2|nw-starlight-norigae|cherry-branch*2+gogok+five-color-thread*2
+W|2|nw-cherry-norigae|cherry-branch*2+gogok+five-color-thread*2
 W|2|nw-grapevine-bracelet|wild-grape*3+marten-fur+white-squirrel-tail
