@@ -427,7 +427,7 @@ export function usePlayHost() {
       if (b) { extra += b; makeBonus.n = b; addLog(`${place === 'kitchen' ? '조리(1d3)' : '바탕 재료(1d3)'}: ${itemOf(r.result)?.name} ${b}개가 더 나왔다.`) }
     }
     if (roll(perkV(place === 'kitchen' ? 'cookBonus' : 'craftBonus'))) { extra += 1; addLog(`칭호의 기능: ${itemOf(r.result)?.name} 하나가 덤으로 나왔다.`) }
-    if (r.tier === 3) bump('crafts3', qty)
+    if (r.tier >= 3) bump('crafts3', qty) // V.01-63 4단계(영물 공정)도 상급 제작으로 센다
     if (r.result.startsWith('nw-')) collect('newItems', r.result) // v1.5 새 아이템 — 업적 「새 장부」 · 「장부를 다 채웠다」
     return extra ? { ...p, inventory: { ...p.inventory, [r.result]: (p.inventory?.[r.result] || 0) + extra } } : p
   }

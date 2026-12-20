@@ -84,7 +84,7 @@ import { HIKE_PATHS } from '@vault/game/hike.js'
 import { NEW_RECIPES, RECIPE_TIERS } from '../../biryeong/reskin.data.js'
 import { AIL_RECIPES, NURSE_STOCK } from './ailments.js'
 import { NEW_SPIRIT_RECIPES } from './newSpirits.js'
-const TIER_NOTE = { 1: '1단계 · 바탕', 2: '2단계 · 바탕으로 만든다', 3: '3단계 · 상급 공정' }
+const TIER_NOTE = { 1: '1단계 · 바탕', 2: '2단계 · 바탕으로 만든다', 3: '3단계 · 상급 공정', 4: '4단계 · 영물 공정(아래 단의 장비를 다시 벼린다)' } // V.01-63 4단계
 for (const r of [...RECIPES, ...COOK_RECIPES]) if (r.tier == null) r.tier = RECIPE_TIERS[r.id] ?? 2
 const withNote = (r) => ({ ...r, note: `${TIER_NOTE[r.tier]}${r.yield > 1 ? ` · 한 번에 ${r.yield}개` : ''}` })
 RECIPES.push(...NEW_RECIPES.W.map(withNote))
