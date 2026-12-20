@@ -89,6 +89,9 @@ export const NEW_SPIRIT_RECIPES = [
   { id: 'sp-r-nw-wolf-owl-crown', result: 'nw-wolf-owl-crown', inputs: [['nw-cherry-norigae', 1], ['white-wolf-fang', 2], ['owl-feather', 1], ['gogok', 1], ['crystal', 2]], tier: 4 }, // V.01-62 개척 재료 장비
 ]
 
+// V.01-65 4단계(영물 공정) 장비 — 아래 단의 장비를 다시 벼려야만 얻는다(누군가의 가방에서도 나오지 않는다)
+export const SPIRIT_FORGE = new Set(NEW_SPIRIT_RECIPES.filter((r) => r.tier === 4).map((r) => r.result))
+
 /** 터마다 영물 하나(remapHuntSites 안에서, 재료 나누기 전에 부른다) */
 export function assignSiteSpirits(HUNT_SITES, SPECIES) {
   for (const [k, v] of Object.entries(NEW_SPIRIT_SPECIES)) if (!SPECIES[k]) SPECIES[k] = v

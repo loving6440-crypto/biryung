@@ -66,7 +66,9 @@ for (const s of ALL_SCENES) for (const st of s.steps) {
 }
 for (const i of ITEMS) if (i.price != null) add(i.id, i.id.startsWith('seed-') || /-seed$/.test(i.id) ? `씨앗 상점 · 매점 구매 (${i.price}냥)` : `매점 구매 (${i.price}냥)`)
 for (const r of recipes) {
-  if (r.isNew !== 'story') { add(r.result, `${r.place} 제작 (${r.tier}단계)`, `${r.place} 제작`); continue }
+  // V.01-65 4단계 · 영물 공정: 바탕이 되는 장비를 도감 획득처에 함께 적는다
+  if (r.tier === 4) { const base = r.inputs.map(([id]) => byId[id]).find((x) => x?.slot); const t = `${r.place} 4단계 제작 · 영물 공정${base ? ` — 바탕: ${name(base.id)}` : ''}`; add(r.result, t, t); continue }
+  if (r.isNew !== 'story') { add(r.result, `${r.place} 제작 (${r.tier}단계)`, `${r.place} 제작${r.isNew === 'spirit' && r.result.startsWith('nw-') || /^nw-/.test(r.result) && byId[r.result]?.slot ? ` (${r.tier}단계)` : ''}`); continue }
   // 본편 제작법: 열리는 때를 함께 적는다(지금 이야기에 없는 전투로 열리는 것은 아직 만들 수 없다)
   if (r.unlock === 'open') { add(r.result, `${r.place} 제작 (${r.tier}단계)`, `${r.place} 제작`); continue }
   if (r.unlock === 'quest') { add(r.result, `${r.place} 제작 (${r.tier}단계 · 본편 이야기 중 제작법을 배운다)`, `${r.place} 제작 — 본편 이야기 중 제작법을 배운다`); continue }
@@ -97,7 +99,7 @@ for (const i of ITEMS) for (const [f, t] of Object.entries(texts)) if (t.include
 for (const i of ITEMS) {
   if (i.slot === 'weapon') { add(i.id, '전투 튜토리얼 완주 보상(택 1)', '전투 튜토리얼 보상'); add(i.id, '도깨비 증표 10개 교환(무구보관소)', '무구보관소 교환') }
   if (i.id.startsWith('hwatu-')) add(i.id, '별관 패 놀이터 · 탐사')
-  if (i.tags?.includes('완성품') && i.id !== 'someones-bag') add(i.id, '누군가의 가방(무작위)')
+  if (i.tags?.includes('완성품') && i.id !== 'someones-bag' && !SPR.SPIRIT_FORGE.has(i.id)) add(i.id, '누군가의 가방(무작위)') // V.01-65 4단계 장비는 빠진다
   if (i.id === 'charcoal') add(i.id, '조리 실패작'); if (i.id === 'trash') add(i.id, '공작소 실패작')
   if (i.id === 'crescent-flower') add(i.id, '개척 채집 — 달꽃터(오후에 캐면 초승꽃, 오전에는 그믐꽃)')
   if (i.id === 'fine-woodchip') add(i.id, '개척 채집에 실패했을 때 대신 얻는다')

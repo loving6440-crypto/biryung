@@ -1245,3 +1245,8 @@ SOURCE_PATCHES.push({ file: "ui/components/locations/Battle.jsx", edits: [
 SOURCE_PATCHES.push({ file: "game/statCalc.js", edits: [
   ["import { equipOf, gearBonus, specialEnhOf, trinketFx, weaponFx } from './items.js'", "import { equipOf, gearBonus, itemOf, specialEnhOf, trinketFx, weaponFx } from './items.js'"]
 ] })
+// V.01-65 4단계 장비는 누군가의 가방에서 빠진다
+SOURCE_PATCHES.push({ file: "game/exploreActions.js", edits: [
+  ["import { SOMEONES_BAG_ID } from './itemsB17.js'\n", "import { SOMEONES_BAG_ID } from './itemsB17.js'\nimport { SPIRIT_FORGE as __FORGE } from '@story/newSpirits.js' // V.01-65\n"],
+  ["  const pool = SOMEONES_BAG_POOL()\n", "  const pool = SOMEONES_BAG_POOL().filter((id) => !__FORGE.has(id)) // V.01-65 4단계(영물 공정) 장비는 가방에서 나오지 않는다\n"]
+] })
