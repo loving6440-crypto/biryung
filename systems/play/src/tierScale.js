@@ -82,3 +82,33 @@ export function rescaleEnemy(e) {
   e.rec = TIER_REC[e.tier]
   return e
 }
+
+// V.01-66 보스 · 다인 전투 적이 같은 단계의 개인 전투 적보다 약했다(예: 4단계 금돼지 공격력 11 < 묘귀 26).
+//   단계마다 개인 전투 적(혼자 상대하는 적 · 낚시 괴이 포함)의 가장 높은 값을 바닥으로 삼아 끌어올린다 — 낮추지는 않는다.
+//   · 보스: 공격력 · 행동력 · 영력 ≥ 개인 전투 최고값 × 1.3, 체력 ≥ 개인 전투 최고 체력 × 4
+//   · 2명 이상 다인 전투 적: 공격력 · 행동력 · 영력 ≥ × 1.1, 체력 ≥ × 2
+//   · 보스는 같은 단계 다인 전투 적보다도 10% 이상 높다
+//   · 11단계(天外天) 보스: 서로의 차이는 지키고, 가장 낮은 값이 10단계 보스 최고값의 115% 이상
+export const BOSS_FLOOR = { stat: 1.3, hp: 4 }
+export const PARTY_FLOOR = { stat: 1.1, hp: 2 }
+export function raiseBossFloors(list) {
+  const solo = {}
+  for (const e of list) if (e.tier && !e.boss && !((e.partySize || 1) > 1)) { const m = (solo[e.tier] ??= { atk: 0, act: 0, spirit: 0, hp: 0 }); for (const k of ['atk', 'act', 'spirit', 'hp']) m[k] = Math.max(m[k], e[k] || 0) }
+  const up = (e, base, f) => {
+    if (!base) return
+    for (const k of ['atk', 'act', 'spirit']) e[k] = Math.max(e[k] || 0, Math.ceil(base[k] * f.stat))
+    e.hp = Math.max(e.hp || 0, Math.ceil(base.hp * f.hp))
+    if (e.grows?.atkPerStage) e.grows = { ...e.grows, atkPerStage: Math.max(e.grows.atkPerStage, Math.round(e.atk * 0.06)) }
+  }
+  const party = {}
+  for (const e of list) if (e.tier && e.tier <= 10 && !e.boss && (e.partySize || 1) > 1) { up(e, solo[e.tier], PARTY_FLOOR); const m = (party[e.tier] ??= { atk: 0, act: 0, spirit: 0, hp: 0 }); for (const k of Object.keys(m)) m[k] = Math.max(m[k], e[k] || 0) }
+  // 보스는 같은 단계의 다인 전투 적보다도 10% 이상 세다
+  for (const e of list) if (e.tier && e.tier <= 10 && e.boss) { up(e, solo[e.tier], BOSS_FLOOR); up(e, party[e.tier], { stat: 1.1, hp: 1.1 }) }
+  // 11단계는 서로의 차이를 지키며 한꺼번에 올린다(가장 낮은 값이 10단계 보스 최고값의 115%가 되게)
+  const b10 = { atk: 0, act: 0, spirit: 0, hp: 0 }
+  for (const e of list) if (e.tier === 10 && e.boss) for (const k of Object.keys(b10)) b10[k] = Math.max(b10[k], e[k] || 0)
+  const t11 = list.filter((e) => e.tier === 11 && e.boss)
+  for (const k of Object.keys(b10)) { const lo = Math.min(...t11.map((e) => e[k] || 0)); const f = lo > 0 ? Math.max(1, (b10[k] * 1.15) / lo) : 1; if (f > 1) for (const e of t11) e[k] = Math.ceil(e[k] * f) }
+  for (const e of t11) if (e.grows?.atkPerStage) e.grows = { ...e.grows, atkPerStage: Math.max(e.grows.atkPerStage, Math.round(e.atk * 0.06)) }
+  return list
+}

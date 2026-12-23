@@ -7,12 +7,13 @@ import { ITEM_RESKIN, ENEMY_RESKIN, PSYCHIC_RESKIN, ITEM_PIXELS, ITEM_EDITS, HUN
 import { HUNT_SPECIES } from '@vault/game/huntSites.js'
 import { LOCATIONS } from '@vault/game/constants.js'
 import { REC_STATS, BESTIARY_ENEMIES } from '@vault/game/battle.js'
-import { rescaleEnemy, TIER_REC } from './tierScale.js'
+import { raiseBossFloors, rescaleEnemy, TIER_REC } from './tierScale.js'
 import { reconceptPractice } from './practiceEnemies.js'
 import { retuneItems, NEW_STORE } from './itemRetune.js'
 import { applyDualStat, applySoloParity } from './dualStat.js'
 // vC.01 추가전투 6~10단계를 주 단위 공개 기준으로 다시 맞춘다(tierScale.js). 본편 보스 · 산길 요괴도 이 수치를 바탕으로 쓴다.
 for (const e of BESTIARY_ENEMIES) rescaleEnemy(e)
+raiseBossFloors(BESTIARY_ENEMIES) // V.01-66 보스 · 다인 전투 적은 같은 단계 개인 전투 적보다 세다
 Object.assign(REC_STATS, TIER_REC)
 import { LOCATION_INTRO } from '@vault/game/locationText.js'
 // vB.04 오방색 맞추기: 비령의 배치는 산문 北 · 黑 / 강학당(본관 · 별관) 東 · 靑 / 생활관(기숙사) 西 · 白 / 비령산 南 · 赤 / 사당 中 · 黃.

@@ -19,9 +19,10 @@ const { stolenPsychics } = await import(join(ROOT, 'systems/play/src/steal.js'))
 const PSYCHICS = [...VAULT_PSYCHICS, ...stolenPsychics(ALL_ENEMIES)]
 ;(await import(join(ROOT, 'systems/play/src/psychicText.js'))).applyPsychicFix(PSYCHICS) // vD.03.2 영능력 상세 맞추기
 // vC.01: 추가전투 6~10단계 재조정(실행 화면은 reskin.js 가 같은 함수를 부른다)
-const { rescaleEnemy, TIER_REC } = await import(join(ROOT, 'systems/play/src/tierScale.js'))
+const { rescaleEnemy, raiseBossFloors, TIER_REC } = await import(join(ROOT, 'systems/play/src/tierScale.js'))
 const { BESTIARY_ENEMIES: __BE, REC_STATS: __RS } = await imp('battle.js')
 for (const e of __BE) rescaleEnemy(e)
+raiseBossFloors(__BE) // V.01-66 실행 화면(reskin.js)과 같게
 Object.assign(__RS, TIER_REC)
 const { HUNT_SITES, HUNT_PATHS: __HP, HUNT_SPECIES: __HS } = await imp('huntSites.js')
 ;(await import(join(ROOT, 'systems/play/src/huntLevels.js'))).remapHuntSites(HUNT_SITES, __HP, __HS) // vC.06
@@ -91,9 +92,11 @@ const enemies = yogoeList().map(({ enemy: e, group, where }) => ({
   const mod = await import(tmp + '?v=' + Date.now())
   ;(await import('node:fs')).unlinkSync(tmp)
   const have = new Set(enemies.map((e) => e.id))
+  const __ext = Object.fromEntries((mod.BESTIARY ?? []).filter((r) => !have.has(r.id)).map((r) => [r.id, rescaleEnemy({ ...r })]))
+  raiseBossFloors([...__BE, ...Object.values(__ext)]) // V.01-66 天外天도 10단계 보스보다 세게
   for (const raw of mod.BESTIARY ?? []) {
     if (have.has(raw.id)) continue
-    const e = rescaleEnemy({ ...raw })
+    const e = __ext[raw.id]
     enemies.push({
       id: e.id, name: e.name, tier: e.tier, tierLabel: e.tier > 10 ? '天外天' : `${TIER_HANJA[e.tier - 1] ?? e.tier}단계`, group: e.tier > 10 ? '추가전투 · 天外天' : '추가전투', where: '둘레길 › 추가전투', boss: !!e.boss, party: e.partySize || 1,
       blurb: swap(e.blurb ?? ''), hp: e.hp, atk: e.atk, act: e.act, spirit: e.spirit,
