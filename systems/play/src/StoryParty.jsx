@@ -348,7 +348,7 @@ export default function StoryParty({ fight, me, player, stats, seen, specials, p
     finished.current = true
     const mine = v.members.find((m) => m.id === me.id)
     const r = mine?.result
-    onFinish({ win: r === 'win', fled: r === 'fled', enemy: { ...enemy, name: v.enemy?.name ?? enemy.name, calmed: !!v.enemy?.calmed }, hp: mine?.php ?? player.hp, mp: mine?.mp ?? player.mp, spiritStolen: mine?.spiritStolen || 0, party: true, withNpc: (v.members || []).some((m) => isNpc(m.id)), helper: !!helper,
+    onFinish({ win: r === 'win', fled: r === 'fled', enemy: { ...enemy, name: v.enemy?.name ?? enemy.name, calmed: !!v.enemy?.calmed }, hp: mine?.php ?? player.hp, mp: mine?.mp ?? player.mp, spiritStolen: mine?.spiritStolen || 0, party: true, members: (v.members || []).length, withNpc: (v.members || []).some((m) => isNpc(m.id)), helper: !!helper,
       mb: { reviveUsed: !!mine?.reviveUsed, headbandUsed: !!mine?.headbandUsed, curseUntil: mine?.curseUntil || 0 }, godok: !!v.godok })
   }
   // NPC 차례 · 버티기 자동 처리 · 시간 초과

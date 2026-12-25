@@ -129,7 +129,7 @@ export function chanceText(id) {
   const sites = [['호수 · 진달래 샘터길', 'lake'], ['동굴', 'cave'], ['묘소', 'tomb'], ['산마루 · 능선', 'summit'], ['그 밖의 터', 'trail']]
   for (const [label, key] of sites) { const hit = siteAilment({ id: key }).find(([x]) => x === id); if (hit) bits.push(`개척 ${label}: 채집 · 수렵 한 번에 ${hit[1]}%`) }
   if (id === 'gobul') bits.push('[한기] 든 채로 지면 30% · 호수에서 [한기] 든 채로 채집하면 +6%')
-  if (id === 'geunyuk') bits.push('수련을 마칠 때 12% · 개척 행동을 끝까지 다 썼을 때 12%')
+  if (id === 'geunyuk') bits.push('수련을 마칠 때 12% · 개척 행동을 끝까지 다 썼을 때 12% · 다인 전투를 끝까지 치렀을 때 12%(이기든 지든, 물러나면 빼고)')
   if (bits.length) bits.push('절제 1당 0.5%씩 덜 걸린다(절제 40이면 2할 덜)')
   return bits.join(' / ')
 }

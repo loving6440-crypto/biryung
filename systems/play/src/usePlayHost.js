@@ -1184,7 +1184,15 @@ export function usePlayHost() {
     out.forEach((r) => addLog(`새 제작법 「${r.name}」을(를) 배웠다. (${STORY_RECIPES.find((x) => x.id === r.id).place === 'K' ? '조리실' : '공작소'})`))
     return out
   }
+  // V.01-67 다인 전투(나 말고 한 명 이상)를 끝까지 치르면 이기든 지든 12%로 근육통. 물러났거나 시작 전에 나간 것은 뺀다.
   const finishStoryBattle = (result) => {
+    const fought = !!storyFight && !!result.party && (result.members || 0) > 1 && !result.fled && !result.cancelled
+    finishStoryBattleCore(result)
+    if (!fought) return
+    const ea = effortAilment(playerRef.current)
+    if (ea.got.length) { commit(ea.player); gotText(ea.got, ea.player).forEach(addLog); persist() }
+  }
+  const finishStoryBattleCore = (result) => {
     clearBattleBuffs() // V.01-53
     const fight = storyFight
     setStoryFight(null)
