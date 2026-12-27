@@ -27,4 +27,7 @@ window.BIRYEONG_PORTRAITS = {
   '윤진서': { base: 'assets/portraits/yoon-base.webp', smile: 'assets/portraits/yoon-smile.webp', worried: 'assets/portraits/yoon-worried.webp', surprised: 'assets/portraits/yoon-surprised.webp', serious: 'assets/portraits/yoon-serious.webp' },
   '제갈영': { base: 'assets/portraits/jegal-base.webp' }, // V.01-56 4장 첫 등장
   '이솔아': { base: 'assets/portraits/sol-base.webp' },
+  '고설희': { base: 'assets/portraits/goseolhee-base.webp' }, // V.01-68 신공강림 에필로그
+  '차이준': { base: 'assets/portraits/chaijun-base.webp' },
+  '도담': { base: 'assets/portraits/dodam-base.webp' },
 };

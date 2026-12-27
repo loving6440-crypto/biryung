@@ -57,6 +57,8 @@
       try { (await sync.openChapters() || []).forEach((r) => { if (validChapter(r.content, r.ch)) got[r.ch] = r.content; }); } catch (e) { console.warn('[비령] 공개된 장을 받지 못했다', e?.message); }
     } else Object.entries(L).forEach(([n, v]) => { if (v?.openAt && Date.parse(v.openAt) <= now && validChapter(v.content, n)) got[n] = v.content; });
     if (preview()) Object.entries(L).forEach(([n, v]) => { if (validChapter(v?.content, n)) got[n] = v.content; }); // 관리자 미리 보기: 올려 둔 장은 공개 전이라도
+    // V.01-68 권의 에필로그: 그 장이 열려 있으면 바로 이어진다(올려 둔 장 파일에 이미 들어 있으면 그것을 쓴다)
+    Object.entries(window.BIRYEONG_EPILOGUES || {}).forEach(([n, list]) => { if (got[n]) { const add = list.filter((e) => !got[n].scenes.some((s) => s.id === e.id)); if (add.length) got[n] = { ...got[n], scenes: [...got[n].scenes, ...add] }; } });
     const R = {}, RL = routeStore();
     if (sync?.enabled && sync.openRoutes) { try { (await sync.openRoutes() || []).forEach((r) => { R[r.flag] = Number(r.option); }); } catch (_) { /* 다음에 */ } }
     else Object.entries(RL).forEach(([f, v]) => { if (v?.option && v.openAt && Date.parse(v.openAt) <= now) R[f] = Number(v.option); });
@@ -341,6 +343,7 @@
     if (n.type === 'bring') return `「${name}」 ${n.count}개 지니기 (지금 ${Math.min(n.have, n.count)}/${n.count})`;
     if (n.type === 'battle') { const foe = D.foes[n.arg]; return `${foe?.name || '상대'}${n.calm ? ' — 진정시키거나 쓰러뜨리기' : ' 퇴마'}`; }
     if (n.type === 'visit') return '그 자리를 살핀다(탐사)';
+    if (n.type === 'spot' && n.arg === 'social') return '「낮새들의 터」 열기';
     if (n.type === 'say') return `화면에 ${n.arg === '@me' ? '내 이름' : `「${n.arg}」`}을(를) 입력하기`;
     if (n.type === 'lesson') return '본관 수업 하나 마치기 (점복학 말고 · 오늘 이미 보상을 받았어도 된다)';
     if (n.type === 'rescue') return `무너진 집에 갇힌 사람 구하기 ${Math.min(n.have, n.count)} / ${n.count}명 — 한 번 뛰어들 때 의지력 20`;
@@ -406,7 +409,7 @@
     if (claimOnce(`done:${scene.id}`)) try { App.playApi()?.grant({ spirit, money, log: `본편 「${scene.title}」을(를) 마쳤다. 영력 +${spirit}, ${money}냥.` }); } catch (_) { /* 실행 화면이 아직 없으면 넘어간다 */ }
     persist();
     banner(scene, [`영력 +${spirit}`, `${money}냥`]);
-    const list = SCENES.filter((s) => s.ch === scene.ch);
+    const list = SCENES.filter((s) => s.ch === scene.ch && !s.epilogue); // V.01-68 에필로그는 장 완료(칭호)와 따로
     if (list.every((s) => q.done[s.id]) && !q.chapters[scene.ch]) {
       q.chapters[scene.ch] = Date.now();
       const tid = `st-ch${scene.ch}`; const title = (window.BIRYEONG_TITLES || []).find((t) => t.id === tid);
@@ -543,7 +546,7 @@
       return box;
     }
     const st = busy ? null : activeStep(scene);
-    box.append(h('p', 'quest-box-title', `◆ ${scene.ch ? `${scene.ch}장` : '프롤로그'} · ${scene.title}`));
+    box.append(h('p', 'quest-box-title', `◆ ${scene.label || (scene.ch ? `${scene.ch}장` : '프롤로그')} · ${scene.title}`));
     if (!st) { box.append(h('p', 'quest-box-step', '…')); return box; }
     box.append(h('p', 'quest-box-step', fill(actOf(st))), h('p', 'quest-box-place', fill(st.p)));
     const rule = st.k === '전투' ? ruleOf(st) : '';
@@ -559,6 +562,7 @@
     if (target && !atPlace(st.w)) row.append(btn('ghost-btn quest-go', '그곳으로', () => go(target)));
     else if (!needs.length && st.l) row.append(btn('solid-btn quest-act', '이어서 본다', () => later()));
     else if (st.pre && !Q().pre[`${scene.id}.${Q().step}`]) row.append(btn('solid-btn quest-act', '이어서 본다', () => later()));
+    if (needs.some((n) => n.arg === 'social' && !n.done)) row.append(btn('ghost-btn quest-go', '낮새들의 터 열기', () => document.querySelector('[data-community="memos"]')?.click()));
     actions(scene, st).forEach((b) => row.append(b));
     if (needs.some((n) => (n.type === 'equip' || n.type === 'inspect') && !n.done)) row.append(btn('ghost-btn quest-act', '소지품 열기', () => App.playApi()?.openInventory()));
     if (needs.some((n) => n.type === 'equip' && !n.done)) {
@@ -638,14 +642,14 @@
   }
   function banner(scene, chips) {
     const el = h('div', 'quest-banner');
-    el.append(h('small', '', `${scene.ch ? `${scene.ch}장` : '프롤로그'} · 장면 완료`), h('b', '', `「${scene.title}」`));
+    el.append(h('small', '', `${scene.label || (scene.ch ? `${scene.ch}장` : '프롤로그')} · 장면 완료`), h('b', '', `「${scene.title}」`));
     const row = h('div', 'quest-banner-chips'); chips.forEach((c) => row.append(h('span', '', c))); el.append(row);
     document.body.append(el);
     requestAnimationFrame(() => el.classList.add('is-in'));
     setTimeout(() => { el.classList.remove('is-in'); setTimeout(() => el.remove(), 600); }, 4200);
   }
   function chapterCard(ch, title) {
-    const c = chapterOf(ch); const q = Q(); const list = SCENES.filter((s) => s.ch === ch);
+    const c = chapterOf(ch); const q = Q(); const list = SCENES.filter((s) => s.ch === ch && !s.epilogue);
     const picks = list.flatMap((s) => s.lines.map((ln, i) => (ln.t === 'choice' && q.picked[`${s.id}:${i}`] ? fill(ln.o[q.picked[`${s.id}:${i}`] - 1]) : null))).filter(Boolean);
     const next = D.chapters.find((x) => x.n === ch + 1);
     card({ kind: 'chapter', head: ch ? `제${ch}장 완료` : '프롤로그 완료', title: `《${c.title}》`, sub: `장면 ${list.length}개`, lines: [
@@ -680,6 +684,7 @@
   }
   function playLines(scene, from, to, onEnd, replay) {
     const q = Q(), L = ensureLayer();
+    { const d = document.getElementById('communityDialog'); if (d?.open) d.close(); } // V.01-68 소통 창이 대사 창을 가리지 않게
     const list = [];
     for (let i = from; i < to; i++) { const ln = scene.lines[i]; if (ln.op && !replay && scene.id === 'P-1') continue; list.push([i, ln]); }
     let at = 0, typing = null;
@@ -863,7 +868,7 @@
           const done = !!q.done[s.id], isNow = s === now;
           const row = h('div', `quest-row${done ? ' is-done' : isNow ? ' is-now' : ' is-locked'}`);
           const t = h('div', 'quest-row-text');
-          t.append(h('strong', '', `${done ? '◆' : isNow ? '◈' : '◇'} ${done || isNow ? s.title : '？？？'}`), h('p', '', done || isNow ? fill(s.post) : '앞의 일을 마치면 열린다.'));
+          t.append(h('strong', '', `${done ? '◆' : isNow ? '◈' : '◇'} ${done || isNow ? `${s.epilogue ? `${s.label} · ` : ''}${s.title}` : '？？？'}`), h('p', '', done || isNow ? fill(s.post) : '앞의 일을 마치면 열린다.'));
           row.append(t);
           if (done) row.append(btn('ghost-btn codex-use', '다시 보기', () => { busy = true; playLines(s, 0, s.lines.length, () => { busy = false; drawTracker(); }, true); }));
           det.append(row);

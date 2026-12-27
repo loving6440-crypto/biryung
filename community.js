@@ -84,6 +84,7 @@
   function postCard(item){const card=h('article','community-card');card.append(authorHeader(item),h('p','community-card-body',item.body));
     const meta=h('div','community-card-meta');meta.append(h('span','',`답글 ${item.reply_count||0}개`),button('대화 보기 · 답글','community-mini-btn',()=>openPost(item.id)));const er=eraser('post',item,()=>renderSocialReset());if(er)meta.append(er);card.append(meta);return card;}
   async function openCommunity(nextTab){
+    if(nextTab==='social'||nextTab==='memos')window.dispatchEvent(new CustomEvent('biryeong:quest',{detail:{type:'spot',id:'social'}})); // V.01-68 본편: 낮새들의 터를 열었다
     tab=nextTab==='social'?'memos':nextTab;dialog.showModal();loadedMe=false;stopDmTimer();content.replaceChildren(empty('비령의 기록을 여는 중입니다.'));
     setFeedback('');await render();
   }
