@@ -30,4 +30,8 @@ window.BIRYEONG_PORTRAITS = {
   '고설희': { base: 'assets/portraits/goseolhee-base.webp' }, // V.01-68 신공강림 에필로그
   '차이준': { base: 'assets/portraits/chaijun-base.webp' },
   '도담': { base: 'assets/portraits/dodam-base.webp' },
+  '서열하': { base: 'assets/portraits/seoyeolha-base.webp' }, // V.01-70 5 · 6장
+  '제유훤': { base: 'assets/portraits/jeyuhwon-base.webp' },
+  '주연림': { base: 'assets/portraits/juyeonrim-base.webp' },
+  '강도원': { base: 'assets/portraits/kangdowon-base.webp', panic: 'assets/portraits/kangdowon-panic.webp' }, // 6장 원고 줄의 e: 'panic' 부터 당황한 얼굴
 };

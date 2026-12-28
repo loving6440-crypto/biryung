@@ -74,7 +74,7 @@ test('V.01: 산출물은 소스에서 다시 만든 것 — 화면 묶음 · 도
   assert.ok(codex.includes('무구보관소에서 무구를 일반 강화(10~12)할 때 쓰는 재료(2·3·4개 필요).'));
   assert.ok(light.includes('.party-call-bell'), '일행 호출 종도 화이트 모드');
   const html = read('index.html');
-  assert.ok(!/\?v=D\.06/.test(html) && html.includes('?v=V.01-69'));
+  assert.ok(!/\?v=D\.06/.test(html) && html.includes('?v=V.01-70'));
 });
 
 test('V.01: 매점 판매가는 개척 터 레벨로 — 같은 터 같은 종류는 같은 값, 터가 어려울수록 비싸다', () => {
@@ -424,4 +424,15 @@ test('V.01-68: 신공강림 에필로그 — 사이트의 장면과 ch4.json 의
   const s = JSON.parse(read('story-chapters/ch4.json')).scenes.at(-1);
   assert.equal(s.id, '4-6'); assert.deepEqual(w.BIRYEONG_EPILOGUES[4], [s]);
   for (const k of ['고설희', '차이준', '도담']) { assert.ok(s.lines.some((l) => l.w === k), k); assert.ok(read(w.BIRYEONG_PORTRAITS[k].base).length > 0); }
+});
+
+test('V.01-70: 5 · 6장 새 시트 — 새 인물 얼굴 · 강도원 표정 · 쌍응수는 루트 공개 뒤', () => {
+  const w = {}; new Function('window', read('config.js'))(w); const P = w.BIRYEONG_PORTRAITS;
+  const L = (n) => JSON.parse(read(`story-chapters/ch${n}.json`)).scenes;
+  const five = L(5).flatMap((s) => s.lines), six = L(6).flatMap((s) => s.lines);
+  for (const [k, l] of [['제유훤', five], ['서열하', five], ['주연림', six], ['강도원', six]]) { assert.ok(l.some((x) => x.w === k), k); assert.ok(read(P[k].base).length > 0); }
+  const d = six.filter((x) => x.w === '강도원'); const i = d.findIndex((x) => x.x.includes('창을 돌려 달라는'));
+  assert.ok(i > 0 && d.slice(0, i).every((x) => !x.e) && d.slice(i).every((x) => x.e === 'panic') && read(P['강도원'].panic).length > 0);
+  assert.ok(!five[0].x.startsWith('6월 2일 아침'));
+  assert.ok(!JSON.stringify(six).includes('특정 시간이 되면') && JSON.stringify(L(6)[4]).includes('"V6-1"') && JSON.stringify(L(6)[4]).includes('"V6-2"'));
 });
