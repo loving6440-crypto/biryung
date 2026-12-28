@@ -28,6 +28,7 @@ import { clubState, leaveDone, waitText, CLUB_WAIT_MS } from './clubMembership.j
 import { npcEvent, placeView, activeList, acceptQuest, abandonQuest, finishQuest, goalText as npcGoalText } from './npcQuests.js'
 import { buyGardenSeed, plantGardenSeed, harvestGardenPlot, gardenPlots, harvestReady, GARDEN_GROW_MS } from '@vault/game/garden.js'
 import { HUNT_SITES } from '@vault/game/huntSites.js'
+import { RESCUE_ID, isRescue, makeRescueSite } from './rescue.js' // V.01-71 물치항 구조 터
 import { enterHuntSite, moveOnHunt, attemptHunt, leaveHuntSite, resolveHuntEncounter, useHuntItem } from '@vault/game/huntField.js'
 import { touchesBattleState } from '@vault/game/battleItems.js'
 import { openSomeonesBag, startWait as startExploreWait, claimWait as claimExploreWait, spendMp as spendExploreMp, goblinPlay, openRicePouches, ricePouchText, readShrineSign, sneakLocker } from '@vault/game/exploreActions.js'
@@ -547,13 +548,15 @@ export function usePlayHost() {
 
   // ───── 개척 ─────
   const huntActionRef = useRef(null)
+  // V.01-71 해풍괴: 이야기 상대 표(tier 4)의 요괴에서 몸을 빌린다(쓰러뜨린 기록은 따로)
+  const haepung = () => { const f = globalThis.BIRYEONG_QUESTS?.foes?.haepung; const base = BESTIARY_ENEMIES.filter((e) => e.tier === (f?.tier ?? 4) && !e.boss && (e.partySize ?? 1) <= 1)[f?.i ?? 1]; return base ? { ...base, id: 'haepung', name: f?.name ?? '해풍괴', desc: f?.blurb ?? base.desc } : null }
   const huntAction = (action) => {
     const run = () => {
       try {
         const cur = playerRef.current
         const now = Date.now()
         const stats = effectiveStats(cur, now)
-        const result = action.type === 'enter' ? enterHuntSite(cur, HUNT_SITES[action.siteId], now)
+        const result = action.type === 'enter' ? enterHuntSite(cur, action.siteId === RESCUE_ID ? makeRescueSite(haepung()) : HUNT_SITES[action.siteId], now)
           : action.type === 'move' ? moveOnHunt(cur, action.position, now)
             : action.type === 'attempt' ? attemptHunt(cur, action.nodeId, stats, now)
               : action.type === 'leave' ? leaveHuntSite(cur, now)
@@ -561,15 +564,15 @@ export function usePlayHost() {
                   : null
         if (!result) return
         if (result.error) { addLog(result.error); notify(result.error); return }
-        if (action.type === 'enter') { bump('pioneers'); collect('sites', action.siteId); bridge.quest('site', action.siteId) }
-        if (action.type === 'attempt') { bump('gathers'); bridge.quest('gather', action.nodeId) }
-        const counted = action.type === 'enter' ? npcEvent(bumpDaily(bumpWeekly(result.player, 'pioneer', 1, now), 'pioneer', 1, now), 'pioneer') : action.type === 'attempt' ? bonusGain(cur, result.player, perkV('gatherBonus'), '개척') : result.player
+        if (action.type === 'enter') { bump('pioneers'); if (action.siteId !== RESCUE_ID) collect('sites', action.siteId); bridge.quest('site', action.siteId) }
+        if (action.type === 'attempt' && isRescue(cur.huntExpedition)) { if (result.rescued) bridge.quest('rescue', result.rescued) } else if (action.type === 'attempt') { bump('gathers'); bridge.quest('gather', action.nodeId) } // V.01-71
+        const counted = action.type === 'enter' ? npcEvent(bumpDaily(bumpWeekly(result.player, 'pioneer', 1, now), 'pioneer', 1, now), 'pioneer') : action.type === 'attempt' && !isRescue(cur.huntExpedition) ? bonusGain(cur, result.player, perkV('gatherBonus'), '개척') : result.player
         let withAil = counted, ailGot = []
         if (action.type === 'attempt') { const site = HUNT_SITES[cur.huntExpedition?.siteId]; const ha = huntAilment(counted, site, { finished: counted.huntExpedition?.status === 'finished' }); withAil = ha.player; ailGot = ha.got } // vC.06 개척에서 걸리는 몸의 이상
         const next = commit(syncCodex(withAil))
         if (result.logs?.length) addLogs(result.logs)
         if (ailGot.length) gotText(ailGot, next).forEach(addLog)
-        if (action.type === 'attempt' && next.huntExpedition?.status === 'finished') addLog('개척 행동 횟수를 모두 사용하여 탐색을 마쳤다. 획득한 자원은 유지된다.')
+        if (action.type === 'attempt' && next.huntExpedition?.status === 'finished') addLog(isRescue(next.huntExpedition) ? '행동 횟수를 모두 써서 골목에서 물러났다. 구한 사람 수는 그대로다.' : '개척 행동 횟수를 모두 사용하여 탐색을 마쳤다. 획득한 자원은 유지된다.')
       } catch (error) {
         console.error('[비령] 개척 처리 오류', action, error)
         notify('개척 처리 중 오류가 났다. 진행 상태는 유지했다.')

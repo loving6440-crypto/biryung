@@ -57,6 +57,7 @@ export const ENEMY_AILMENT = {
 export function siteAilment(site) {
   const id = String(site?.id ?? ''), name = String(site?.name ?? '')
   // vD.02.3 너무 자주 걸려서 대략 절반으로
+  if (/mulchi/.test(id)) return [['hangi', 1]] // V.01-71 물에 잠긴 골목
   if (/lake|호수|샘터/.test(id + name)) return [['hangi', 3], ['gobul', 1]]
   if (/cave|동굴/.test(id + name)) return [['hyeongi', 2], ['gyundok', 1.5]]
   if (/tomb|grave|묘소/.test(id + name)) return [['salgi', 1.5], ['gyundok', 1]]

@@ -294,7 +294,7 @@
     const [id, k] = (m[2] || '').split('*');
     return { type: m[1], arg: m[2] || '', id, per: Number(k || 1), count: Number(m[3] || 1), calm: !!m[4] };
   };
-  const BUTTON = new Set(['battle', 'act', 'rescue', 'say']); // V.01-22 say: 그 자리에서 글자를 입력한다(기록실) // V.01-21 rescue: 물치항 구조(누를 때마다 의지력 20)
+  const BUTTON = new Set(['battle', 'act', 'rescue', 'say']); // V.01-22 say: 그 자리에서 글자를 입력한다(기록실) // V.01-71 rescue: 물치항 구조 터로 들어간다
   const AT_PLACE = new Set([...BUTTON]);
   const api = () => { try { return App.playApi(); } catch (_) { return null; } };
   const countOf = (id) => api()?.count(id) || 0;
@@ -322,6 +322,7 @@
     const [head, a, b, c] = parts;
     zoneKey = head === 'zone' ? a : '';
     if (!head) return 'home';
+    if (head === 'go' && a === 'pioneer' && b === 'mulchi-alley') return 'out:mulchi/alley'; // V.01-71 구조 터도 골목이다
     if (head === 'out') return `out:${a}/${b || ''}`;
     if (head === 'zone') { if (a === 'north') return 'north'; const zone = App.zones[a]; const tab = b || zone?.tabs[0]?.id; return tab ? `${tab}/${c || zone.tabs.find((t) => t.id === tab)?.sections[0]?.id || ''}` : a; }
     return head;
@@ -346,7 +347,7 @@
     if (n.type === 'spot' && n.arg === 'social') return '「낮새들의 터」 열기';
     if (n.type === 'say') return `화면에 ${n.arg === '@me' ? '내 이름' : `「${n.arg}」`}을(를) 입력하기`;
     if (n.type === 'lesson') return '본관 수업 하나 마치기 (점복학 말고 · 오늘 이미 보상을 받았어도 된다)';
-    if (n.type === 'rescue') return `무너진 집에 갇힌 사람 구하기 ${Math.min(n.have, n.count)} / ${n.count}명 — 한 번 뛰어들 때 의지력 20`;
+    if (n.type === 'rescue') return `골목에 갇힌 사람 구하기 ${Math.min(n.have, n.count)} / ${n.count}명 — 한 번 뛰어들면(의지력 20) 30턴 동안 여럿을 구한다`;
     return `${NEED_TEXT[n.type] || n.type}${n.count > 1 ? ` ${Math.min(n.have, n.count)}/${n.count}` : ''}`;
   }
 
@@ -446,6 +447,7 @@
         || (n.type === 'battle' && type === 'storyBattle' && id?.key === n.arg && id.win) || (n.type === 'inspect' && type === 'inspect' && id === n.id)
         || (n.type === 'lesson' && type === 'lesson' && id && id !== 'divination-fortune'); // V.01-21 점복학이 아닌 수업 하나
       if (match) { q.prog[n.i] = (q.prog[n.i] || 0) + 1; hit = true; }
+      if (n.type === 'rescue' && type === 'rescue') { q.prog[n.i] = (q.prog[n.i] || 0) + (Number(id) || 1); hit = true; } // V.01-71
       if (n.type === 'make' && type === 'make' && id?.id === n.id) { q.prog[n.i] = (q.prog[n.i] || 0) + (id.qty || 1); hit = true; }
     });
     if (type === 'storyBattle' && id?.calm && id.win) { q.calm[scene.id] = true; hit = true; }
@@ -510,23 +512,8 @@
         });
         out.push(form);
       } else if (n.type === 'rescue') {
-        // V.01-21 물치항 구조: 한 번 뛰어들 때 의지력 20 · 50% 확률로 1~2명 · 20% 산신의 가호 · 20% 용왕신의 가호 · 20% 해풍괴
-        out.push(btn('solid-btn quest-act', `무너진 집에 뛰어든다 · 의지력 20 (${Math.min(n.have, n.count)}/${n.count}명)`, () => {
-          const a = App.playApi(); if (!a) { toast('본편', '실행 화면을 불러오는 중이다.'); return; }
-          if (!a.spendMp?.(20)) { toast('구조', '의지력이 모자라다 — 20이 필요하다. 쉬었다 다시 뛰어들자.'); return; }
-          const roll = Math.random(), saved = Math.random() < 0.5 ? 1 + Math.floor(Math.random() * 2) : 0;
-          const lines = [];
-          if (saved) { q.prog[n.i] = (q.prog[n.i] || 0) + saved; lines.push(`${saved}명을 끌어냈다.`); } else lines.push('무너진 잔해에 막혀 아무도 끌어내지 못했다.');
-          if (roll < 0.2) lines.push('산신의 가호 — 무너지던 흙이 잠시 멈췄다.');
-          else if (roll < 0.4) lines.push('용왕신의 가호 — 밀려들던 물이 잠시 물러났다.');
-          a.save?.(); persist();
-          card({ kind: 'item', head: '구조', title: `${Math.min((q.prog[n.i] || 0), n.count)} / ${n.count}명`, lines });
-          if (roll >= 0.4 && roll < 0.6) {
-            toast('구조', '짠바람이 형체를 이루었다 — 해풍괴가 길을 막는다!');
-            const foe = D.foes.haepung; if (foe) a.storyBattle({ key: 'haepung', tier: foe.tier, i: foe.i, name: foe.name, blurb: foe.blurb, ctx: { form: 1, stage: `${scene.id}.${q.step}`, names: { player: playerName(), god: godName() } } });
-          }
-          later(); drawTracker();
-        }));
+        // V.01-71 물치항 구조 터(개척 판)를 연다 — 구한 사람은 biryeong:quest(rescue) 로 센다
+        if (!location.hash.startsWith('#/go/pioneer/mulchi-alley')) out.push(btn('solid-btn quest-act', '물에 잠긴 골목으로 들어간다', () => go('#/go/pioneer/mulchi-alley')));
       } else out.push(btn('solid-btn quest-act', n.arg || actOf(st), () => { q.prog[n.i] = (q.prog[n.i] || 0) + 1; persist(); later(); drawTracker(); }));
     });
     return out;
@@ -573,6 +560,11 @@
     if (needs.some((n) => n.type === 'tutorial' && !n.done) && loc !== 'gym/battle') row.append(btn('ghost-btn quest-act', '퇴마 실습으로', () => go(App.placeHash('gym', 'battle'))));
     if (row.children.length) box.append(row);
     return box;
+  }
+  /** V.01-71 지금 단계가 구조면 { have, count, done } */
+  function rescueState() {
+    const scene = current(), st = scene && activeStep(scene); const n = st && needState(scene, st).find((x) => x.type === 'rescue');
+    return n ? { have: n.have, count: n.count, done: n.done } : null;
   }
   function drawTracker() {
     const side = document.getElementById('questTracker');
@@ -1244,7 +1236,7 @@
   }
 
   const peek = () => { const scene = current(); const st = scene && !busy ? activeStep(scene) : null; return { id: scene?.id || null, step: st ? Q().step : -1, w: st?.w || '', at: st ? atPlace(st.w) : false, needs: st ? needState(scene, st).map((n) => ({ raw: n.raw, type: n.type, arg: n.arg, have: n.have, count: n.count, done: n.done })) : [], busy, open: Object.keys(loaded).map(Number) }; };
-  window.BiryeongQuest = { godName: () => godName(), playScene: (sc, onEnd) => { busy = true; playLines(sc, 0, sc.lines.length, () => { busy = false; onEnd && onEnd(); later(); }, false); }, sceneOpen: () => busy, at: (w) => atPlace(w), hashOf, toast: (a, b) => toast(a, b), card: (c) => card(c), fill: (t) => fill(t), extraTier: () => Math.max(1, Math.min(11, Number(routes.EXTRA_TIER) || 1)), routes, routeWait, renderBoard, renderPlace, renderAdminStory, progressText, tick, state: Q, current, peek, inspectable, refreshChapters, isOpen, replay: (id) => byId[id] && playLines(byId[id], 0, byId[id].lines.length, null, true) };
+  window.BiryeongQuest = { rescueState, godName: () => godName(), playScene: (sc, onEnd) => { busy = true; playLines(sc, 0, sc.lines.length, () => { busy = false; onEnd && onEnd(); later(); }, false); }, sceneOpen: () => busy, at: (w) => atPlace(w), hashOf, toast: (a, b) => toast(a, b), card: (c) => card(c), fill: (t) => fill(t), extraTier: () => Math.max(1, Math.min(11, Number(routes.EXTRA_TIER) || 1)), routes, routeWait, renderBoard, renderPlace, renderAdminStory, progressText, tick, state: Q, current, peek, inspectable, refreshChapters, isOpen, replay: (id) => byId[id] && playLines(byId[id], 0, byId[id].lines.length, null, true) };
   refreshChapters();
   App.route();
   drawTracker();

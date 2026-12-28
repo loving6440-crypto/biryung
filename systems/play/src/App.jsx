@@ -6,6 +6,8 @@ import Battle from '@vault/ui/components/locations/Battle.jsx'
 import HuntBattleModal from '@vault/ui/components/HuntBattleModal.jsx'
 import StoryParty from './StoryParty.jsx'
 import HuntField from '@vault/ui/components/locations/HuntField.jsx'
+import RescueField from './RescueField.jsx' // V.01-71
+import { RESCUE_ID, isRescue } from './rescue.js'
 import Workshop from '@vault/ui/components/locations/Workshop.jsx'
 import Cooking from '@vault/ui/components/locations/Cooking.jsx'
 import GameModal from '@vault/ui/components/GameModal.jsx'
@@ -115,8 +117,14 @@ export default function App() {
 
   // pioneer/<터> : 아직 개척 중이 아니면 그 터로 바로 들어간다.
   useEffect(() => {
-    if (path != null && route.screen === 'pioneer' && route.arg && HUNT_SITES[route.arg] && player && player.huntExpedition?.status !== 'active') H.huntAction({ type: 'enter', siteId: route.arg })
+    if (path != null && route.screen === 'pioneer' && route.arg && route.arg !== RESCUE_ID && HUNT_SITES[route.arg] && player && player.huntExpedition?.status !== 'active') H.huntAction({ type: 'enter', siteId: route.arg })
   }, [path]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // V.01-71 구조 터: 목표를 채우면 골목에서 저절로 나온다(뒷산 개척이 막히지 않게)
+  const hx = player?.huntExpedition
+  useEffect(() => {
+    if (isRescue(hx) && hx.status === 'active' && !hx.encounter && globalThis.BiryeongQuest?.rescueState?.()?.done) H.huntAction({ type: 'leave' })
+  }, [hx]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!player) return null
 
@@ -155,7 +163,7 @@ export default function App() {
       case 'extra':
         screen = <ExtraPicker tier={tier} admin={admin}><Battle key={route.path} {...battleProps} roster={BESTIARY_ENEMIES.filter((e) => e.tier === tier && !e.fishing)} onFinish={H.finishBattle} /></ExtraPicker>
         break
-      case 'pioneer': screen = <HuntField player={player} stats={effStats} onAction={H.huntAction} />; break
+      case 'pioneer': screen = route.arg === RESCUE_ID ? <RescueField player={player} onAction={H.huntAction} /> : <HuntField player={player} stats={effStats} onAction={H.huntAction} />; break
       case 'workshop': screen = <Workshop player={player} admin={admin} onCraft={H.craftItem} onBench={(list) => H.benchCraftAct('workshop', list)} onKnownCraft={(id, q) => H.knownCraftAct('workshop', id, q)} onStopCraft={H.endCraft} online={false} />; break
       case 'kitchen': screen = <Cooking player={player} admin={admin} onCook={H.cookItem} onBench={(list) => H.benchCraftAct('kitchen', list)} onKnownCraft={(id, q) => H.knownCraftAct('kitchen', id, q)} online={false} />; break
       case 'lesson': screen = <LessonList />; break

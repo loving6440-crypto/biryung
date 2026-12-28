@@ -74,7 +74,7 @@ test('V.01: 산출물은 소스에서 다시 만든 것 — 화면 묶음 · 도
   assert.ok(codex.includes('무구보관소에서 무구를 일반 강화(10~12)할 때 쓰는 재료(2·3·4개 필요).'));
   assert.ok(light.includes('.party-call-bell'), '일행 호출 종도 화이트 모드');
   const html = read('index.html');
-  assert.ok(!/\?v=D\.06/.test(html) && html.includes('?v=V.01-70'));
+  assert.ok(!/\?v=D\.06/.test(html) && html.includes('?v=V.01-71'));
 });
 
 test('V.01: 매점 판매가는 개척 터 레벨로 — 같은 터 같은 종류는 같은 값, 터가 어려울수록 비싸다', () => {
@@ -435,4 +435,21 @@ test('V.01-70: 5 · 6장 새 시트 — 새 인물 얼굴 · 강도원 표정 ·
   assert.ok(i > 0 && d.slice(0, i).every((x) => !x.e) && d.slice(i).every((x) => x.e === 'panic') && read(P['강도원'].panic).length > 0);
   assert.ok(!five[0].x.startsWith('6월 2일 아침'));
   assert.ok(!JSON.stringify(six).includes('특정 시간이 되면') && JSON.stringify(L(6)[4]).includes('"V6-1"') && JSON.stringify(L(6)[4]).includes('"V6-2"'));
+});
+
+test('V.01-71: 물치항 구조 터 — 한 번 뛰어들어 여럿을 구한다', async () => {
+  const R = await import('../systems/play/src/rescue.js');
+  for (const m of R.RESCUE_MAPS) {
+    assert.ok(m.length === 10 && m.every((r) => /^[.#]{10}$/.test(r)) && m[9][0] === '.');
+    const seen = new Set(['0,9']), q = [[0, 9]];
+    while (q.length) { const [x, y] = q.pop(); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + a, Y = y + b, k = `${X},${Y}`; if (m[Y]?.[X] === '.' && !seen.has(k)) { seen.add(k); q.push([X, Y]); } } }
+    assert.equal(seen.size, m.join('').split('.').length - 1, '막힌 길이 없다');
+    assert.ok(m.join('').split('#').length - 1 >= 28, '장애물이 잔뜩');
+  }
+  const S = { a: 1 }; R.registerRescue(S); assert.ok(!Object.keys(S).includes(R.RESCUE_ID) && S[R.RESCUE_ID].cost === 20);
+  const site = R.makeRescueSite({ name: '해풍괴' }); assert.ok(site.spirits.every((s) => s.chance === 0.2) && site.ghost.chance === 0.2 && site.nodes.every((n) => n.tries === 2));
+  const h = { endTurn: (p, s) => ({ ...p, huntExpedition: s }), addLog: (s) => s }; const n = { ...site.nodes[0], attemptsLeft: 2 };
+  const go = (x) => R.attemptRescue({ mp: 5, huntExpedition: { nodes: [n], maxTurns: 30 } }, n, h, 0, () => x);
+  assert.equal(go(0.2).rescued, 1); assert.equal(go(0.6).rescued, 0); assert.equal(go(0.2).player.mp, 5, '구할 때는 의지력을 쓰지 않는다');
+  const q = read('quest.js'); assert.ok(!q.includes('spendMp?.(20)') && q.includes("go('#/go/pioneer/mulchi-alley')"));
 });

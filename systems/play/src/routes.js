@@ -16,6 +16,7 @@ export const ROUTE_GROUPS = [
   ] },
   { title: '개척', items: [
     { path: 'pioneer', label: '개척', note: `터 ${Object.keys(HUNT_SITES).length}곳 고르기` },
+    { path: 'pioneer/mulchi-alley', label: '물치항 · 구조', note: '본편 6장' }, // V.01-71
     ...HUNT_PATHS.flatMap((p) => p.sites.map((s) => ({ path: `pioneer/${s.id}`, label: s.name, note: '바로 들어가기' }))),
   ] },
   { title: '제작', items: [

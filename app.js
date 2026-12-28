@@ -307,6 +307,7 @@
   function parentOf(hash) {
     const parts = decodeURIComponent(String(hash || '').replace(/^#\/?/, '')).split('/').filter(Boolean);
     if (parts[0] === 'zone' && parts.length > 2) return { hash: `#/zone/${parts[1]}`, label: ZONE_WORD[parts[1]] || '구역' };
+    if (parts[0] === 'go' && parts[2] === 'mulchi-alley') return { hash: '#/out/mulchi/alley', label: '물치항' }; // V.01-71
     if (parts[0] === 'go') { const pp = decodeURIComponent(lastPlace.replace(/^#\/?/, '')).split('/').filter(Boolean); return pp[0] === 'zone' ? { hash: lastPlace, label: ZONE_WORD[pp[1]] || '구역' } : { hash: '#/', label: '사방 지도' }; }
     return { hash: '#/', label: '사방 지도' };
   }

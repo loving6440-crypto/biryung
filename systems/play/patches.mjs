@@ -1250,3 +1250,30 @@ SOURCE_PATCHES.push({ file: "game/exploreActions.js", edits: [
   ["import { SOMEONES_BAG_ID } from './itemsB17.js'\n", "import { SOMEONES_BAG_ID } from './itemsB17.js'\nimport { SPIRIT_FORGE as __FORGE } from '@story/newSpirits.js' // V.01-65\n"],
   ["  const pool = SOMEONES_BAG_POOL()\n", "  const pool = SOMEONES_BAG_POOL().filter((id) => !__FORGE.has(id)) // V.01-65 4단계(영물 공정) 장비는 가방에서 나오지 않는다\n"]
 ] })
+// V.01-71 물치항 구조 터: 개척 판 위에서 사람을 구한다(rescue.js · RescueField.jsx)
+SOURCE_PATCHES.push({ file: "game/huntSites.js", edits: [
+  ["__remapHunt(HUNT_SITES, HUNT_PATHS, HUNT_SPECIES) // vC.06", "__registerRescue(HUNT_SITES) // V.01-71 물치항 구조 터(목록에는 세지 않는다)\n__remapHunt(HUNT_SITES, HUNT_PATHS, HUNT_SPECIES) // vC.06"],
+  ["import { TRAIL_SPECIES, TRAILS } from './huntTrails.js'", "import { TRAIL_SPECIES, TRAILS } from './huntTrails.js'\nimport { registerRescue as __registerRescue } from '@story/rescue.js'"],
+  ["  if (!site) return ['장소 데이터']", "  if (!site) return ['장소 데이터']\n  if (site.region) return [] // V.01-71 구조 터는 재료가 없다"]
+] })
+SOURCE_PATCHES.push({ file: "game/huntField.js", edits: [
+  ["import { equipOf, itemOf } from './items.js'", "import { equipOf, itemOf } from './items.js'\nimport { attemptRescue as __attemptRescue } from '@story/rescue.js'"],
+  ["  if ((player.mp || 0) < 10) return { error: '개척에는 의지력 10이 필요하다.' }", "  const __cost = site.cost ?? 10 // V.01-71\n  if ((player.mp || 0) < __cost) return { error: `${site.region ? '구조' : '개척'}에는 의지력 ${__cost}이 필요하다.` }"],
+  ["attemptsLeft: HUNT_ATTEMPTS })),", "attemptsLeft: node.tries ?? HUNT_ATTEMPTS })),"],
+  ["이동과 채집·수렵 시도는 각각 1턴이다.", "이동과 ${site.region ? '구조' : '채집·수렵 시도'}는 각각 1턴이다."],
+  ["mp: player.mp - 10, huntExpedition: session }, logs: [`개척: ${site.name}에 들어섰다. (의지력 -10)`]", "mp: player.mp - __cost, huntExpedition: session }, logs: [`${site.region ? '구조' : '개척'}: ${site.name}에 들어섰다. (의지력 -${__cost})`]"],
+  ["  const odds = huntOddsNow(player, node.kind, node.level, stats)\n", "  if (node.rescue || node.boon) return __attemptRescue(player, node, { endTurn, addLog }, now, rng) // V.01-71\n  const odds = huntOddsNow(player, node.kind, node.level, stats)\n"]
+] })
+SOURCE_PATCHES.push({ file: "ui/components/locations/HuntField.jsx", edits: [
+  ["useState(() => HUNT_SITES[expedition?.siteId] ?", "useState(() => HUNT_SITES[expedition?.siteId] && !HUNT_SITES[expedition.siteId].region ?"],
+  ["    <section className=\"mt-4\" aria-label=\"타일 수렵\">\n", "    <section className=\"mt-4\" aria-label=\"타일 수렵\">\n      {running && HUNT_SITES[expedition.siteId]?.region && <p className=\"mb-3 text-sm text-paper\">물치항 골목에서 사람을 구하는 중이다. <button type=\"button\" className=\"flat-btn text-xs\" onClick={() => { location.hash = `#/go/pioneer/${expedition.siteId}` }}>골목으로 돌아간다</button></p>}\n"]
+] })
+// V.01-71 개척 조우 안내 문구: 받침 · 영력 없음
+SOURCE_PATCHES.push({ file: "ui/components/locations/Battle.jsx", edits: [
+  ["{encounter.name}과 마주쳤다</h3>", "{encounter.name}{((c) => c >= 0 && c < 11172 && c % 28 === 0)(String(encounter.name).charCodeAt(String(encounter.name).length - 1) - 0xac00) ? '와' : '과'} 마주쳤다</h3>"],
+  ["수렵은 잠시 멈춥니다. 승리하면 영력 20을 얻습니다.</p>}", "{encounter.id === 'haepung' ? '짠바람이 형체를 이루어 길을 막는다. 물리치면 이어서 사람을 구할 수 있다.' : '수렵은 잠시 멈춥니다. 개척에서 만난 요괴는 영력을 주지 않습니다.'}</p>}"]
+] })
+SOURCE_PATCHES.push({ file: "game/huntField.js", edits: [
+  ["finish(player, now, '개척을 종료했다.'), logs: ['개척을 종료했다.']", "finish(player, now, player.huntExpedition.siteId === 'mulchi-alley' ? '골목에서 나왔다.' : '개척을 종료했다.'), logs: [player.huntExpedition.siteId === 'mulchi-alley' ? '골목에서 나왔다.' : '개척을 종료했다.']"],
+  ["'행동 가능한 턴을 소진했습니다. 개척을 종료합니다.'", "session.siteId === 'mulchi-alley' ? '물이 더 차오른다. 골목에서 물러났다.' : '행동 가능한 턴을 소진했습니다. 개척을 종료합니다.'"]
+] })
