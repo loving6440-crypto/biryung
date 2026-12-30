@@ -74,7 +74,7 @@ test('V.01: 산출물은 소스에서 다시 만든 것 — 화면 묶음 · 도
   assert.ok(codex.includes('무구보관소에서 무구를 일반 강화(10~12)할 때 쓰는 재료(2·3·4개 필요).'));
   assert.ok(light.includes('.party-call-bell'), '일행 호출 종도 화이트 모드');
   const html = read('index.html');
-  assert.ok(!/\?v=D\.06/.test(html) && html.includes('?v=V.01-71'));
+  assert.ok(!/\?v=D\.06/.test(html) && html.includes('?v=V.01-72'));
 });
 
 test('V.01: 매점 판매가는 개척 터 레벨로 — 같은 터 같은 종류는 같은 값, 터가 어려울수록 비싸다', () => {
@@ -452,4 +452,12 @@ test('V.01-71: 물치항 구조 터 — 한 번 뛰어들어 여럿을 구한다
   const go = (x) => R.attemptRescue({ mp: 5, huntExpedition: { nodes: [n], maxTurns: 30 } }, n, h, 0, () => x);
   assert.equal(go(0.2).rescued, 1); assert.equal(go(0.6).rescued, 0); assert.equal(go(0.2).player.mp, 5, '구할 때는 의지력을 쓰지 않는다');
   const q = read('quest.js'); assert.ok(!q.includes('spendMp?.(20)') && q.includes("go('#/go/pioneer/mulchi-alley')"));
+});
+
+test('V.01-72: 점검 중 화면 — 관리자 단추 · 화이트 모드 바탕 · 정중앙', () => {
+  const js = read('maintenance.js'), css = read('maintenance.css'), html = read('index.html');
+  assert.ok(html.includes('maintenance.js?v=') && html.indexOf('maintenance.css') < html.indexOf('theme-boot.js') && html.indexOf('sync.js') < html.indexOf('maintenance.js'));
+  assert.ok(css.includes("content:'점검 중입니다'") && css.includes('#f0f6ee') && css.includes('align-items:center;justify-content:center'));
+  assert.ok(js.includes("FLAG = 'MAINTENANCE'") && js.includes('!!on && !admin') && read('app.js').includes('BiryeongMaintenance?.renderAdmin(panelBody)'));
+  assert.ok(read('auth.js').includes('async freeze()') && read('theme-boot.js').includes("'biryeong-maintenance'"));
 });

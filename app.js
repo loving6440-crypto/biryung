@@ -533,6 +533,7 @@
     setTabs(panelTabs, [{ id: 'tools', label: '관리자 도구' }, { id: 'story', label: '스토리 관리' }, { id: 'server', label: '서버 관리' }], tabId, (id) => go(id === 'tools' ? '#/admin' : `#/admin/${id}`));
     if (tab === 'server') { if (window.BiryeongServer) window.BiryeongServer.renderAdmin(panelBody); else panelBody.append(para('불러오는 중이다.')); return; }
     if (tab === 'story') { if (window.BiryeongQuest) window.BiryeongQuest.renderAdminStory(panelBody); else panelBody.append(para('이야기를 불러오는 중이다.')); return; }
+    window.BiryeongMaintenance?.renderAdmin(panelBody); // V.01-72 점검 중 화면 켜기 · 끄기
     const api = playApi()?.admin, g = () => playApi()?.player;
     if (!profile()) { panelBody.append(needProfile()); }
     else if (!api) panelBody.append(para('실행 화면을 불러오는 중이다. 잠시 뒤 다시 열어 주세요.'));

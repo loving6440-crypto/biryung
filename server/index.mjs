@@ -14,7 +14,7 @@ const port=Number(process.env.PORT || 10000);
 const base=resolve(fileURLToPath(new URL('../', import.meta.url)));
 // Explicit public allowlist: never expose server/, systems/, .env, SQL or credential files.
 const PUBLIC_FILES=new Set([
-  'index.html','404.html','app.js','auth.js','config.js','styles.css','community.js','community.css',
+  'index.html','404.html','app.js','auth.js','config.js','styles.css','community.js','community.css','maintenance.js','maintenance.css',
   'game-data.js','titles.js','titles2.js','story.js','story-data.js','story-epilogue.js','sync.js','quest.js','opening.js',
   'codex-data.js','theme-light.css','theme-boot.js','server.js','market.js','cafe.js','adapt.js','beast-event.js','bgm.js','party.js'
 ]);

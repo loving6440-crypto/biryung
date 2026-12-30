@@ -400,6 +400,13 @@
       Promise.race([pushSave().then(() => rpc('bry_logout', { p_token: t })).catch(() => null), new Promise((r) => setTimeout(r, 3000))]).then(() => { del(TOKEN_KEY(id)); done(); });
     },
     server: SERVER, token, rpc, errorText, pushSave, markDirty, frozen: () => leaving,
+    // V.01-72 점검: 못 올린 기록을 올리고(길어야 5초) 이 화면을 멈춘다 — 그 뒤로는 적지도 올리지도 않는다
+    async freeze() {
+      if (leaving) return;
+      const end = Date.now() + 5000;
+      try { await Promise.race([pushSave(), new Promise((ok) => setTimeout(ok, 5000))]); while (pushing && Date.now() < end) await new Promise((ok) => setTimeout(ok, 100)); } catch (_) { /* 이 브라우저의 기록은 남는다 */ }
+      leaving = true;
+    },
     call: (name, args = {}) => rpc(name, { p_token: token(), ...args }), // 로그인한 계정으로 서버 함수를 부른다
     list: () => Object.values(readAcc().users).map((u) => { const raw = get(saveKey(u.id)); let name = ''; try { name = (raw && JSON.parse(raw)?.profile?.name) || ''; } catch (_) { /* 기록이 깨졌으면 이름 없이 */ } return { id: u.id, name, createdAt: u.createdAt, admin: !!u.admin, hasSave: !!raw }; }),
     resetPassword(id, pw) { const acc = readAcc(); const u = acc.users[id]; if (!u || !Auth.isAdmin()) return false; if (String(pw).length < 4) return false; u.salt = newSalt(); u.hash = hashPw(u.salt, pw); return writeAcc(acc); },

@@ -21,6 +21,7 @@
   const inStory = () => document.body.classList.contains('is-scene') || document.body.classList.contains('is-opening') || !!document.getElementById('opening');
   const wanted = () => {
     if (muted || volume <= 0) return null;
+    if (document.documentElement?.classList?.contains('is-maint')) return null; // V.01-72 점검 중
     if (battle) return battle;
     if (inStory()) return null;
     // 새 가입·로그인·프로필 화면에서도 비전투 음악은 재생한다.

@@ -1,0 +1,6 @@
+/* 비령 V.01-72 점검 중 화면 — 고른 테마와 상관없이 늘 화이트 모드 바탕색. 글자는 화면 정중앙. */
+html.is-maint,html.is-maint body{background:#f0f6ee !important;overflow:hidden !important;height:100%}
+html.is-maint body>*:not(#maintExit){display:none !important}
+html.is-maint body::before{content:'점검 중입니다';position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:radial-gradient(ellipse at 50% 0%,#e7f1e4 0%,#edf4eb 43%,#f0f6ee 100%);color:#23432e;font-family:var(--ui-font-family);font-size:clamp(22px,5vw,34px);line-height:1.4;text-align:center;word-break:keep-all;z-index:1}
+#maintExit{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:2;padding:8px 14px;border:1px solid #57a879;background:#ebf3e8;color:#23432e;font-size:13px;cursor:pointer}
+#maintChip{position:fixed;left:50%;top:6px;transform:translateX(-50%);z-index:9000;max-width:92vw;padding:5px 12px;border:1px solid #57a879;background:#ebf3e8;color:#23432e;font-size:12px;text-decoration:none;white-space:nowrap}
