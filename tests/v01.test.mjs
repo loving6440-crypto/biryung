@@ -74,7 +74,7 @@ test('V.01: 산출물은 소스에서 다시 만든 것 — 화면 묶음 · 도
   assert.ok(codex.includes('무구보관소에서 무구를 일반 강화(10~12)할 때 쓰는 재료(2·3·4개 필요).'));
   assert.ok(light.includes('.party-call-bell'), '일행 호출 종도 화이트 모드');
   const html = read('index.html');
-  assert.ok(!/\?v=D\.06/.test(html) && html.includes('?v=V.01-74'));
+  assert.ok(!/\?v=D\.06/.test(html) && html.includes('?v=V.01-75'));
 });
 
 test('V.01: 매점 판매가는 개척 터 레벨로 — 같은 터 같은 종류는 같은 값, 터가 어려울수록 비싸다', () => {
@@ -491,4 +491,20 @@ test('V.01-74: 아이템은 난이도가 높을수록 좋다 · 전투용/개척
   for (const r of T.TOP_RECIPES) assert.ok(ids.has(r.result), r.result)
   const [x] = applyBalance([{ id: 'zz', kind: 'food', tags: ['완성품'], effect: { partyHp: 1 }, battle: true }])
   assert.ok(x.tags.includes('전투 중 사용 가능') && x.tags.includes('#턴소모有'))
+})
+
+test('V.01-75: 전설은 움직임 개수가 정해져 있고 순서만 섞인다 · 기믹이 모두 다르다 · 업적', async () => {
+  const L = await import('../systems/play/src/legends.js'), F = await import('../systems/play/src/fishing.js'), { SPOT_FISH } = await import('../systems/play/src/fishData.js')
+  const all = Object.values(SPOT_FISH).flatMap((s) => s.l.map((e) => e.f))
+  assert.equal(new Set(all).size, 24); assert.ok(all.every((f) => L.LEGENDS[f]))
+  assert.equal(new Set(Object.values(L.LEGENDS).map((x) => x.g)).size, 24)
+  for (const f of all) {
+    const a = F.moveSeq({ f, temper: 'legend' }), b = F.moveSeq({ f, temper: 'legend' }), c = (s) => ['rest', 'hold', 'rush', 'dive'].map((k) => s.filter((x) => x === k).length)
+    assert.deepEqual(c(a), L.LEGENDS[f].mix); assert.deepEqual(c(b), L.LEGENDS[f].mix)
+  }
+  const seqs = new Set(Array.from({ length: 12 }, () => F.moveSeq({ f: 'f310', temper: 'legend' }).join())); assert.ok(seqs.size > 6)
+  assert.ok(F.timeOk('새벽 3시~4시', { hour: 3, minute: 55 }) && !F.timeOk('새벽 3시~4시', { hour: 4, minute: 0 }))
+  const w = {}; for (const f of ['titles.js', 'titles2.js', 'titles3.js']) new Function('window', read(f))(w)
+  assert.ok(w.BIRYEONG_ACHIEVEMENTS.filter((a) => a.group === 'fishing').length >= 10)
+  assert.ok(w.BIRYEONG_TITLES.every((t) => t.perkText))
 })

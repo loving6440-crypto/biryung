@@ -134,7 +134,7 @@ const items = ITEMS.map((i) => ({ id: i.id, name: name(i.id), kind: kindOf(i), t
 const rec = recipes.map((r) => { const i = byId[r.result]; return { id: r.id, resultId: r.result, tier: r.tier, place: r.place, result: name(r.result), qty: r.yield ?? 1, kind: kindOf(i), effect: effectOf(i), lore: swap(R.ITEM_RESKIN[r.result]?.desc ?? i.desc), use: useText(i), combo: r.inputs.map(([id, n]) => `${name(id)} ×${n}`).join(' + '), parts: r.inputs.length, isNew: r.isNew === 'story' ? `v1.3 본편 — ${r.unlock === 'quest' ? '퀘스트가 가르친다' : `「${QD.foes[r.unlock.slice(5)]?.name}」 격파로 열린다`}` : r.isNew ? (r.result.startsWith('nw-') ? 'v1.5 새 아이템(겹치던 v1.0 제작법 자리)' : 'v1.0 신규') : '기존' } })
 
 globalThis.window = {}
-for (const f of ['titles.js', 'titles2.js', 'story-data.js']) new Function('window', readFileSync(join(ROOT, f), 'utf8'))(globalThis.window)
+for (const f of ['titles.js', 'titles2.js', 'titles3.js', 'story-data.js']) new Function('window', readFileSync(join(ROOT, f), 'utf8'))(globalThis.window)
 const A = window.BIRYEONG_ACHIEVEMENTS, GN = Object.fromEntries(window.BIRYEONG_ACHIEVEMENT_GROUPS.map((g) => [g.id, g.name]))
 const titles = window.BIRYEONG_TITLES.map((t) => { const a = A.find((x) => x.title === t.id); return { name: t.name, desc: t.desc, tier: t.tier, group: a ? GN[a.group] : t.from === 'story' ? '본편' : '처음부터', how: a ? `업적 「${a.name}」 — ${a.hint}` : t.from === 'story' ? `본편 퀘스트 — ${t.desc}` : '처음부터 가지고 있다', perk: t.perkText, isNew: a?.group === 'neo' ? 'v1.0 신규' : a?.group === 'home' ? 'v1.5 본교' : t.from === 'story' ? 'v1.2 본편' : '기존' } })
 const TBY = Object.fromEntries(window.BIRYEONG_TITLES.map((t) => [t.id, t]))

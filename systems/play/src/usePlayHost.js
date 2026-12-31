@@ -13,6 +13,7 @@ import { maxStack, canAddInventory, claimPending, limitNewGains } from '@vault/g
 import { lostFindChance, LOST_FIND_ITEMS } from './lostFind.js'
 import * as Beasts from './beasts.js'
 import * as Fishing from './fishing.js' // V.01-57 낚시
+import { legendOf } from './legends.js' // V.01-75
 import { sfx as __sfx } from '@vault/game/sfx.js' // vD.06.1 [테마 관리]의 효과음 끄기가 실행 화면에도 닿게
 globalThis.BiryeongSfx = __sfx
 try { if (localStorage.getItem('biryeong-sfx') === 'off') __sfx.setMuted(true) } catch { /* 저장소 없음 */ } // vD.05 신수들의 터: 새끼 신수 기르기
@@ -1511,6 +1512,15 @@ const openTierNow = () => Math.max(1, Math.min(10, Number(globalThis.BiryeongQue
   }
   // V.01-57 낚시 — Fishing.jsx 가 부른다. 상태는 player.fishing(계정 기록과 함께 저장). 규칙은 fishing.js
   const chapterDone = (n) => { try { return !!globalThis.BiryeongQuest?.state?.()?.chapters?.[n] } catch { return false } }
+  /** V.01-75 낚시 업적: 어보에서 바로 센다(예전에 낚은 것까지) */
+  const fishPeaks = (p) => {
+    const f = Fishing.stateOf(p), dex = Object.entries(f.dex ?? {})
+    if (!dex.length && !f.junk) return
+    const lg = dex.filter(([id]) => legendOf(id))
+    peak('fishKinds', dex.length); peak('fishBig', dex.filter(([, d]) => d.big).length); peak('fishLegends', lg.length); peak('fishLegendRel', lg.reduce((n, [, d]) => n + (d.rel || 0), 0))
+    peak('fishLevel', Fishing.levelOf(f.xp)); peak('fishJunk', Object.values(f.junk ?? {}).reduce((n, v) => n + v, 0))
+  }
+  useEffect(() => { if (player) fishPeaks(player) }, [!!player]) // eslint-disable-line react-hooks/exhaustive-deps
   const fishAct = (kind, a = {}) => {
     const cur = playerRef.current, now = Date.now()
     if (!cur) return { error: '아직 준비 중이다.' }
@@ -1542,6 +1552,9 @@ const openTierNow = () => Math.max(1, Math.min(10, Number(globalThis.BiryeongQue
     const lv0 = Fishing.levelOf(Fishing.stateOf(cur).xp), lv1 = Fishing.levelOf(Fishing.stateOf(next).xp)
     commit(next)
     if (kind === 'land' && r.got) { addLog(`[낚시] ${r.got.name}${r.got.cm ? ` ${r.got.cm}cm` : ''}을(를) 낚았다.${r.newRec && !r.first ? ' (새 기록!)' : ''}`); bridge.quest('fish', r.got.f || r.got.name) }
+    fishPeaks(playerRef.current)
+    if (kind === 'guard') collect('fishGuards', Fishing.stateOf(cur).pending?.spot)
+    if ((kind === 'idleCollect' || kind === 'trapCollect') && r.got?.length) bump('fishIdle', r.got.length)
     if (r.got && Array.isArray(r.got) && r.got.length) addLog(`[낚시] 거둔 것: ${r.got.map((c) => c.name).join(', ')}`)
     if (r.money) addLog(`[낚시] 어망의 것을 팔아 ${r.money}냥을 받았다.`)
     if (r.gain && Object.keys(r.gain).length) addLog(`[낚시] 손질해서 얻은 것: ${Object.entries(r.gain).map(([id, n]) => `${itemOf(id)?.name ?? id} ×${n}`).join(', ')}`)

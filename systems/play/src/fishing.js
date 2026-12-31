@@ -6,6 +6,7 @@
 //   · 어보: 어종마다 별 셋(★ 낚음 · ★★ 대물 · ★★★ 열 마리, 전설은 놓아주기), 낚시 숙련 1~20
 // 영력은 주지 않는다. 냥 · 재료 · 기록이 보상이다.
 import { FISH, SPOT_FISH } from './fishData.js'
+import { LEGENDS, legendOf, legendSeq, legendShown, legendAhead, legendStep, legendTurns } from './legends.js' // V.01-75 전설마다 다른 기믹
 import { weatherAt, kst } from './weather.js' // V.01-58 시간대마다 이어지는 날씨
 
 export const SPOTS = {
@@ -79,7 +80,7 @@ export function tideOf(now = Date.now()) {
 export function timeOk(text = '', t) {
   const s = String(text)
   if (!s || s.startsWith('언제나')) return true
-  if (s.includes('3시 10분')) return t.hour === 3 && t.minute >= 10 && t.minute < 20
+  if (s.includes('3시~4시')) return t.hour === 3 // V.01-75 10분은 너무 짧았다
   if (s.includes('보름') && !t.moon.full) return false
   if (s.includes('그믐') && !t.moon.dark) return false
   if ((s.includes('비 오는') || s.includes('비 내리는')) && !(t.weather === '비' || t.weather === '천둥')) return false
@@ -162,6 +163,7 @@ export function rollCatch(spot, t, { dist = 'mid', bait = null, idle = false, im
 /** 줄다리기에서 물고기가 할 움직임 순서. 전설은 어종마다 정해진 6수가 되풀이된다(외울 수 있다). */
 export function moveSeq(c, rng = Math.random, len = 16) {
   const keys = ['rest', 'hold', 'rush', 'dive']
+  if (legendOf(c.f)) return legendSeq(legendOf(c.f), rng) // V.01-75 개수는 정해져 있고 순서만 섞인다
   if (c.temper === 'legend') {
     const h = hashOf(c.f)
     const pat = Array.from({ length: 6 }, (_, i) => keys[(h >>> (i * 3)) % 4])
@@ -171,12 +173,13 @@ export function moveSeq(c, rng = Math.random, len = 16) {
   return Array.from({ length: len }, () => pickW(Object.entries(w), rng))
 }
 /** 보이는 움직임: 전설 중 몇은 하나씩 거짓(헛것)을 보인다 */
-export function shownSeq(c, seq) {
+export function shownSeq(c, seq, rng = Math.random) {
+  if (legendOf(c.f)) return legendShown(legendOf(c.f), seq, rng)
   if (c.temper !== 'legend' || hashOf(c.f) % 2 === 0) return seq
   const keys = ['rest', 'hold', 'rush', 'dive']
   return seq.map((m, i) => (i % 6 === 3 ? keys[(keys.indexOf(m) + 2) % 4] : m))
 }
-export const startDist = (c) => (c.temper === 'legend' ? 8 : 4 + Math.floor(3 * Math.max(0, Math.min(0.999, (c.cm - c.range[0]) / Math.max(0.1, c.range[1] - c.range[0])))))
+export const startDist = (c) => (legendOf(c.f) ? legendOf(c.f).start : c.temper === 'legend' ? 8 : 4 + Math.floor(3 * Math.max(0, Math.min(0.999, (c.cm - c.range[0]) / Math.max(0.1, c.range[1] - c.range[0])))))
 
 // ── 찌 읽기 ──
 export function bobs(rng = Math.random) {
@@ -201,21 +204,29 @@ const MATRIX = {
 export const TUG_START = 4
 export const tugLimit = (stats, rod) => 10 + Math.floor((stats?.endurance ?? 0) / 10) + (rod?.limit ?? 0)
 export const tugTurns = (lv) => 12 + unlocksOf(lv).extraTurn
+/** 줄다리기의 전체 차례: 전설은 어종마다 정해진 수(숙련 15의 덤은 차례 대신 줄 한계 +1) */
+export const turnsOf = (pd, lv) => (legendOf(pd.f) && pd.seq?.length === legendTurns(legendOf(pd.f)) ? pd.seq.length : tugTurns(lv))
+export const limitOf = (pd, stats, rod, lv) => tugLimit(stats, rod) + (legendOf(pd.f) && unlocksOf(lv).extraTurn ? 1 : 0)
+export const legendInfo = (pd) => { const L = legendOf(pd?.f); return L ? { name: L.name, desc: L.desc, turns: legendTurns(L), rush: L.mix[2] } : null }
+/** 지금 보이는 다음 움직임들(보이지 않는 것은 null) */
+export const aheadOf = (pd, st, n) => { const s = pd.shown ?? pd.seq, L = legendOf(pd.f); return L ? legendAhead(L, st, s, n) : s.slice(st.turn, st.turn + n) }
 export function tugStep(st, action, stats, rod, rng = Math.random) {
   const move = st.seq[st.turn] ?? 'hold'
   let [dd, dt] = MATRIX[move][action]
   const notes = []
   if (action === 'pull' && rng() < Math.min(0.6, (stats?.aggression ?? 0) * 0.02)) { dd -= 1; notes.push('힘껏 당겼다') }
   if (rng() < Math.max(0, 0.4 - (stats?.control ?? 0) * 0.01)) { const j = rng() < 0.5 ? -1 : 1; dt += j; notes.push(j > 0 ? '줄이 출렁였다' : '줄이 잠깐 느슨해졌다') }
+  let limit = st.limit, g = st.g
+  if (legendOf(st.f)) { const r = legendStep(legendOf(st.f), st, move, action, dd, dt); dd = r.dd; dt = r.dt; limit = r.limit; g = r.g; if (r.note) notes.push(r.note) }
   let dist = st.dist + dd, ten = st.ten + dt, saves = st.saves
   let end = null
-  if (ten > st.limit && saves > 0) { saves -= 1; ten = st.limit; notes.push('용수염이 끊어지기 직전에 버텼다') }
+  if (ten > limit && saves > 0) { saves -= 1; ten = limit; notes.push('용수염이 끊어지기 직전에 버텼다') }
   if (dist <= 0) end = 'land'
-  else if (ten > st.limit) end = 'snap'
+  else if (ten > limit) end = 'snap'
   else if (ten <= 0) end = 'slip'
   else if (dist > st.start + 3) end = 'flee'
   else if (st.turn + 1 >= st.turns) end = 'timeout'
-  return { ...st, dist: Math.max(0, dist), ten: Math.max(0, ten), saves, turn: st.turn + 1, end, last: { move, action, dd, dt, notes } }
+  return { ...st, limit, g, dist: Math.max(0, dist), ten: Math.max(0, ten), saves, turn: st.turn + 1, end, last: { move, action, dd, dt, notes } }
 }
 export const END_TEXT = { land: '끌어올렸다!', snap: '줄이 끊어졌다…', slip: '바늘이 빠져 버렸다…', flee: '멀리 달아나 버렸다…', timeout: '힘이 빠져 놓치고 말았다…' }
 
@@ -287,7 +298,7 @@ export function cast(p, spot, { dist = 'mid', bait, stats, chapterDone, admin = 
   let pending = { spot, dist, bait, at: now, ...c }
   if (c.kind === 'fish') {
     const seq = moveSeq(c, rng)
-    pending = { ...pending, seq, shown: shownSeq(c, seq), start: startDist(c) }
+    pending = { ...pending, seq, shown: shownSeq(c, seq, rng), start: startDist(c) }
   }
   pending.bobs = bobs(rng)
   pending.mark = rng() < markChance(stats)
@@ -427,7 +438,7 @@ export function condOf(text = '') {
   for (const [rx, w] of W) if (rx.test(s + ' ')) { weather = w; s = (s + ' ').replace(rx, '').trim() }
   s = s.replace(/^(날|뒤)$/, '').trim()
   if (!s || s === '언제나') return { weather, time: '언제나' }
-  if (/3시 10분/.test(s)) return { weather, time: s }
+  if (/3시~4시/.test(s)) return { weather, time: s }
   const time = s.replace(/새벽|아침|점심|저녁|낮|밤/, (m) => SLOT_HOURS[m] ?? m)
   return { weather, time }
 }

@@ -158,9 +158,9 @@ function BobStage({ pd, act, onDone }) {
 function TugStage({ pd, rod, act, onDone }) {
   const stats = bridge.api.fishStats?.() ?? {}
   const lv = F.levelOf(F.stateOf(bridge.api.player).xp)
-  const [st, setSt] = useState(() => ({ dist: pd.start, start: pd.start, ten: F.TUG_START, turn: 0, turns: F.tugTurns(lv), limit: F.tugLimit(stats, rod), saves: rod?.save ?? 0, seq: pd.seq, end: null, last: null }))
+  const [st, setSt] = useState(() => ({ dist: pd.start, start: pd.start, ten: F.TUG_START, turn: 0, turns: F.turnsOf(pd, lv), limit: F.limitOf(pd, stats, rod, lv), saves: rod?.save ?? 0, seq: pd.seq, f: pd.f, end: null, last: null }))
   const ahead = F.seeAhead(stats)
-  const shown = (pd.shown ?? pd.seq).slice(st.turn, st.turn + ahead)
+  const shown = F.aheadOf(pd, st, ahead), lg = F.legendInfo(pd) // V.01-75 전설의 기믹
   const go = (a) => {
     if (st.end) return
     const n = F.tugStep(st, a, stats, rod)
@@ -173,12 +173,13 @@ function TugStage({ pd, rod, act, onDone }) {
   return (
     <div className="space-y-3" data-fish-tug>
       <p className="text-sm text-paper/85">무언가 걸렸다! <span className="text-paper/60">({F.TEMPER_NAME[pd.temper] ?? '?'})</span></p>
+      {lg && <div className="border border-gold/50 px-3 py-2 text-xs text-paper/85" data-fish-legend=""><b className="text-gold">{lg.name}</b> <span className="text-paper/60">모두 {lg.turns}수 · 돌진 {lg.rush}번(순서는 매번 다르다)</span><p className="pt-0.5">{lg.desc}</p></div>}
       <div className="space-y-1 text-[11px] text-paper/70">
         <p>거리 {st.dist}칸</p><Bar value={st.dist} max={st.start + 3} cls="bg-sky-400/70" />
         <p className="pt-1">줄 긴장도 {st.ten} / {st.limit}</p><Bar value={st.ten} max={st.limit + 1} cls={st.ten >= st.limit - 1 ? 'bg-crimson' : 'bg-gold'} />
         <p className="pt-1">남은 차례 {Math.max(0, st.turns - st.turn)}</p>
       </div>
-      <p className="text-xs text-paper/75" data-fish-ahead>{ahead ? `다음 움직임: ${shown.map((m) => F.MOVE_NAME[m]).join(' → ')}` : '물고기의 움직임이 보이지 않는다. (안목 15부터 보인다)'}</p>
+      <p className="text-xs text-paper/75" data-fish-ahead>{ahead ? `다음 움직임: ${shown.length ? shown.map((m) => F.MOVE_NAME[m] ?? '？').join(' → ') : '보이지 않는다'}` : '물고기의 움직임이 보이지 않는다. (안목 15부터 보인다)'}</p>
       {st.last && <p className="text-xs text-paper/60">물고기: {F.MOVE_NAME[st.last.move]} · 나: {{ pull: '당겼다', give: '풀어 주었다', hold: '버텼다' }[st.last.action]}{st.last.notes.length ? ` · ${st.last.notes.join(' · ')}` : ''}</p>}
       {st.end ? <p className="font-serif text-gold">{F.END_TEXT[st.end]}</p> : (
         <div className="flex flex-wrap gap-2">
