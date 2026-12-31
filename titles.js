@@ -132,7 +132,7 @@ window.BIRYEONG_ACHIEVEMENTS = [
   { id: 'p-tier10', group: 'peak', name: '십 단계', desc: '열 번째 단계의 상대를 쓰러뜨렸다.', hint: '추가전투 10단계 상대를 이긴다.', when: { count: 'tierMax', n: 10 }, title: 't-p-tier10' },
   { id: 'p-bosses', group: 'peak', name: '열 우두머리', desc: '모든 단계의 우두머리를 꺾었다.', hint: '서로 다른 보스 10종을 모두 이긴다.', when: { pset: 'bosses', n: 10 }, title: 't-p-bosses' },
   { id: 'p-beaten', group: 'peak', name: '전부', desc: '나타난 모든 것을 한 번씩 쓰러뜨렸다.', hint: '모든 상대 57종을 이긴다.', when: { pset: 'beaten', n: 57 }, title: 't-p-beaten' },
-  { id: 'p-stat60', group: 'peak', name: '한 갈래의 끝', desc: '한 가지 기질을 끝까지 밀었다.', hint: '육조 스탯 하나를 40(최대)까지 올린다.', when: { count: 'statMax', n: 40 }, title: 't-p-stat60' },
+  { id: 'p-stat60', group: 'peak', name: '한 갈래의 끝', desc: '한 가지 기질을 끝까지 밀었다.', hint: '육조 스탯 하나를 40까지 올린다.', when: { count: 'statMax', n: 40 }, title: 't-p-stat60' },
   { id: 'p-statall30', group: 'peak', name: '치우침 없음', desc: '여섯 갈래가 모두 서른을 넘었다.', hint: '육조 스탯을 모두 30 이상으로 올린다.', when: { count: 'statMin', n: 30 }, title: 't-p-statall30' },
   { id: 'p-statsum', group: 'peak', name: '이백사십', desc: '여섯 갈래의 합이 이백사십.', hint: '육조 스탯의 합을 240까지 올린다.', when: { count: 'statSum', n: 240 }, title: 't-p-statsum' },
   { id: 'p-recipes', group: 'peak', name: '모든 조합', desc: '거의 모든 것을 만들 줄 안다.', hint: '서로 다른 제작법 120가지로 만든다.', when: { pset: 'recipes', n: 120 }, title: 't-p-recipes' },

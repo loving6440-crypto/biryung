@@ -13,6 +13,7 @@ const { COOK_RECIPES } = await imp('cooking.js')
 const hunt = await imp('huntSites.js')
 // vC.06: 실행 화면과 같은 개척 터 레벨 · 이름(만렙 40 기준) — huntLevels.js
 ;(await import(join(ROOT, 'systems/play/src/huntLevels.js'))).remapHuntSites(hunt.HUNT_SITES, hunt.HUNT_PATHS, hunt.HUNT_SPECIES)
+;(await import(join(ROOT, 'systems/play/src/topSite.js'))).addTopSite(hunt.HUNT_SITES, hunt.HUNT_PATHS, hunt.HUNT_SPECIES) // V.01-74
 const garden = await imp('garden.js')
 const R = await import(join(ROOT, 'systems/biryeong/reskin.data.js'))
 await import(join(ROOT, 'systems/play/src/story5.js')) // V.01-21 2권(5~7장) 본편 물건 · 제작법을 STORY_ITEMS · STORY_RECIPES 에 더한다
@@ -22,6 +23,8 @@ const { ITEM_RETUNE, STORE_PRICES, applyTextFix, applyWorkbookItemEdits, NEW_STO
 const { LOST_FIND_CHANCE, LOST_FIND_ITEMS } = await import(join(ROOT, 'systems/play/src/lostFind.js')) // vD.04 탐사 중 분실물
 const SPR = await import(join(ROOT, 'systems/play/src/newSpirits.js')) // vD.02 새 영물의 전리품 · 물건
 const ITEMS = [...VAULT_ITEMS, ...R.STORY_ITEMS, ...R.NEW_ITEMS, ...AIL.AIL_ITEMS, ...SPR.NEW_SPIRIT_ITEMS].map((i) => (R.ITEM_EDITS?.[i.id] ? { ...i, ...R.ITEM_EDITS[i.id] } : i)).map((i) => (ITEM_RETUNE[i.id] ? { ...i, ...ITEM_RETUNE[i.id] } : i)).map((i) => (NEW_STORE[i.id] ? { ...i, ...NEW_STORE[i.id], effect: {} } : i)).map((i) => (STORE_PRICES[i.id] != null && i.price != null ? { ...i, price: STORE_PRICES[i.id] } : i)).map((i) => applyTextFix([{ ...i }])[0]).map((i) => applyWorkbookItemEdits([i])[0]) // v1.3 본편 · v1.5 새 아이템 · v1.6 시트 수정
+for (const [i, it] of ITEMS.entries()) ITEMS[i] = { ...it }
+;(await import(join(ROOT, 'systems/play/src/itemBalance.js'))).applyBalance(ITEMS) // V.01-74 난이도에 맞춘 효과
 const swap = (t) => R.TEXT_SWAPS.reduce((s, [a, b]) => s.split(a).join(b), String(t ?? ''))
 const name = (id) => R.ITEM_RESKIN[id]?.name ?? ITEMS.find((i) => i.id === id)?.name ?? id
 const byId = Object.fromEntries(ITEMS.map((i) => [i.id, i]))

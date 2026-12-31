@@ -187,9 +187,19 @@ export function usePlayHost() {
   // V.01 시간 기운은 기록(timedAt)에 남긴 때부터 센다 — 화면을 꺼 두었다 다시 켜도 그동안의 회복이 한꺼번에 들어온다
   const regenFrom = (p) => p?.timedAt ?? regenAt.current ?? 0
   const timedRegenDue = (p, now) => ['hpRegen', 'mpRegen'].some((k) => p.timed?.[k]?.until > regenFrom(p)) && now - regenFrom(p) >= 60000
+  // V.01-74 육조 40~50 구간: 아이템으로 얻은 영력이 얼마나 남아 있는지(itemSpirit) 따로 센다. 영력을 쓰면 아이템으로 얻은 것부터 빠진다.
+  const trackItemSpirit = (prev, p) => {
+    const was = prev?.itemSpirit || 0, now = p?.itemSpirit || 0
+    if (!p || (!was && !now)) return p
+    const spent = Math.max(0, (prev?.spirit || 0) - (p.spirit || 0))
+    const left = Math.max(0, Math.min(Math.floor(p.spirit || 0), now === was && !p.keepItemSpirit ? was - spent : now))
+    if (left === now && !p.keepItemSpirit) return p
+    const { keepItemSpirit, ...rest } = p
+    return { ...rest, itemSpirit: left }
+  }
   const commit = useCallback((next) => {
     const prev = playerRef.current
-    const safe = syncPlum(syncCodex(clampSpirit(protectBags(prev, limitNewGains(prev, next))))) // 한 번이라도 손에 넣은 아이템은 도감에 남는다
+    const safe = trackItemSpirit(prev, syncPlum(syncCodex(clampSpirit(protectBags(prev, limitNewGains(prev, next)))))) // 한 번이라도 손에 넣은 아이템은 도감에 남는다
     playerRef.current = safe
     globalThis.__BRY_MPMAX = safe?.mpMax // vB.03: 빼앗은 영능력이 의지력을 되찾을 때 최대치를 넘지 않게(battle.js stolenTurn)
     setPlayerState(safe)
@@ -367,12 +377,17 @@ export function usePlayHost() {
   const beginRest = (kind, minutes) => guard(() => { commit(startRest(playerRef.current, kind, minutes)); addLog(`양호실에서 ${minutes}분 동안 ${REST_KINDS[kind].label}를 시작했다.`) })
   const endRest = () => { if (!playerRef.current.resting) return; commit({ ...playerRef.current, resting: null }); addLog('스스로 멈춰 휴식을 그만뒀다. (회복 없음)') }
 
+  const STAT_SOFT = 40, ITEM_SPIRIT_MSG = '영력을 주는 아이템은 해당 레벨 구간에 사용할 수 없습니다.'
   const upgradeStat = (key) => {
     const cur = playerRef.current
     const now = cur.stats[key]
     const cost = now * STAT_UPGRADE_COST_PER_POINT
     if ((!admin && now >= STAT_MAX) || cur.spirit < cost) return
-    const done = commit({ ...cur, spirit: cur.spirit - cost, stats: { ...cur.stats, [key]: now + 1 } })
+    // V.01-74 40부터 50까지는 아이템으로 얻은 영력을 쓸 수 없다. 40이 안 된 육조가 있으면 거기에 먼저 쓰고, 모두 40을 넘겼으면 아이템으로 얻은 몫만 빼고 센다.
+    const high = !admin && now >= STAT_SOFT, held = cur.itemSpirit || 0
+    if (high && held > 0 && STAT_KEYS.some((k) => (cur.stats?.[k] ?? 0) < STAT_SOFT)) { notify(ITEM_SPIRIT_MSG); addLog(`${ITEM_SPIRIT_MSG} (아이템으로 얻은 영력 ${held}이(가) 남아 있다. 40이 안 된 다른 육조를 먼저 올리자.)`); return ITEM_SPIRIT_MSG }
+    if (high && cur.spirit - held < cost) { notify(ITEM_SPIRIT_MSG); return ITEM_SPIRIT_MSG }
+    const done = commit({ ...cur, spirit: cur.spirit - cost, stats: { ...cur.stats, [key]: now + 1 }, ...(high && held > 0 ? { keepItemSpirit: true } : {}) })
     const back = Math.floor(cost * perkV('statRefund') / 100)
     if (back > 0) { commit({ ...playerRef.current, spirit: playerRef.current.spirit + back }); addLog(`칭호의 기능: 단련에 쓴 영력 ${back}이(가) 되돌아왔다.`) }
     bump('statUps'); peak('statMax', now + 1); peak('statSum', STAT_KEYS.reduce((a, k) => a + Math.floor(done.stats[k] || 0), 0)); peak('statMin', Math.min(...STAT_KEYS.map((k) => Math.floor(done.stats[k] || 0))))
@@ -930,6 +945,7 @@ export function usePlayHost() {
     const eRaw = n > 1 ? Object.fromEntries(Object.entries(e0).map(([k, v]) => [k, !STACKABLE.includes(k) ? v : typeof v === 'number' ? v * n : k === 'mpStats' ? Array(n).fill(v).flat() : k === 'giveHp' || k === 'giveMp' ? { ...v, self: (v.self || 0) * n } : v])) : e0 // vD.02.2 쌓이는 효과만 n배
     const e = battleRef.current ? soloEffect(eRaw) : eRaw // V.01-53 혼자 싸울 때 「일행 전원」 효과는 나에게 — 일행 전투와 똑같이
     const healOnly = Object.keys(e).every((k) => ['hp', 'mp', 'giveHp', 'giveMp'].includes(k))
+    if (e.spirit && !admin && STAT_KEYS.every((k) => (cur.stats?.[k] ?? 0) >= STAT_SOFT)) { notify(ITEM_SPIRIT_MSG); return } // V.01-74 육조가 모두 40 이상이면 영력을 주는 물건은 쓰지 못한다
     if (battleRef.current && afflictRef.current.itemSeal) { notify('주머니를 빼앗겨 지금은 아이템을 쓸 수 없다.'); return }
     if (battleRef.current && afflictRef.current.healBlock && healOnly && (e.hp || e.giveHp)) { notify('돌림병 탓에 지금은 회복 아이템이 듣지 않는다.'); return }
     if (e0.trainUnder10) { // vD.02.3 숯: 1개 = 10 미만 스탯 +1 · 체력 −30 / 99개 = 어떤 스탯이든 +1 · 체력 −90
@@ -981,7 +997,7 @@ export function usePlayHost() {
     const inventory = { ...cur.inventory, [id]: cur.inventory[id] - n }
     if (inventory[id] <= 0) delete inventory[id]
     if (battleRef.current && e.instantKill) parts.push('함께 싸운 모두(나)가 사흘 동안 [저주]') // V.01-53 혼자 써도 일행 전투와 같게
-    const next = commit({ ...cur, ...(battleRef.current && e.instantKill ? { curseUntil: Math.max(cur.curseUntil || 0, now0 + 3 * 24 * 3600_000) } : {}), ...(buffs ? { buffs } : {}), inventory, hp, mp, money: e.sellMoney ? (cur.money || 0) + e.sellMoney : cur.money, weakUntil: battleRef.current && e.instantKill ? Math.max(weakUntil || 0, now0 + 3 * 24 * 3600_000) : weakUntil, ...(e.spirit ? { spirit: (cur.spirit || 0) + e.spirit } : {}) })
+    const next = commit({ ...cur, ...(battleRef.current && e.instantKill ? { curseUntil: Math.max(cur.curseUntil || 0, now0 + 3 * 24 * 3600_000) } : {}), ...(buffs ? { buffs } : {}), inventory, hp, mp, money: e.sellMoney ? (cur.money || 0) + e.sellMoney : cur.money, weakUntil: battleRef.current && e.instantKill ? Math.max(weakUntil || 0, now0 + 3 * 24 * 3600_000) : weakUntil, ...(e.spirit ? { spirit: (cur.spirit || 0) + e.spirit, itemSpirit: (cur.itemSpirit || 0) + e.spirit } : {}) })
     if (e.spirit) parts.push(`영력 +${(next.spirit || 0) - (cur.spirit || 0)}`)
     if (e.timed) { // vD.02 n분 동안의 기운(같은 기운은 센 쪽 · 긴 쪽으로)
       const c1 = playerRef.current, nowT = Date.now(), k = e.timed.kind
@@ -1313,7 +1329,7 @@ export function usePlayHost() {
     if (added.length) { p = { ...p, buffs: [...(p.buffs ?? []).filter((b) => b.until > now0), ...added.map((b) => ({ src: 'party-item', stat: b.stat, amount: b.amount, until: now0 + b.ms }))] }; parts.push(added.map((b) => `${STAT_META[b.stat]?.label ?? b.stat} +${b.amount}`).join(' · ')) }
     if (e.cureWeak) { p = { ...p, weakUntil: p.curseUntil > now0 ? p.curseUntil : 0 }; parts.push('[쇠약] 회복') }
     else if (e.weakCap != null && (p.weakUntil || 0) > now0) { p = { ...p, weakUntil: Math.max(p.curseUntil > now0 ? p.curseUntil : 0, Math.min(p.weakUntil, now0 + e.weakCap)) }; parts.push('[쇠약] 남은 시간이 줄었다') }
-    if (e.spirit) { p = { ...p, spirit: (p.spirit || 0) + e.spirit }; parts.push(`영력 +${e.spirit}`) }
+    if (e.spirit) { p = { ...p, spirit: (p.spirit || 0) + e.spirit, itemSpirit: (p.itemSpirit || 0) + e.spirit }; parts.push(`영력 +${e.spirit}`) }
     if (e.cureAil) { const r = cureAilments(p, e.cureAil); p = r.player; if (r.cured.length) parts.push(`${r.cured.map(ailLabel).join(' · ')} 나았다`) }
     if (e.shortenAil) { const r = shortenAilments(p, e.shortenAil); p = r.player }
     if (e.ailGuard) { const g = Object.fromEntries(Object.entries(p.ailGuard ?? {}).filter(([, t]) => t > now0)); for (const x of e.ailGuard) g[x] = now0 + NURSE_GUARD_MIN * 60000; p = { ...p, ailGuard: g } }

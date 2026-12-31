@@ -40,8 +40,10 @@ export const SITE_SPIRIT = {
   'left-trail-20': ['oldTurtle', 305],
 }
 
+import { TOP_ITEMS, TOP_RECIPES } from './topSite.js' // V.01-74 하늘못 벼랑 · 4단 요리/장비
 const MAT = (id, name, desc, pixel) => ({ id, kind: 'material', tags: ['재료'], name, price: null, desc, effectText: '제작용 재료', effect: {}, battle: false, pixel })
 export const NEW_SPIRIT_ITEMS = [
+  ...TOP_ITEMS,
   MAT('white-rabbit-fur', '흰 토끼털', '흰 토끼가 남긴 털 한 줌. 달빛을 머금은 듯 보드랍다.', { t: 'fur', p: 'cream' }),
   MAT('sotdae-duck-feather', '솟대 오리 깃', '나무 오리가 떨군 깃. 깃털인데 나뭇결이 비친다.', { t: 'feather', p: 'soy' }),
   MAT('fire-rat-fur', '불쥐 털', '불 속에서 사는 쥐의 털. 불에 넣어도 타지 않고 따뜻하기만 하다.', { t: 'fur', p: 'ember' }),
@@ -75,6 +77,7 @@ export const NEW_SPIRIT_ITEMS = [
 ]
 
 export const NEW_SPIRIT_RECIPES = [
+  ...TOP_RECIPES,
   { id: 'sp-r-rabbit-moon-bell', result: 'rabbit-moon-bell', inputs: [['white-rabbit-fur', 2], ['twine', 1]], tier: 2 },
   { id: 'sp-r-sotdae-feather-charm', result: 'sotdae-feather-charm', inputs: [['sotdae-duck-feather', 2], ['charm-scrap', 1]], tier: 2 },
   { id: 'sp-r-fire-rat-cloth', result: 'fire-rat-cloth', inputs: [['fire-rat-fur', 3], ['yarn-ball', 1]], tier: 2 },

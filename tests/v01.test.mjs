@@ -74,7 +74,7 @@ test('V.01: 산출물은 소스에서 다시 만든 것 — 화면 묶음 · 도
   assert.ok(codex.includes('무구보관소에서 무구를 일반 강화(10~12)할 때 쓰는 재료(2·3·4개 필요).'));
   assert.ok(light.includes('.party-call-bell'), '일행 호출 종도 화이트 모드');
   const html = read('index.html');
-  assert.ok(!/\?v=D\.06/.test(html) && html.includes('?v=V.01-73'));
+  assert.ok(!/\?v=D\.06/.test(html) && html.includes('?v=V.01-74'));
 });
 
 test('V.01: 매점 판매가는 개척 터 레벨로 — 같은 터 같은 종류는 같은 값, 터가 어려울수록 비싸다', () => {
@@ -467,4 +467,28 @@ test('V.01-73 서버: 보이는 칭호 · 보낸 서신 · 새 댓글 알림이 
     const s = readFileSync(new URL(`../${f}`, import.meta.url), 'utf8')
     for (const k of ['bry_title_set', "'sent', (select", 'bry_reply_seen', "'last_msg'"]) assert.ok(s.includes(k), `${f}: ${k}`)
   }
+})
+
+test('V.01-74: 아이템은 난이도가 높을수록 좋다 · 전투용/개척용이 나뉜다 · 하늘못 벼랑 재료는 모두 쓰인다', async () => {
+  const { ITEM_BALANCE: B, applyBalance } = await import('../systems/play/src/itemBalance.js')
+  const T = await import('../systems/play/src/topSite.js')
+  for (const [id, b] of Object.entries(B)) {
+    const e = b.effect ?? {}
+    assert.ok(!(e.hunt && (e.battleStat || e.onlyBattle)), `${id} 는 한쪽에서만`)
+    assert.ok(!e.hunt?.stat?.aggression && !e.battleStat?.insight && !e.partyStat?.insight, `${id} 쓸모없는 육조`)
+  }
+  // 같은 갈래는 어려운 쪽이 반드시 낫다
+  const up = (ids, f) => ids.reduce((a, id) => { const v = f(B[id].effect); assert.ok(v > a, `${id}: ${v} > ${a}`); return v }, 0)
+  up(['cinnabar-paste', 'nw-crystal-whetstone', 'antler-tonic', 'nw-wolf-howl-charm', 'white-wolf-amulet', 'tp-moon-whetstone', 'tp-moon-edge', 'tp-war-paste'], (e) => Math.max(...Object.values(e.battleStat)))
+  up(['grilled-mushroom', 'ghostfire-lantern', 'pine-nut-porridge', 'nw-soul-lamp', 'tp-moss-lamp', 'tp-star-lantern', 'tp-galaxy-lantern'], (e) => e.hunt.turns)
+  up(['curse-doll', 'nw-seal-stamp', 'sealing-talisman', 'nw-double-seal', 'turtle-oracle', 'tp-haetae-seal', 'tp-border-oracle'], (e) => e.drainSpirit)
+  const spirit = { 'nw-namul-rice': 5, 'fortune-pill': 20, 'nw-fortune-taffy': 30, 'elixir-of-youth': 40, 'turtle-shell-tonic': 60 }
+  for (const [id, was] of Object.entries(spirit)) { const v = B[id].effect.spirit; assert.ok(v >= was / 3 && v <= was / 2 + 0.5, `${id} 영력 ${v}`) }
+  const used = new Set(T.TOP_RECIPES.flatMap((r) => r.inputs.map(([i]) => i))), ids = new Set(T.TOP_ITEMS.map((i) => i.id))
+  for (const i of T.TOP_ITEMS.filter((x) => x.kind === 'material')) assert.ok(used.has(i.id), `${i.name} 은 어디에도 안 쓰인다`)
+  for (const t of [1, 2, 3]) assert.equal(T.TOP_RECIPES.filter((r) => r.id.startsWith('r-tp-') && r.tier === t).length, 10)
+  assert.equal(T.TOP_RECIPES.filter((r) => r.id.startsWith('r-fd-') && r.tier === 4 && r.place === 'K').length, 20)
+  for (const r of T.TOP_RECIPES) assert.ok(ids.has(r.result), r.result)
+  const [x] = applyBalance([{ id: 'zz', kind: 'food', tags: ['완성품'], effect: { partyHp: 1 }, battle: true }])
+  assert.ok(x.tags.includes('전투 중 사용 가능') && x.tags.includes('#턴소모有'))
 })

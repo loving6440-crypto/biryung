@@ -654,7 +654,7 @@ export function itemMatches(item, query0) {
     ],
   },
   // ── vC.02 육조 스탯 만렙 40(무구 · 칭호 · 음식 보정은 따로 얹힌다). 이미 40을 넘긴 기록은 들어올 때 40으로 맞춰진다(progress.js). ──
-  { file: 'game/constants.js', edits: [["export const STAT_MAX = 50 //", "export const STAT_MAX = 40 //"]] },
+  { file: 'game/constants.js', edits: [["export const STAT_MAX = 50 //", "export const STAT_MAX = 50 //"]] },
   // ── vB.04 하루 영력 전투 3번(모든 전투 통틀어) · 냥은 제한 없음 ──
   {
     file: 'game/progress.js',
@@ -1432,4 +1432,17 @@ SOURCE_PATCHES.push({ file: "ui/components/InventoryModal.jsx", edits: [
   ["<div className=\"mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-edge/15 pt-3 text-xs\" data-bag-take>", "<div className=\"sticky bottom-[-1rem] z-10 mt-3 flex max-h-[60vh] flex-wrap items-center justify-end gap-2 overflow-y-auto rounded-xl border border-gold/50 p-3 text-xs shadow-2xl\" style={{ background: 'var(--c-ink)' }} data-bag-take>"],
   ["<ul className=\"mt-1.5 grid grid-cols-1 gap-1.5 sm:grid-cols-3\">\n              {[0, 1, 2]", "<ul className=\"mt-1.5 grid grid-cols-3 gap-1.5\">\n              {[0, 1, 2]"],
   ["<div className=\"mt-1 flex gap-1\">\n                    <button type=\"button\" disabled={inBattle || !set}", "<div className=\"mt-1 flex flex-wrap gap-1\">\n                    <button type=\"button\" disabled={inBattle || !set}"]
+] })
+// V.01-74 최상위 개척 터
+SOURCE_PATCHES.push({ file: "game/huntSites.js", edits: [
+  ["__remapHunt(HUNT_SITES, HUNT_PATHS, HUNT_SPECIES) // vC.06", "__remapHunt(HUNT_SITES, HUNT_PATHS, HUNT_SPECIES)\n__addTopSite(HUNT_SITES, HUNT_PATHS, HUNT_SPECIES, { point, routeOf, ghost: bestiaryGhost }) // V.01-74 하늘못 벼랑\n// vC.06"],
+  ["import { remapHuntSites as __remapHunt } from '@story/huntLevels.js'", "import { remapHuntSites as __remapHunt } from '@story/huntLevels.js'\nimport { addTopSite as __addTopSite } from '@story/topSite.js'"]
+] })
+// V.01-74 피해 줄이기 글
+SOURCE_PATCHES.push({ file: "game/battleItems.js", edits: [
+  ["${effect.dmgCut <= 0.5 ? '절반으로' : '1/3 줄어든다'}", "${effect.dmgCut === 0.5 ? '절반이 된다' : `${Math.round((1 - effect.dmgCut) * 100)}% 줄어든다`}"]
+] })
+// V.01-74 피해 줄이기 글
+SOURCE_PATCHES.push({ file: "game/mbattle.js", edits: [
+  ["${e.dmgCut <= 0.5 ? '절반으로' : '1/3 줄어든다'}", "${e.dmgCut === 0.5 ? '절반이 된다' : `${Math.round((1 - e.dmgCut) * 100)}% 줄어든다`}"]
 ] })

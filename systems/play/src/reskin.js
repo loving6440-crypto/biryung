@@ -11,6 +11,7 @@ import { raiseBossFloors, rescaleEnemy, TIER_REC } from './tierScale.js'
 import { reconceptPractice } from './practiceEnemies.js'
 import { retuneItems, NEW_STORE } from './itemRetune.js'
 import { applyDualStat, applySoloParity } from './dualStat.js'
+import { applyBalance } from './itemBalance.js'
 // vC.01 추가전투 6~10단계를 주 단위 공개 기준으로 다시 맞춘다(tierScale.js). 본편 보스 · 산길 요괴도 이 수치를 바탕으로 쓴다.
 for (const e of BESTIARY_ENEMIES) rescaleEnemy(e)
 raiseBossFloors(BESTIARY_ENEMIES) // V.01-66 보스 · 다인 전투 적은 같은 단계 개인 전투 적보다 세다
@@ -34,6 +35,7 @@ for (const item of ITEMS) {
 retuneItems(ITEMS) // vD.01 아이템 효과 겹침 정리(itemRetune.js)
 applySoloParity(ITEMS) // V.01-53
 applyDualStat(ITEMS) // V.01-42 육조 아이템: 전투 중엔 전투용, 개척 중엔 개척용
+applyBalance(ITEMS) // V.01-74 난이도(적정 레벨 · 단)에 맞춰 효과 · 태그를 다시 정한다(전투용 · 개척용은 하나로 나눈다)
 for (const id of Object.keys(NEW_STORE)) { const it = ITEMS.find((i) => i.id === id); if (it && !STORE_ITEMS.includes(it)) STORE_ITEMS.push(it) } // vD.04 매점에 새로 들인 물건(우정 편지)
 for (const e of ALL_ENEMIES) {
   const r = ENEMY_RESKIN[e.id]
@@ -92,7 +94,11 @@ RECIPES.push(...NEW_RECIPES.W.map(withNote))
 COOK_RECIPES.push(...NEW_RECIPES.K.map(withNote))
 // vC.06 몸의 이상을 낫게 하는 물건 28가지(ailments.js) — 1단계: 완치 · 시간 줄이기 / 2단계: 완치 + 회복
 // vD.02 새 영물 5종의 전리품으로 만드는 물건
-for (const r of NEW_SPIRIT_RECIPES) RECIPES.push({ ...withNote(r), note: `${withNote(r).note} · 영물의 전리품` })
+for (const r0 of NEW_SPIRIT_RECIPES) {
+  const { place, ...r } = r0 // V.01-74 조리실(K) 것도
+  const note = place === 'K' ? withNote(r).note.replace('4단계 · 영물 공정(아래 단의 장비를 다시 벼린다)', '4단계 · 잔칫상(3단 요리에 한 번 더 손을 댄다)') : /^tp-/.test(r.result) ? withNote(r).note : `${withNote(r).note} · 영물의 전리품`
+  ;(place === 'K' ? COOK_RECIPES : RECIPES).push({ ...withNote(r), note })
+}
 // V.01 재료 조합이 다른 레시피와 겹치던 것 고침(쑥물 부적과 같은 한지 · 쑥 · 부적 먹물 → 금줄은 노끈으로 꼰다)
 for (const r of [...RECIPES, ...COOK_RECIPES]) if (RECIPE_FIX[r.id]) r.inputs = RECIPE_FIX[r.id].map((x) => [...x])
 for (const r of AIL_RECIPES) { const { place, ...rest } = r; (place === 'K' ? COOK_RECIPES : RECIPES).push({ ...withNote(rest), note: `${withNote(rest).note} · 몸의 이상` }) }

@@ -26,6 +26,7 @@ raiseBossFloors(__BE) // V.01-66 실행 화면(reskin.js)과 같게
 Object.assign(__RS, TIER_REC)
 const { HUNT_SITES, HUNT_PATHS: __HP, HUNT_SPECIES: __HS } = await imp('huntSites.js')
 ;(await import(join(ROOT, 'systems/play/src/huntLevels.js'))).remapHuntSites(HUNT_SITES, __HP, __HS) // vC.06
+;(await import(join(ROOT, 'systems/play/src/topSite.js'))).addTopSite(HUNT_SITES, __HP, __HS) // V.01-74 하늘못 벼랑
 // vD.02.6 터 이름을 바꾼 뒤에 도감 목록을 읽는다(codex.js 는 읽힐 때 개척 요괴의 터 이름을 적어 둔다)
 const { yogoeList: __yogoe } = await imp('codex.js')
 // vD.02.6 추가전투는 둘레길이 아니라 뒷산 퇴마 실습장에서 한다
