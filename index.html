@@ -10,37 +10,38 @@
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="assets/favicon.png" type="image/png" sizes="64x64">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/font-kopub@1.0">
-  <link rel="stylesheet" href="styles.css?v=V.01-72">
-  <link rel="stylesheet" href="play/play.css?v=V.01-72">
-  <link rel="stylesheet" href="theme-light.css?v=V.01-72">
-  <link rel="stylesheet" href="maintenance.css?v=V.01-72">
-  <script src="theme-boot.js?v=V.01-72"></script>
-  <script src="game-data.js?v=V.01-72" defer></script>
-  <script src="config.js?v=V.01-72" defer></script>
-  <script src="auth.js?v=V.01-72" defer></script>
-  <script src="titles.js?v=V.01-72" defer></script>
-  <script src="titles2.js?v=V.01-72" defer></script>
-  <script src="titles-final.js?v=V.01-72" defer></script>
-  <script src="story.js?v=V.01-72" defer></script>
-  <script src="play/play.js?v=V.01-72" defer></script>
-  <script src="story-data.js?v=V.01-72" defer></script>
-  <script src="story-epilogue.js?v=V.01-72" defer></script>
-  <script src="sync.js?v=V.01-72" defer></script>
-  <script src="maintenance.js?v=V.01-72" defer></script>
-  <script src="codex-data.js?v=V.01-72" defer></script>
-  <script src="app.js?v=V.01-72" defer></script>
-  <script src="quest.js?v=V.01-72" defer></script>
-  <script src="opening.js?v=V.01-72" defer></script>
-  <script src="server.js?v=V.01-72" defer></script>
-  <script src="market.js?v=V.01-72" defer></script>
-  <script src="cafe.js?v=V.01-72" defer></script>
-  <script src="adapt.js?v=V.01-72" defer></script>
-  <script src="beast-event.js?v=V.01-72" defer></script>
-  <script src="bgm.js?v=V.01-72" defer></script>
-  <script src="community.js?v=V.01-72" defer></script>
-  <script src="party-log.js?v=V.01-72" defer></script>
-  <script src="party.js?v=V.01-72" defer></script>
-  <link rel="stylesheet" href="community.css?v=V.01-72">
+  <link rel="stylesheet" href="styles.css?v=V.01-73">
+  <link rel="stylesheet" href="play/play.css?v=V.01-73">
+  <link rel="stylesheet" href="theme-light.css?v=V.01-73">
+  <link rel="stylesheet" href="maintenance.css?v=V.01-73">
+  <script src="theme-boot.js?v=V.01-73"></script>
+  <script src="game-data.js?v=V.01-73" defer></script>
+  <script src="config.js?v=V.01-73" defer></script>
+  <script src="auth.js?v=V.01-73" defer></script>
+  <script src="titles.js?v=V.01-73" defer></script>
+  <script src="titles2.js?v=V.01-73" defer></script>
+  <script src="titles-final.js?v=V.01-73" defer></script>
+  <script src="story.js?v=V.01-73" defer></script>
+  <script src="play/play.js?v=V.01-73" defer></script>
+  <script src="story-data.js?v=V.01-73" defer></script>
+  <script src="story-epilogue.js?v=V.01-73" defer></script>
+  <script src="sync.js?v=V.01-73" defer></script>
+  <script src="maintenance.js?v=V.01-73" defer></script>
+  <script src="codex-data.js?v=V.01-73" defer></script>
+  <script src="app.js?v=V.01-73" defer></script>
+  <script src="quest.js?v=V.01-73" defer></script>
+  <script src="opening.js?v=V.01-73" defer></script>
+  <script src="server.js?v=V.01-73" defer></script>
+  <script src="market.js?v=V.01-73" defer></script>
+  <script src="cafe.js?v=V.01-73" defer></script>
+  <script src="adapt.js?v=V.01-73" defer></script>
+  <script src="beast-event.js?v=V.01-73" defer></script>
+  <script src="bgm.js?v=V.01-73" defer></script>
+  <script src="alerts.js?v=V.01-73" defer></script>
+  <script src="community.js?v=V.01-73" defer></script>
+  <script src="party-log.js?v=V.01-73" defer></script>
+  <script src="party.js?v=V.01-73" defer></script>
+  <link rel="stylesheet" href="community.css?v=V.01-73">
 </head>
 <body>
   <div class="world-dots" aria-hidden="true"></div>
@@ -230,6 +231,7 @@
         <div class="status-bars" id="statusBars"></div>
         <div class="action-heading"><span>육조 스탯</span><span>SIX ROOTS</span></div>
         <div class="status-stats" id="statusStats"></div>
+        <button type="button" class="quest-fold" id="questFold" aria-expanded="true" aria-controls="questTracker" hidden>▽ <span>퀘스트 접기</span></button>
         <div class="quest-tracker" id="questTracker" aria-label="본편 퀘스트 진행" aria-live="polite"></div>
         <div class="npc-tracker" id="npcTracker" aria-label="받은 부탁" hidden></div>
         <button type="button" class="cafe-settle-btn" data-menu="cafe"><i>茶</i><span>카페 정산</span><small>카페 기록을 적고 보상 받기</small></button>

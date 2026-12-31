@@ -693,7 +693,7 @@ test('vC.07.6: 보스 전투 준비(출발 뒤 아이템 3 · 영능력 2) · �
   const mbp = applyPatchesSync('game/mbattle.js', readFileSync(join(ROOT, 'systems/vault/modules/game/mbattle.js'), 'utf8'))
   assert.ok(pt.includes('mb.enemy.bringLimit') && mbp.includes('stealUses: m.stealUses || {}') && mbp.includes('mpMax:m.mpMax') && mbp.includes('amount: act.amount'))
   for (const m of mbp.matchAll(/stealUses: m\.stealUses \|\| \{\},[\s\S]{0,400}/g)) assert.ok(!m[0].slice(10).includes('stealUses:'), '같은 칸이 두 번 적히지 않는다')
-  assert.ok(mbp.includes('if (__borrow) { m.borrowPsychic -= 1') && !mbp.includes('typeof __borrow'), '붉은여우 부적 빌려 쓰기는 한 번 쓰면 줄어든다')
+  assert.ok(mbp.includes('m.foxPsychics = [...new Set(') && !mbp.includes('typeof __borrow'), 'V.01-73 붉은여우 부적: 고른 영능력을 그 전투 동안 쓴다')
 })
 
 test('vD.01: 뒷산 탐사 · 얼굴 그림 매끈하게 · 퀘스트 잔상 · 띠링 · 우편함 · 상태 설명 · 옆 창 일행 대화', () => {
@@ -1032,7 +1032,7 @@ test('vD.06: 이벤트 「학생 괴담 수칙」 — 관리자 공개 · 신수
   assert.ok(ev.includes("key: 'beast'") && ev.includes('6: \'이름 없는 것에게는 이름을 불러 주어라\''))
   const q = readFileSync(join(ROOT, 'quest.js'), 'utf8')
   assert.ok(q.includes("sync.adminRoute(adminCode(), 'BEAST_EVENT'") && q.includes('최초에 이름을 정하면 이름을 바꿀 수 없습니다. 확인하셨습니까?'))
-  assert.ok(readFileSync(join(ROOT, 'index.html'), 'utf8').includes('beast-event.js?v=V.01-72'))
+  assert.ok(readFileSync(join(ROOT, 'index.html'), 'utf8').includes('beast-event.js?v=V.01-73'))
   const pt = readFileSync(join(ROOT, 'systems/play/patches.mjs'), 'utf8'); assert.ok(pt.includes('data-beast-locked') && pt.includes('아직 공개되지 않았다.'))
   const sp = readFileSync(join(ROOT, 'systems/play/src/StoryParty.jsx'), 'utf8'); assert.ok(sp.includes("st.p === 'smear' && act === 'call'"))
   const bc = readFileSync(join(ROOT, 'systems/play/src/BeastCare.jsx'), 'utf8'); assert.ok(!bc.includes('이름 바꾸기') && !bc.includes('아기 ') && bc.includes('NAME_NOTICE'))

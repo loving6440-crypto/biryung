@@ -58,3 +58,7 @@ button:has(> svg[data-item-kind]) > .truncate, div:has(> svg[data-item-kind]) > 
 .emph-key{color:#f2d24a;font-weight:700;text-decoration:underline;text-decoration-color:rgba(242,210,74,.5);text-underline-offset:2px}
 .emph-status{color:#ffb86b;font-weight:700}
 .emph-soft{color:#9fd3a8;font-weight:700}
+/* V.01-73 쓸지 말지 고르는 단추: 글자와 바탕을 확실히 나눈다(테마와 상관없이 흰 글자) */
+.yn-btn{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:8px 18px;border-radius:8px;border:2px solid #fff;font-size:15px;font-weight:700;color:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.55);cursor:pointer}
+.yn-btn.yn-yes{background:#17643f}.yn-btn.yn-no{background:#8e2622}.yn-btn.yn-off{background:#3a4149}
+.yn-btn:hover:not(:disabled){filter:brightness(1.12)}

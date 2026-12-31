@@ -1027,6 +1027,131 @@ begin
        from room_bells b where b.room_id = r.id order by b.id desc limit 1) end);
 end $$;
 
+-- ════════ V.01-73 알림 · 보이는 칭호 · 우편함(보낸 것 · 시스템 나눔) · 서신 다섯 칸 ════════
+-- ── 1) 알림: 일행 대화의 마지막 말 · 내 글에 달린 새 댓글 ─────────────────
+do $$ begin
+  if not exists (select 1 from information_schema.columns where table_schema = 'biryeong_private' and table_name = 'accounts' and column_name = 'reply_seen') then
+    alter table biryeong_private.accounts add column reply_seen bigint not null default 0;
+    update biryeong_private.accounts set reply_seen = coalesce((select max(id) from biryeong_private.posts), 0); -- 예전 댓글까지 한꺼번에 울리지 않게
+  end if;
+end $$;
+create or replace function public.bry_presence(p_token text, p_seen bigint default 0) returns jsonb
+  language plpgsql security definer set search_path = biryeong_private, public, extensions as $$
+declare a biryeong_private.accounts := who(p_token); r biryeong_private.rooms;
+begin
+  perform maint_tick();
+  r := my_room(a);
+  return jsonb_build_object(
+    'invites', (select coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'from', card(f), 'at', i.created_at) order by i.id), '[]'::jsonb)
+      from invites i join accounts f on f.id = i.from_id where i.to_id = a.id and i.status = 'pending' and i.created_at > now() - interval '10 minutes'),
+    'room', case when r.id is null then null else room_json(r) || jsonb_build_object('last', (select coalesce(max(id), 0) from room_msgs where room_id = r.id),
+      'unread', (select count(*) from room_msgs m where m.room_id = r.id and m.id > coalesce(p_seen, 0) and m.sender <> a.username),
+      -- V.01-73 다른 화면에서도 누가 무슨 말을 했는지 보인다
+      'last_msg', (select jsonb_build_object('id', m.id, 'name', m.name, 'body', left(m.body, 120)) from room_msgs m where m.room_id = r.id and m.id > coalesce(p_seen, 0) and m.sender <> a.username order by m.id desc limit 1)) end,
+    -- V.01-73 낮새들의 터: 내 글에 달린 새 댓글(내가 쓴 것은 빼고 · 읽은 곳까지는 accounts.reply_seen)
+    'replies', (select jsonb_build_object('count', count(*), 'list', coalesce((jsonb_agg(jsonb_build_object('id', x.id, 'post', x.parent_id, 'name', x.name, 'body', left(x.body, 120)) order by x.id desc) filter (where x.rn <= 5)), '[]'::jsonb))
+      from (select c.id, c.parent_id, c.body, f.display_name as name, row_number() over (order by c.id desc) as rn
+        from posts p join posts c on c.parent_id = p.id join accounts f on f.id = c.author
+        where p.author = a.id and p.parent_id is null and c.author <> a.id and c.id > a.reply_seen) x),
+    'mail', (select count(*) from grants g where (g.target = a.id or g.target is null) and g.created_at > now() - interval '30 days' and not exists (select 1 from grant_claims c where c.grant_id = g.id and c.account_id = a.id)),
+    -- vD.01 안 읽은 밀담 수도 여기서 — 밀담 알림(띠링)이 25~30초 안에 온다
+    'dm', (select count(*) from dm_threads t where a.id in (t.user_low, t.user_high) and t.last_by is not null and t.last_by <> a.id and t.last_at > case when t.user_low = a.id then t.seen_low else t.seen_high end),
+    'fight', case when r.id is null then null else (select party_json(p) || jsonb_build_object('host_name', (select x->>'name' from jsonb_array_elements(p.members) x limit 1))
+      from parties p where p.stage = 'room:' || r.id and p.status = 'open' and p.host <> a.id and p.updated_at > now() - interval '15 minutes' and jsonb_array_length(p.members) < 4
+        and not (p.members @> jsonb_build_array(jsonb_build_object('u', a.username))) order by p.id desc limit 1) end,
+    -- vD.02.3 관리자의 팝업 공지(정해 둔 시간 안에 접속해 있는 사람에게 한 번 뜬다)
+    'popup', (select jsonb_build_object('id', pp.id, 'body', pp.body, 'reload', pp.reload, 'at', pp.created_at) from popups pp where pp.until > now() order by pp.id desc limit 1),
+    'bell', case when r.id is null then null else
+      (select jsonb_build_object('id',b.id,'room',b.room_id,'sender',b.sender,'name',b.name,'at',b.at)
+       from room_bells b where b.room_id = r.id order by b.id desc limit 1) end);
+end $$;
+create or replace function public.bry_reply_seen(p_token text, p_id bigint) returns jsonb
+  language plpgsql security definer set search_path = biryeong_private, public, extensions as $$
+declare a biryeong_private.accounts := who(p_token);
+begin
+  update accounts set reply_seen = greatest(reply_seen, least(coalesce(p_id, 0), coalesce((select max(id) from posts), 0))) where id = a.id;
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.bry_reply_seen(text, bigint) from public;
+grant execute on function public.bry_reply_seen(text, bigint) to anon, authenticated;
+
+-- ── 2) 보이는 칭호: 이름 옆에 붙는다(접속자 · 일행 대화 · 낮새들의 터 · 밀담) ─────────────
+alter table biryeong_private.accounts add column if not exists title_id text not null default '';
+create or replace function biryeong_private.card(a biryeong_private.accounts) returns jsonb language sql stable as $$
+  select jsonb_build_object('username', a.username, 'display_name', a.display_name, 'avatar_symbol', a.avatar_symbol, 'accent', a.accent, 'chat_title', a.chat_title, 'role', a.role, 'title', a.title_id) $$;
+create or replace function public.bry_title_set(p_token text, p_title text) returns jsonb
+  language plpgsql security definer set search_path = biryeong_private, public, extensions as $$
+declare a biryeong_private.accounts := who(p_token);
+begin
+  if coalesce(p_title, '') !~ '^[A-Za-z0-9_-]{0,60}$' then raise exception 'invalid_value'; end if;
+  if a.title_id is distinct from coalesce(p_title, '') then update accounts set title_id = coalesce(p_title, '') where id = a.id; end if;
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.bry_title_set(text, text) from public;
+grant execute on function public.bry_title_set(text, text) to anon, authenticated;
+create or replace function biryeong_private.room_json(r biryeong_private.rooms) returns jsonb language sql stable as $$
+  select jsonb_build_object('id', r.id, 'kind', r.kind, 'status', r.status, 'members', r.members, 'everyone', r.everyone, 'created_at', r.created_at, 'ended_at', r.ended_at,
+    'leader', r.members->0->>'u',
+    'titles', (select coalesce(jsonb_object_agg(x.username, x.title_id), '{}'::jsonb) from biryeong_private.accounts x
+      where x.title_id <> '' and x.username in (select e->>'u' from jsonb_array_elements(coalesce(r.everyone, r.members)) e))) $$;
+
+-- ── 3) 우편함: 보낸 것도 함께(예전에 보낸 것까지) · 유저 서신과 시스템 우편을 가른다 ────────
+create index if not exists grants_gift_by on biryeong_private.grants (gift_by, id desc) where gift_by is not null;
+create or replace function public.bry_mail_list(p_token text) returns jsonb
+  language plpgsql security definer set search_path = biryeong_private, public, extensions as $$
+declare a biryeong_private.accounts := who(p_token); same_name boolean;
+begin
+  perform throttle_do('mail:' || a.id, 20, 60);
+  -- 보낸 계정이 적히기 전(gift_by 가 빈) 선물: 표시 이름이 나와 같고, 그 이름을 쓰는 사람이 나뿐일 때만 내가 보낸 것으로 본다
+  same_name := (select count(*) from accounts where display_name = a.display_name) = 1;
+  return jsonb_build_object(
+    'mail', (select coalesce(jsonb_agg(jsonb_build_object('id', g.id, 'payload', g.payload, 'note', g.note, 'gift_from', g.gift_from, 'admin', g.gift_from is null, 'everyone', g.target is null,
+        'system', g.gift_from is null or (g.gift_from = '벼룩시장' and g.gift_by is null), 'created_at', g.created_at, 'claimed_at', c.claimed_at) order by g.id desc), '[]'::jsonb)
+      from (
+        (select * from grants where target = a.id and gift_from is not null and not (gift_from = '벼룩시장' and gift_by is null) order by id desc limit 300)
+        union all
+        (select * from grants where (target = a.id or target is null) and (gift_from is null or (gift_from = '벼룩시장' and gift_by is null)) and created_at > now() - interval '90 days' order by id desc limit 200)) g
+        left join grant_claims c on c.grant_id = g.id and c.account_id = a.id
+      where g.target is not null or c.claimed_at is not null),
+    'sent', (select coalesce(jsonb_agg(jsonb_build_object('id', g.id, 'payload', g.payload, 'note', g.note, 'to_user', t.username, 'to_name', t.display_name, 'created_at', g.created_at, 'claimed_at', c.claimed_at) order by g.id desc), '[]'::jsonb)
+      from (select * from grants where target is not null and (gift_by = a.id or (gift_by is null and same_name and gift_from = a.display_name and gift_from <> '벼룩시장')) order by id desc limit 300) g
+        left join accounts t on t.id = g.target left join grant_claims c on c.grant_id = g.id and c.account_id = g.target));
+end $$;
+
+-- ── 4) 서신 동봉 다섯 칸 · 하사 아이템 가짓수 늘리기 ─────────────────────────
+create or replace function public.bry_gift(p_token text, p_username text, p_payload jsonb, p_note text default '') returns jsonb
+  language plpgsql security definer set search_path = biryeong_private, public, extensions as $$
+declare a biryeong_private.accounts := who(p_token); t biryeong_private.accounts; n bigint; letter boolean := coalesce(p_payload->>'letter', '') = 'true';
+begin
+  select * into t from accounts where username = lower(btrim(coalesce(p_username, '')));
+  if not found or t.id = a.id then raise exception 'not_found'; end if;
+  if jsonb_typeof(p_payload) <> 'object' or octet_length(p_payload::text) > 8000 or coalesce((p_payload->>'money')::int, 0) not between 0 and 100000
+     or coalesce((p_payload->>'spirit')::int, 0) <> 0 or (select count(*) from jsonb_object_keys(coalesce(p_payload->'items', '{}'::jsonb))) + jsonb_array_length(coalesce(p_payload->'weapons', '[]'::jsonb)) > 5 then raise exception 'invalid_value'; end if;
+  if letter and btrim(coalesce(p_note, '')) = '' then raise exception 'invalid_value'; end if;
+  perform throttle_do('gift:' || a.id, 30, 3600);
+  insert into grants (target, payload, note, by_admin, gift_from, gift_by)
+    values (t.id, p_payload, left(coalesce(p_note, ''), case when letter then 500 else 200 end), '', a.display_name, a.id) returning id into n;
+  -- vD.04.2 우정 편지를 보내면 보낸 사람과 받는 사람이 서로 친구가 된다
+  if coalesce(p_payload->'items', '{}'::jsonb) ? 'friendship-letter' then
+    insert into friends (a, b) values (least(a.id, t.id), greatest(a.id, t.id)) on conflict do nothing;
+  end if;
+  return jsonb_build_object('ok', true, 'id', n, 'friend', coalesce(p_payload->'items', '{}'::jsonb) ? 'friendship-letter');
+end $$;
+create or replace function public.bry_admin_grant(p_token text, p_username text, p_payload jsonb, p_note text default '') returns jsonb
+  language plpgsql security definer set search_path = biryeong_private, public, extensions as $$
+declare a biryeong_private.accounts := adm(p_token); t bigint; n bigint;
+begin
+  if p_payload is null or jsonb_typeof(p_payload) <> 'object' or octet_length(p_payload::text) > 60000 or length(coalesce(p_note, '')) > 200 then raise exception 'invalid_value'; end if;
+  if coalesce(btrim(p_username), '') <> '' then
+    select id into t from accounts where username = lower(btrim(p_username));
+    if t is null then raise exception 'user_not_found'; end if;
+  end if;
+  insert into grants (target, payload, note, by_admin) values (t, p_payload, coalesce(p_note, ''), a.username) returning id into n;
+  perform log(a, 'grant', coalesce(nullif(btrim(coalesce(p_username, '')), ''), '(모두)'), p_payload::text);
+  return jsonb_build_object('id', n);
+end $$;
+-- ════════ /V.01-73 ════════
+
 -- ── 7) 버전 ───────────────────────────────────────────────────────
 create or replace function public.bry_status() returns jsonb language sql stable security definer set search_path = biryeong_private as $$
   select jsonb_build_object('ok', true, 'version', 'V.01', 'admin_code_set', exists (select 1 from admin_secret),

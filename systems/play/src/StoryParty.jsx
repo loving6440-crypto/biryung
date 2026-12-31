@@ -10,6 +10,7 @@
 // 본편 패턴(이름 부르기 · 진정 · 뿌리)은 판(mb.story)에 얹어, 행동이 끝날 때마다 여기서 적용한다.
 import { useEffect, useRef, useState } from 'react'
 import BsPicker from './BsPicker.jsx'
+import FoxPicker from './FoxPicker.jsx' // V.01-73
 import { activeBs as __activeBs } from '@vault/game/battleItems.js'
 import { createMB, openingInitiative, beginRound, resolveTurn, submit, survive, autoFill, viewOf, noteMB, dropMember, useItemMB, MB_INPUT_MS } from '@vault/game/mbattle.js'
 import MultiBattle from '@vault/ui/components/locations/MultiBattle.jsx'
@@ -300,6 +301,7 @@ function StoryPanel({ story, round, me, myTurn, onStory, hasPortrait = false }) 
 /* ───────── 본체 ───────── */
 export default function StoryParty({ fight, me, player, stats, seen, specials, psychics, inventory, onSpendItem, onSpecialSeen, onScan, onFinish, onLog, onSaveSlot, reviveOn = false, boostOn = false, bsOptions, onCureAil }) {
   const [bsPick, setBsPick] = useState(null) // vD.02.1 응급 처치 상자 고르기
+  const [foxPick, setFoxPick] = useState(null)
   const enemy = fight.enemy
   const rules = STORY_FOES[fight.key]?.rules ?? enemy.story?.rules ?? []
   const [mode, setMode] = useState('choose') // choose | lobby | battle | guest | done
@@ -393,7 +395,7 @@ export default function StoryParty({ fight, me, player, stats, seen, specials, p
         if (a.flee) { dropMember(mb, m.id); changed = true; continue }
         if (a.survive != null) { if (m.pendingDeath) { survive(mb, m.id, !!a.survive); changed = true } continue }
         if (a.item) { // vC.07.6 건네기: target 이 일행이면 그 사람에게. 결과는 acks 로 알려 준다(받아 줬을 때만 그 사람의 소지품에서 빠진다)
-          const it0 = itemOf(a.item), to = mb.members.some((y) => y.id === a.target) ? a.target : m.id
+          const it0 = itemOf(a.item), to = mb.members.some((y) => y.id === a.target) || /^psy:/.test(String(a.target || '')) ? a.target : m.id
           const bsIn = a.bs ? [].concat(a.bs).map(String).filter((x) => /^[A-Za-z]{1,20}$/.test(x)).slice(0, Math.max(1, Number(it0?.effect?.cureOneBs) || 1)) : []
           const it = it0 && (bsIn.length || a.ailLabel) ? { ...it0, effect: { ...it0.effect, ...(bsIn.length ? { cureBs: bsIn, cureBsLabel: String(a.bsLabel || bsIn.join(' · ')).slice(0, 80) } : {}), ...(a.ailLabel ? { cureAilLabel: String(a.ailLabel).slice(0, 80) } : {}) } } : it0 // vD.02.1 응급 처치 상자
           const r = it ? useItemMB(mb, m.id, it, to) : { error: 'not-battle-item' }
@@ -495,12 +497,13 @@ export default function StoryParty({ fight, me, player, stats, seen, specials, p
     const mb = mbRef.current, it0 = itemOf(id); if (!mb || !it0) return
     const picks = pick ? [].concat(pick) : [], pb = picks.filter((o) => !o.ail), pa = picks.filter((o) => o.ail) // vD.02.3 둘까지
     const it = picks.length ? { ...it0, effect: { ...it0.effect, ...(pb.length ? { cureBs: pb.map((o) => o.key), cureBsLabel: pb.map((o) => o.label.replace(/[[\]]/g, '')).join(' · ') } : {}), ...(pa.length ? { cureAilLabel: pa.map((o) => o.label).join(' · ') } : {}) } } : it0
-    const to = target && target !== 'self' && mb.members.some((x) => x.id === target) ? target : me.id
+    const fox = /^psy:/.test(String(target || ''))
+    const to = target && target !== 'self' && (fox || mb.members.some((x) => x.id === target)) ? target : me.id
     const r = useItemMB(mb, me.id, it, to)
     if (r.error) { setMsg(itemErr(r.error)); setItemsOpen(false); return }
-    onSpendItem(id, to === me.id); setItemsOpen(false) // V.01-61 나에게 쓴 것만 판 밖 효과도
+    onSpendItem(id, fox || to === me.id); setItemsOpen(false) // V.01-61 나에게 쓴 것만 판 밖 효과도
     if (pa.length) onCureAil?.(pa.map((o) => o.key)) // vD.02.1 몸의 이상은 내 기록에서 푼다
-    if (to !== me.id) onLog?.([`${it.name}을(를) ${mb.members.find((x) => x.id === to)?.name ?? '일행'}에게 건넸다.`])
+    if (to !== me.id && !fox) onLog?.([`${it.name}을(를) ${mb.members.find((x) => x.id === to)?.name ?? '일행'}에게 건넸다.`])
     if (mb.members.find((x) => x.id === me.id)?.act?.action === 'item') resolveWithStory(mb, me.id, false)
     publish()
   }
@@ -656,7 +659,7 @@ export default function StoryParty({ fight, me, player, stats, seen, specials, p
       {msg && <p className="mt-2 text-xs text-crimson">{msg}</p>}
       <button type="button" className="flat-chip mt-4" onClick={quit}>물러난다</button>
       {myNeed === 'boss' && !done && <BringPicker player={player} psychics={psychics} enemyName={enemy.name} onConfirm={(items, psy) => submitPick({ items, psychics: psy })} onCancel={() => (solo ? quit() : submitPick({}))} onSaveSlot={onSaveSlot} />}
-      {myNeed === 'passive' && !done && <PassivePicker owned={ownedPassives(psychics)} off={passiveOff} onChange={setPassiveOff} onConfirm={() => submitPick({ passiveOff })} onCancel={() => (solo ? quit() : submitPick({}))} />}
+      {myNeed === 'passive' && !done && <PassivePicker owned={ownedPassives(psychics)} off={passiveOff} onChange={setPassiveOff} onConfirm={(next) => submitPick({ passiveOff: next ?? passiveOff })} onCancel={() => (solo ? quit() : submitPick({}))} />}
     </section>)
   }
   const mine = view.members.find((m) => m.id === me.id)
@@ -667,6 +670,7 @@ export default function StoryParty({ fight, me, player, stats, seen, specials, p
   // vD.02.1 응급 처치 상자: 내 나쁜 상태(판의 상태 이상 · 저주 · 속박 + 몸의 이상)가 여럿이면 하나를 고른다
   const onItem = (id, target) => {
     const it = itemOf(id)
+    if (it?.effect?.borrowPsychic) { setItemsOpen(false); setFoxPick({ id }); return } // V.01-73 붉은여우 부적: 일행 → 영능력을 고른다
     if (!it?.effect?.cureOneBs) return onItem0(id, target)
     const opts = bsOptions ? bsOptions(player, __activeBs(mine ?? {})) : []
     if (!opts.length) { setMsg('현재는 사용할 필요가 없습니다.'); setItemsOpen(false); return }
@@ -687,6 +691,7 @@ export default function StoryParty({ fight, me, player, stats, seen, specials, p
       ctx={{ myTurn: !view.over && view.phase === 'input' && view.turn === me.id, isParty: view.members.length > 1, reviveOn: !!mine?.revive, boostOn: !!mine?.boost, usedItems: mine?.energyUsed ? ['energy'] : [], downed: !!mine?.pendingDeath || mine?.status === 'down', bringLimit: !!view.bringLimit }}
       onUse={(id, target) => onItem(id, target)} onClose={() => setItemsOpen(false)} />}
     {bsPick && <BsPicker options={bsPick.options} max={bsPick.max || 1} title={itemOf(bsPick.id)?.name} onClose={() => setBsPick(null)} onPick={(k) => { const keys = [].concat(k); const os = bsPick.options.filter((x) => keys.includes(x.key)); const id = bsPick.id; setBsPick(null); if (os.length) onItem0(id, me.id, os) }} />}
+    {foxPick && <FoxPicker members={view.members.filter((m) => m.id !== me.id && m.status === 'alive')} onClose={() => setFoxPick(null)} onPick={(who, psy) => { const id = foxPick.id; setFoxPick(null); onItem0(id, `psy:${who}:${psy}`) }} />}
     {msg && <p className="mb-2 text-xs text-crimson">{msg}</p>}
     <MultiBattle meId={me.id} view={view} stats={stats} seen={seen} specials={specials} psychics={psychics}
       onAct={async (a) => { setMsg(''); const r = await act(a); if (r?.error) setMsg(typeof r.error === 'string' && r.error.length > 12 ? r.error : '지금은 할 수 없다.'); return r }}

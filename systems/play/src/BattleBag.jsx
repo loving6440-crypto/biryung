@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { itemOf, canUseItem, itemTurnFree, itemNeedsTarget } from '@vault/game/items.js'
 import ItemIcon from '@vault/ui/components/ItemIcon.jsx'
+import { useFind, matchQ } from './PsySearch.jsx' // V.01-73 전투 중 찾기
 
 export function battleItemCheck(item, { myTurn, isParty, countNow, reviveOn, boostOn, usedThisBattle, downed }) {
   const base = canUseItem(item, { inBattle: true, isParty, countNow, reviveOn, boostOn, usedThisBattle, downed })
@@ -15,6 +16,7 @@ export function battleItemCheck(item, { myTurn, isParty, countNow, reviveOn, boo
 
 export default function BattleBag({ items, mates = [], ctx, pending = false, onUse, onClose }) {
   const [sel, setSel] = useState(null)
+  const [q, findBox] = useFind(items.length, '아이템 이름이나 효과로 찾기')
   useEffect(() => {
     const k = (e) => { if (e.key === 'Escape') { if (sel) setSel(null); else onClose() } }
     window.addEventListener('keydown', k)
@@ -33,9 +35,10 @@ export default function BattleBag({ items, mates = [], ctx, pending = false, onU
           <button type="button" className="flat-chip" onClick={onClose} aria-label="소지품 닫기">닫기</button>
         </div>
         <p className="mt-1 text-[11px] text-paper/55">{ctx.myTurn ? '내 차례다. 무엇이든 쓸 수 있다.' : '지금은 남의 차례 — 턴을 쓰지 않는 아이템(#턴소모無)만 쓸 수 있다.'}{pending ? ' · 앞서 쓴 아이템을 판이 받는 중…' : ''}</p>
+        {findBox}
         {!items.length ? <p className="mt-4 text-sm text-paper/60">쓸 수 있는 아이템이 없다.</p> : (
           <ul className="mt-3 grid grid-cols-4 gap-2" aria-label="전투 아이템">
-            {items.map(({ id, n }) => {
+            {items.filter(({ id }) => matchQ(itemOf(id), q)).map(({ id, n }) => {
               const it = itemOf(id); if (!it) return null
               const ok = battleItemCheck(it, { ...ctx, countNow: n, usedThisBattle: ctx.usedItems?.includes(id) }).ok
               return (

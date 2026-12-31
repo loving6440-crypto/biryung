@@ -152,7 +152,7 @@ export default function App() {
         else if (loc === 'infirmary') screen = <Infirmary view={act} player={player} onStartRest={H.beginRest} onStopRest={H.endRest} />
         else if (loc === 'dorm' && act === 'store') screen = <Store player={player} onBuy={H.buyItem} onSell={H.sellToStore} onBuyRecipe={H.buyRecipe} onMeet={H.meetNpc} onLineSeen={H.lineSeen} admin={admin} onGiveNpc={H.giveNpc} />
         else if (loc === 'dorm' && act === 'yard') screen = <DormYard onVisit={H.visitSpot} />
-        else if (loc === 'dorm' && act === 'cafeteria') screen = <><Forecast /><Cafeteria online={!!globalThis.__BRY_CAFE?.online()} onSubmitted={() => {}} /></>
+        else if (loc === 'dorm' && act === 'cafeteria') screen = <><Forecast /><Cafeteria online={!!globalThis.__BRY_CAFE?.online()} onSubmitted={() => H.cafeStory?.()} /></>
         else if (loc === 'dorm') screen = <Dormitory view={act} control={effStats.control} spirit={player.spirit} training={player.training ?? null} sleeping={player.sleeping ?? null} onStartTraining={H.beginTraining} onStopTraining={H.endTraining} onStartSleep={H.beginSleep} onStopSleep={H.endSleep} />
         else screen = <p className="text-sm text-crimson">없는 곳: {route.path}</p>
         break
@@ -205,7 +205,7 @@ export default function App() {
       {host.invOpen && createPortal(
         <InventoryModal player={player} inBattle={host.battleActive} reviveOn={host.reviveOn} boostOn={host.boostOn} usedItems={host.battleUsedItems}
           onUse={(id, target, n = 1) => H.useItem(id, target, host.battleActive ? 1 : Math.max(1, Math.floor(n) || 1))} /* vD.02 여러 개는 한 번에(효과를 곱한다) */
-          onDiscard={H.discardItem} onEquip={H.equip} onUnequip={H.unequip} onClaimPending={H.claimInventoryPending} onBag={H.bagAction} onNameBag={H.nameBagAt} onReorder={H.reorderSlots}
+          onDiscard={H.discardItem} onEquip={H.equip} onUnequip={H.unequip} onGearSet={H.gearSet} onClaimPending={H.claimInventoryPending} onBag={H.bagAction} onNameBag={H.nameBagAt} onReorder={H.reorderSlots}
           onClose={() => host.setInvOpen(false)} online={false} />
       , document.getElementById('playPortal') ?? document.body)}
       {/* vD.02.1 응급 처치 상자: 나쁜 상태가 여럿이면 하나를 고른다 */}

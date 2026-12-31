@@ -115,13 +115,12 @@
     body.append(h('div', 'panel-rule'), h('p', 'panel-label', '하사 — 학생에게 냥 · 영력 · 아이템 · 영능력을 보낸다(받는 사람이 접속하면 들어간다)'));
     const gf = h('form', 'admin-form server-form'); const grid = h('div', 'admin-grid');
     const gWho = input('text', '비우면 모두에게'), gMoney = input('number', '0', '0'), gSpirit = input('number', '0', '0'), gCount = input('number', '1', '1'), gNote = input('text', '받는 사람에게 보이는 말');
-    const gItem = h('select'); gItem.append(new Option('(아이템 없음)', ''));
-    (App.playApi()?.admin?.items || []).forEach((x) => gItem.append(new Option(x.name, x.id)));
-    gNote.maxLength = 200; [gMoney, gSpirit].forEach((i) => { i.min = 0; i.max = 9999999; }); gCount.min = 1; gCount.max = 999;
+    const gBasket = App.itemBasket({ list: (App.playApi()?.admin?.items || []).map((x) => ({ id: x.id, name: x.name })) }); // V.01-73 찾아서 여러 아이템을 한 번에
+    gNote.maxLength = 200; [gMoney, gSpirit].forEach((i) => { i.min = 0; i.max = 9999999; }); 
     const gPsy = h('select'); gPsy.append(new Option('(영능력 없음)', '')); // vC.07.5 영능력 하사
     (App.playApi()?.psychicDefs?.() || []).slice().sort((a, b) => (a.stolen - b.stolen) || String(a.name || a.id).localeCompare(String(b.name || b.id), 'ko')).forEach((x) => gPsy.append(new Option(`${x.name}${x.stolen ? ' (빼앗은 영능력)' : ''}`, x.id)));
-    grid.append(field('받는 아이디', gWho), field('냥', gMoney), field('영력', gSpirit), field('아이템', gItem), field('수량', gCount), field('영능력', gPsy), field('한마디', gNote));
-    const gSend = h('button', 'solid-btn', '하사 보내기'); gSend.type = 'submit'; gf.append(grid, gSend); body.append(gf);
+    grid.append(field('받는 아이디', gWho), field('냥', gMoney), field('영력', gSpirit), field('영능력', gPsy), field('한마디', gNote));
+    const gSend = h('button', 'solid-btn', '하사 보내기'); gSend.type = 'submit'; gf.append(grid, h('p', 'panel-label', '아이템 — 찾아서 담는다(가짓수 제한 없음)'), gBasket.el, gSend); body.append(gf);
     const gList = h('div', 'codex-list admin-grant-list'); gList.setAttribute('aria-label', '보낸 하사 목록'); body.append(gList); // vD.02.1 네모 칸 안에서 스크롤
     const drawGrants = guard(async () => {
       const { grants } = await call('bry_admin_grants'); gList.replaceChildren();
@@ -137,13 +136,13 @@
       e.preventDefault();
       const payload = {}; const m = Math.floor(Number(gMoney.value) || 0), sp = Math.floor(Number(gSpirit.value) || 0);
       if (m > 0) payload.money = m; if (sp > 0) payload.spirit = sp;
-      if (gItem.value) payload.items = { [gItem.value]: Math.max(1, Math.min(999, Math.floor(Number(gCount.value) || 1))) };
+      if (gBasket.size()) payload.items = gBasket.value();
       if (gPsy.value) payload.psychics = [gPsy.value];
       if (!Object.keys(payload).length) { toast('서버 관리', '보낼 것을 하나 이상 적어 주세요.'); return; }
       const who = gWho.value.trim().replace(/^@/, '');
       if (!who && !window.confirm('받는 아이디가 비어 있다. 모든 학생에게 보낼까요?')) return;
       await call('bry_admin_grant', { p_username: who, p_payload: payload, p_note: gNote.value.trim() });
-      toast('서버 관리', `${who ? `@${who}` : '모두'}에게 하사를 보냈다.`); gMoney.value = gSpirit.value = '0'; gItem.value = ''; gNote.value = ''; drawGrants(); poll();
+      toast('서버 관리', `${who ? `@${who}` : '모두'}에게 하사를 보냈다.`); gMoney.value = gSpirit.value = '0'; gBasket.clear(); gNote.value = ''; drawGrants(); poll();
     }));
     drawGrants();
 

@@ -55,7 +55,7 @@
   function authorHeader(item){
     const row=h('div','community-card-head');row.append(avatar(item));
     const name=button(item.display_name||item.username,'community-author',()=>openProfile(item.username));
-    name.append(h('small','',`@${item.username}`)); row.append(name);if(item.chat_title)row.append(h('span','community-chat-title',item.chat_title));row.append(h('time','community-time',formatDate(item.created_at)));
+    {const t=window.BiryeongApp?.titleTag?.(item.title);if(t)name.append(' ',t);} name.append(h('small','',`@${item.username}`)); row.append(name);if(item.chat_title)row.append(h('span','community-chat-title',item.chat_title));row.append(h('time','community-time',formatDate(item.created_at)));
     return row;
   }
   function profileSummary(profile){
@@ -85,7 +85,7 @@
     const meta=h('div','community-card-meta');meta.append(h('span','',`답글 ${item.reply_count||0}개`),button('대화 보기 · 답글','community-mini-btn',()=>openPost(item.id)));const er=eraser('post',item,()=>renderSocialReset());if(er)meta.append(er);card.append(meta);return card;}
   async function openCommunity(nextTab){
     if(nextTab==='social'||nextTab==='memos')window.dispatchEvent(new CustomEvent('biryeong:quest',{detail:{type:'spot',id:'social'}})); // V.01-68 본편: 낮새들의 터를 열었다
-    tab=nextTab==='social'?'memos':nextTab;dialog.showModal();loadedMe=false;stopDmTimer();content.replaceChildren(empty('비령의 기록을 여는 중입니다.'));
+    tab=nextTab==='social'?'memos':nextTab;if(!dialog.open)dialog.showModal();loadedMe=false;stopDmTimer();content.replaceChildren(empty('비령의 기록을 여는 중입니다.'));
     setFeedback('');await render();
   }
   function stopDmTimer(){if(dmTimer){clearInterval(dmTimer);dmTimer=null;}}
@@ -230,6 +230,7 @@
   }
   function memoCardDetail(memo){const card=h('article','community-card');card.append(authorHeader(memo),h('h3','community-card-title',memo.title),h('p','community-card-body',memo.body));return card;}
   // vD.01 우편함 — 밀담(밤쥐들의 터)과 따로, 받은 서신(하사 · 선물 · 상태 고침)을 모아 본다
+  let mailTab='all';
   async function renderMail(){addIntro(explanations.mail);
     if(!SERVER){content.append(empty('서버가 연결되어야 우편함을 쓸 수 있습니다.'));return;}
     // V.01-12 서신 보내기 — 계정 ID로 찾아 접속하지 않은 사람에게도 서신(동봉 가능) · 선물을 보낸다
@@ -248,15 +249,27 @@
     content.append(send);
     const onSent=()=>{if(tab==='mail')render();};window.removeEventListener('biryeong:letter-sent',window.__bryLetterSent||(()=>{}));window.__bryLetterSent=onSent;window.addEventListener('biryeong:letter-sent',onSent);
     const list=h('div','community-mail-list');list.append(empty('우편함을 여는 중입니다.'));content.append(list);
-    try{const r=await Auth.call('bry_mail_list');list.replaceChildren();
-      if(!r.mail||!r.mail.length){list.append(empty('아직 받은 서신이 없습니다. 하사 · 선물 · 관리자의 소식이 여기에 남습니다.'));return;}
-      for(const m of r.mail){const p=m.payload||{},card=h('article','community-card mail-card');card.dataset.mail=String(m.id);
-        const kind=p.letter?`${m.gift_from||'누군가'}님의 서신`:m.gift_from?`${m.gift_from}님의 선물`:p.edit?'관리자 · 상태 고침':m.everyone?'모두에게 온 하사':'관리자의 하사';
-        const head=h('div','mail-head');head.append(h('b','',`✉ ${kind}`),h('time','',formatDate(m.created_at)));
-        if(p.letter){card.classList.add('letter-card');card.append(head);if(m.note){const body=h('p','mail-letter',m.note);body.style.whiteSpace='pre-wrap';card.append(body);}const hasEnc=(Number(p.money)||0)>0||Object.keys(p.items||{}).length>0;if(hasEnc&&window.BiryeongServer?.payloadText)card.append(h('p','community-card-body',`동봉: ${window.BiryeongServer.payloadText({money:p.money,items:p.items})}`));}
-        else{card.append(head,h('p','community-card-body',(window.BiryeongServer&&window.BiryeongServer.payloadText)?window.BiryeongServer.payloadText(p):''));
-        if(m.note)card.append(h('p','mail-note',`“${m.note}”`));}
-        card.append(h('small','mail-state',m.claimed_at?`받음 · ${formatDate(m.claimed_at)}`:'아직 받지 않음 — 접속해 있으면 곧 들어온다'));list.append(card);}
+    // V.01-73 유저끼리 주고받은 서신(받은 것 · 보낸 것을 한 줄로, 최신이 위)과 시스템(벼룩시장 · 하사 · 관리자)을 나눈다
+    const TABS=[['all','서신 전체'],['in','받은 것'],['out','보낸 것'],['sys','벼룩시장 · 하사']];
+    const bar=h('div','mail-tabs');bar.setAttribute('role','tablist');list.before(bar);
+    let mail=[];
+    const isSys=m=>m.system??(!m.gift_from||m.gift_from==='벼룩시장');
+    const cardOf=m=>{const p=m.payload||{},card=h('article',`community-card mail-card${m.sent?' is-sent':''}`);card.dataset.mail=String(m.id);
+      const to=m.to_name||m.to_user||'누군가',from=m.gift_from||'누군가';
+      const kind=m.sent?(p.letter?`${to}님에게 보낸 서신`:`${to}님에게 보낸 선물`):p.letter?`${from}님의 서신`:m.gift_from==='벼룩시장'?'벼룩시장':m.gift_from?`${from}님의 선물`:p.edit?'관리자 · 상태 고침':m.everyone?'모두에게 온 하사':'관리자의 하사';
+      const head=h('div','mail-head');head.append(h('b','',`${m.sent?'↗':'✉'} ${kind}`),h('time','',formatDate(m.created_at)));card.append(head);
+      const text=q=>window.BiryeongServer?.payloadText?.(q)||'';
+      if(p.letter){card.classList.add('letter-card');if(m.note){const body=h('p','mail-letter',m.note);body.style.whiteSpace='pre-wrap';card.append(body);}
+        const enc={money:p.money,items:p.items,weapons:p.weapons};if((Number(p.money)||0)>0||Object.keys(p.items||{}).length||(p.weapons||[]).length)card.append(h('p','community-card-body',`동봉: ${text(enc)}`));}
+      else{if(p.sold)card.append(h('p','community-card-body',`팔렸다 — ${text({items:p.sold})} → ${Math.floor(Number(p.money)||0)}냥`));else card.append(h('p','community-card-body',text(p)));if(m.note&&!p.sold)card.append(h('p','mail-note',`“${m.note}”`));}
+      card.append(h('small','mail-state',m.claimed_at?`${m.sent?'상대가 받음':'받음'} · ${formatDate(m.claimed_at)}`:m.sent?'상대가 아직 받지 않음':'아직 받지 않음 — 접속해 있으면 곧 들어온다'));return card;};
+    const draw=()=>{const count={all:0,in:0,out:0,sys:0};mail.forEach(m=>{if(m.sent){count.out++;count.all++;}else if(isSys(m))count.sys++;else{count.in++;count.all++;}});
+      bar.replaceChildren(...TABS.map(([id,label])=>{const b=button(`${label} ${count[id]}`,'mail-tab',()=>{mailTab=id;draw();});b.setAttribute('role','tab');b.setAttribute('aria-selected',String(mailTab===id));b.dataset.mailTab=id;return b;}));
+      const rows=mail.filter(m=>mailTab==='sys'?!m.sent&&isSys(m):mailTab==='out'?m.sent:mailTab==='in'?!m.sent&&!isSys(m):m.sent||!isSys(m));
+      list.replaceChildren(...rows.map(cardOf));
+      if(!rows.length)list.append(empty(mailTab==='sys'?'벼룩시장에서 사고판 것 · 관리자의 하사가 여기에 남습니다.':mailTab==='out'?'아직 보낸 서신이 없습니다.':'아직 주고받은 서신이 없습니다.'));};
+    try{const r=await Auth.call('bry_mail_list');
+      mail=[...(r.mail||[]),...(r.sent||[]).map(m=>({...m,sent:true}))].sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at)||Number(b.id)-Number(a.id));draw();
     }catch(err){list.replaceChildren(empty(err.message));}
   }
   async function renderDm(){stopDmTimer();content.replaceChildren();addIntro(explanations.dm);
@@ -334,6 +347,7 @@
   else fetch('health',{cache:'no-store'}).then(r=>r.ok?r.json().catch(()=>null):null).then(info=>{
     const status=$('#communityConnectionStatus');if(status)status.textContent=!info?'학당 통신 · 서버 미연결':info.database==='configured'?'비령 내부 통신 연결':'학당 통신 · 서버 설정 필요';
   }).catch(()=>{const status=$('#communityConnectionStatus');if(status)status.textContent='학당 통신 · 서버 미연결';});
+  window.BiryeongCommunity={open:openCommunity,openPost:async(id)=>{await openCommunity('memos');await openPost(id);}}; // V.01-73 알림에서 바로 그 글을 연다
   document.querySelectorAll('[data-community]').forEach(btn=>btn.addEventListener('click',()=>openCommunity(btn.dataset.community)));
   document.querySelectorAll('[data-community-tab]').forEach(btn=>btn.addEventListener('click',()=>{tab=btn.dataset.communityTab;activeMemo=null;activeThread=null;adminView=false;setFeedback('');render().catch(e=>setFeedback(e.message));}));
   $('#communityClose').addEventListener('click',()=>dialog.close());

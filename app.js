@@ -249,6 +249,7 @@
     const extra = window.BIRYEONG_FINAL_ENEMIES || {};
     const taken = (ids) => ids.filter((id) => !!beaten[id]).length;
     if (key === 'stats') return [R.statKeys.filter((k) => Number(p.stats?.[k] || 0) >= 40).length, 6];
+    if (key === 'stats50') return [R.statKeys.filter((k) => Number(p.stats?.[k] || 0) >= 50).length, 6]; // V.01-73
     if (key === 'items') return [itemList.filter((it) => !!p.codex?.items?.[it.id]).length, itemList.length || 1];
     if (key === 'psychics') return [psychicList.filter((it) => it.always || (p.psychics || []).includes(it.id)).length, psychicList.length || 1];
     if (key === 'weapons') return [weapons.filter((id) => copies(id).length > 0).length, weapons.length || 1];
@@ -274,6 +275,23 @@
     if (changed) { persist(); renderStatus(); if (ACHIEVEMENTS.some((a) => a.when.titles && !save.achievements[a.id] && met(a.when))) checkAchievements(); }
   }
   /** 지금 단 칭호의 기능 — 실행 화면(usePlayHost)이 읽는다. */
+  // V.01-73 칭호 둘: 효과가 듣는 칭호(p.title)와 이름 옆에 보이는 칭호(p.showTitle)를 따로 고른다. 둘은 언제나 다르다.
+  const shownTitle = () => { const p = save.profile, t = p?.showTitle && p.showTitle !== p.title && ownsTitle(p.showTitle) ? titleById[p.showTitle] : null; return t || null; };
+  const setTitles = (kind, id) => {
+    const p = profile(); if (!p) return false;
+    const other = kind === 'show' ? p.title : p.showTitle;
+    if (id && id === other) { toast('칭호', kind === 'show' ? '이미 효과 칭호로 달고 있다. 보이는 칭호는 다른 것을 골라야 한다.' : '이미 보이는 칭호로 달고 있다. 효과 칭호는 다른 것을 골라야 한다.'); return false; }
+    if (kind === 'show') p.showTitle = id || null; else p.title = id || null;
+    persist(); renderStatus(); pushTitle(); return true;
+  };
+  let titleSent = null;
+  function pushTitle() { // 다른 사람 화면(접속자 · 일행 대화 · 낮새들의 터)에 보이게 서버에 알린다
+    if (!Auth.server || !Auth.token() || !profile()) return;
+    const id = shownTitle()?.id || ''; if (titleSent === id) return; titleSent = id;
+    Auth.call('bry_title_set', { p_title: id }).catch(() => { titleSent = null; });
+  }
+  /** 이름 옆에 붙는 작은 칭호 */
+  const titleTag = (id) => { const t = id && titleById[id]; return t ? h('span', 'name-title', t.name) : null; };
   window.BiryeongPerk = () => { const t = titleById[save.profile?.title]; return t && ownsTitle(t.id) ? t.perk || null : null; };
   function mark(flag) { if (save.flags[flag]) return; save.flags[flag] = true; persist(); checkAchievements(); }
   function addTo(set, key) { const s = (save.sets[set] ||= {}); if (s[key]) return; s[key] = true; persist(); checkAchievements(); }
@@ -564,15 +582,14 @@
         if (api.apply(v)) { refreshFromPlay(); toast('관리자', '수치를 고쳤다.'); route(); }
       });
       panelBody.append(form, h('div', 'panel-rule'), h('p', 'panel-label', '아이템 지급'));
-      const give = h('form', 'admin-give'); give.noValidate = true;
-      const q = h('input'); q.type = 'search'; q.placeholder = '아이템 이름으로 찾기'; q.setAttribute('aria-label', '아이템 찾기');
-      const sel = h('select'); sel.setAttribute('aria-label', '아이템 고르기');
-      const fill = () => { const t = q.value.trim(); sel.replaceChildren(...api.items.filter((x) => !t || x.name.includes(t) || x.id.includes(t)).map((x) => new Option(x.name, x.id))); };
-      q.addEventListener('input', fill); fill();
-      const n = h('input'); n.type = 'number'; n.min = 1; n.max = 999; n.value = 1; n.setAttribute('aria-label', '개수');
-      const giveBtn = h('button', 'solid-btn', '지급'); giveBtn.type = 'submit';
-      give.append(q, sel, n, giveBtn);
-      give.addEventListener('submit', (event) => { event.preventDefault(); if (sel.value && api.give(sel.value, Number(n.value) || 1)) { refreshFromPlay(); toast('관리자', `${sel.selectedOptions[0].textContent} ×${Number(n.value) || 1} 지급`); } });
+      const give = h('form', 'admin-give is-basket'); give.noValidate = true; // V.01-73 여러 아이템을 한 번에
+      const basket = itemBasket({ list: api.items.map((x) => ({ id: x.id, name: x.name })) });
+      const giveBtn = h('button', 'solid-btn', '담은 것 모두 지급'); giveBtn.type = 'submit';
+      give.append(basket.el, giveBtn);
+      give.addEventListener('submit', (event) => {
+        event.preventDefault(); const v = Object.entries(basket.value()); if (!v.length) { toast('관리자', '지급할 아이템을 담아 주세요.'); return; }
+        const ok = v.filter(([id, n]) => api.give(id, n)); refreshFromPlay(); toast('관리자', `${ok.length}가지를 지급했다.`); basket.clear();
+      });
       panelBody.append(give);
     }
     panelBody.append(h('div', 'panel-rule'), h('p', 'panel-label', '관리자 계정에 늘 적용되는 것'));
@@ -903,7 +920,7 @@
     const card = h('div', 'profile-card');
     const avatar = h('div', 'profile-avatar'); avatarInto(avatar, p.photo, p.name);
     const info = h('div', 'profile-info');
-    info.append(h('small', 'profile-title', p.title && ownsTitle(p.title) ? `「${titleById[p.title].name}」` : '칭호 없음'), h('h3', '', p.name));
+    info.append(h('small', 'profile-title', shownTitle() ? `「${shownTitle().name}」` : p.title && ownsTitle(p.title) ? `「${titleById[p.title].name}」` : '칭호 없음'), h('h3', '', p.name));
     const meta = h('p', 'profile-meta'); meta.append(h('span', '', `${Number(p.grade) >= 1 ? `${p.grade}학년` : '학년 —'}`), h('span', '', `나이 ${p.age || '—'}`), h('span', '', `성별 ${p.gender || '—'}`));
     if (save.story.heirloom) meta.append(h('span', '', `유품 ${HEIRLOOM[save.story.heirloom]?.name ?? ''}`));
     info.append(meta, h('p', 'profile-intro', p.intro || '(한줄소개가 비어 있다)'));
@@ -914,18 +931,23 @@
     root.append(h('p', 'panel-label', '육조 스탯'), grid);
     const pick = h('div', 'profile-field');
     const sel = h('select'); sel.id = 'profileTitleSelect';
-    sel.append(new Option('칭호 없음', ''));
+    sel.append(new Option('효과 칭호 없음', ''));
     // V.01 같은 기능끼리 묶어 낮은 효과 → 높은 효과 순. 육조 보정은 안목 · 호전 · 인내 · 절제 · 신속 · 이해 순, 기능 없는 최종 칭호는 맨 아래
     titleGroups(ownedTitles()).forEach(([label, list]) => {
       const g = document.createElement('optgroup'); g.label = label;
-      list.forEach((t) => g.append(new Option(`${t.name} — ${t.perkText ?? ''}`, t.id, false, p.title === t.id)));
+      list.forEach((t) => { const o = new Option(`${t.name} — ${t.perkText ?? ''}${p.showTitle === t.id ? ' (보이는 칭호로 쓰는 중)' : ''}`, t.id, false, p.title === t.id); o.disabled = p.showTitle === t.id; g.append(o); });
       sel.append(g);
     });
-    sel.addEventListener('change', () => { p.title = sel.value || null; persist(); renderStatus(); if (inPop) openMyProfile(); else route(); });
-    const lab = h('label', '', `칭호 고르기 (가진 칭호 ${ownedTitles().length} / ${TITLES.length})`); lab.htmlFor = sel.id;
+    const show = h('select'); show.id = 'profileShowTitleSelect'; show.append(new Option('보이는 칭호 없음', ''));
+    [...ownedTitles()].sort(byName).forEach((t) => { const o = new Option(`${t.name}${p.title === t.id ? ' (효과 칭호로 쓰는 중)' : ''}`, t.id, false, p.showTitle === t.id); o.disabled = p.title === t.id; show.append(o); });
+    show.addEventListener('change', () => { setTitles('show', show.value); if (inPop) openMyProfile(); else route(); });
+    sel.addEventListener('change', () => { setTitles('effect', sel.value); if (inPop) openMyProfile(); else route(); });
+    const lab = h('label', '', `효과가 듣는 칭호 (가진 칭호 ${ownedTitles().length} / ${TITLES.length})`); lab.htmlFor = sel.id;
     pick.append(lab, sel);
     if (p.title && titleById[p.title]) pick.append(h('small', '', titleById[p.title].desc), h('small', 'perk-line', `기능 — ${titleById[p.title].perkText ?? '없음'}`));
     else pick.append(h('small', '', '칭호를 달면 그 칭호의 기능 하나가 듣는다.'));
+    const lab2 = h('label', '', '이름 옆에 보이는 칭호'); lab2.htmlFor = show.id;
+    pick.append(lab2, show, h('small', '', '접속자 목록 · 일행 대화 · 낮새들의 터에서 이름 옆에 작게 보인다. 효과 칭호와는 다른 것만 고를 수 있다.'));
     root.append(pick);
     const foot = h('div', 'profile-actions');
     foot.append(btn('ghost-btn', '프로필 고치기', () => { if (inPop) myProfileDialog.close(); openProfile(true); }), btn('ghost-btn', '업적 / 도감', () => { if (inPop) myProfileDialog.close(); openCodex('titles'); }));
@@ -1032,7 +1054,7 @@
   function renderStatus() {
     const p = profile(), g = game();
     avatarInto($('#statusAvatar'), p?.photo, p?.name);
-    $('#statusTitle').textContent = p?.title && ownsTitle(p.title) ? `「${titleById[p.title].name}」` : '칭호 없음';
+    $('#statusTitle').textContent = shownTitle() ? `「${shownTitle().name}」` : p?.title && ownsTitle(p.title) ? `「${titleById[p.title].name}」` : '칭호 없음';
     $('#statusName').textContent = p?.name ?? '이름 없는 입산자';
     $('#statusSub').textContent = p ? (p.intro || '한줄소개 없음') : '눌러서 프로필 만들기';
     const spirit = g?.spirit ?? p?.spirit ?? R.spiritStart;
@@ -1284,8 +1306,33 @@
     renderCodex(codexTab);
   }
   $('#codexClose').addEventListener('click', () => codexDialog.close());
+  const keepScroll = (fn) => { const b = $('#codexBody'), y = b.scrollTop; fn(); b.scrollTop = y; };
+  // V.01-73 도감 · 업적의 칸마다 찾기: 이름 · 효과 · 얻는 방법 글에서 찾는다(초성도 된다). 칸마다 찾던 말을 따로 기억한다
+  const dexFind = {};
+  const CHO = ['ㄱ', 'ㄲ', 'ㄴ', 'ㄷ', 'ㄸ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅃ', 'ㅅ', 'ㅆ', 'ㅇ', 'ㅈ', 'ㅉ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ'];
+  const choOf = (s) => [...s].map((ch) => { const c = ch.charCodeAt(0) - 0xac00; return c >= 0 && c < 11172 ? CHO[Math.floor(c / 588)] : ch; }).join('');
+  const FIND_LABEL = { achievements: '업적 이름이나 조건으로 찾기', titles: '칭호 이름이나 기능으로 찾기', items: '아이템 이름 · 효과 · 획득처로 찾기', fish: '물고기 이름 · 미끼 · 날씨로 찾기', psychics: '영능력 이름이나 효과로 찾기', enemies: '적 이름이나 영능력으로 찾기' };
+  function findBar(tab, body) {
+    const form = h('form', 'dex-find'); form.setAttribute('role', 'search');
+    const q = h('input'); q.type = 'search'; q.placeholder = FIND_LABEL[tab]; q.setAttribute('aria-label', FIND_LABEL[tab]); q.value = dexFind[tab] || '';
+    const go2 = h('button', 'ghost-btn codex-use', '찾기'); go2.type = 'submit'; const n = h('span', 'dex-find-n', '');
+    form.append(q, go2, n); body.append(form);
+    const run = () => {
+      const text = (dexFind[tab] = q.value).toLowerCase().replace(/\s+/g, ' ').trim(), words = text.split(' ').filter(Boolean), cho = /^[ㄱ-ㅎ]+$/.test(text);
+      let hit = 0; const cards = [...body.querySelectorAll('.dex-card, .codex-row')];
+      cards.forEach((c) => {
+        const t = c.textContent.toLowerCase(), name = (c.querySelector('strong')?.textContent || '').replace(/\s+/g, '');
+        const ok = !words.length || (cho ? choOf(name).includes(text) : words.every((w) => t.includes(w))); c.hidden = !ok; if (ok) hit++;
+      });
+      body.querySelectorAll('.dex-list, .codex-list').forEach((l) => { const some = [...l.children].some((c) => !c.hidden); l.hidden = !some; const lab = l.previousElementSibling?.classList.contains('codex-group') ? l.previousElementSibling : null; if (lab) lab.hidden = !some; });
+      n.textContent = words.length ? (hit ? `${hit}개` : '찾는 것이 없다') : '';
+    };
+    form.addEventListener('submit', (e) => { e.preventDefault(); run(); q.blur(); }); let t = 0; q.addEventListener('input', () => { clearTimeout(t); t = setTimeout(run, 160); });
+    return run;
+  }
   codexDialog.addEventListener('click', (e) => { if (e.target === codexDialog) codexDialog.close(); });
-  function renderCodex(tab) {
+  function renderCodex(tab) { const run = drawCodex(tab); run?.(); }
+  function drawCodex(tab) {
     pullPlay(); checkAchievements();
     const TABS = ['achievements', 'titles', 'items', 'fish', 'psychics', 'enemies'];
     const current = TABS.includes(tab) ? tab : 'achievements';
@@ -1306,10 +1353,11 @@
       const bar = h('div', 'dex-admin'); bar.append(btn('ghost-btn codex-use', dexAll() ? '관리자: 내 기록대로 보기' : '관리자: 모두 보기', () => { save.adminDexAll = !dexAll(); persist(); renderCodex(current); }));
       panelBody.append(bar);
     }
-    if (current === 'items') { renderDexItems(panelBody); return; }
-    if (current === 'fish') { renderDexFish(panelBody); return; }
-    if (current === 'psychics') { renderDexPsychics(panelBody); return; }
-    if (current === 'enemies') { renderDexEnemies(panelBody); return; }
+    const runFind = findBar(current, panelBody);
+    if (current === 'items') { renderDexItems(panelBody); return runFind; }
+    if (current === 'fish') { renderDexFish(panelBody); return runFind; }
+    if (current === 'psychics') { renderDexPsychics(panelBody); return runFind; }
+    if (current === 'enemies') { renderDexEnemies(panelBody); return runFind; }
     const row = (got, name, text, side) => { const r = h('div', `codex-row${got ? ' is-got' : ''}`); const t = h('div', 'codex-text'); t.append(h('strong', '', name), h('p', '', text)); r.append(h('span', 'codex-mark', got ? '◆' : '◇'), t, side); return r; };
     if (current === 'achievements') {
       ACH_GROUPS.forEach((group) => {
@@ -1331,7 +1379,11 @@
       [...TITLES].sort(byName).forEach((t) => {
         const got = ownsTitle(t.id), source = ACHIEVEMENTS.find((a) => a.title === t.id);
         const side = h('div', 'codex-side');
-        if (got && p) side.append(p.title === t.id ? h('span', 'codex-state', '사용 중') : btn('ghost-btn codex-use', '달기', () => { p.title = t.id; persist(); renderStatus(); renderCodex(current); }));
+        if (got && p) {
+          if (p.title === t.id) side.append(h('span', 'codex-state', '효과 칭호'));
+          else if (p.showTitle === t.id) side.append(h('span', 'codex-state', '보이는 칭호'));
+          else side.append(btn('ghost-btn codex-use', '효과로 달기', () => { if (setTitles('effect', t.id)) keepScroll(() => renderCodex(current)); }), btn('ghost-btn codex-use', '이름에 보이기', () => { if (setTitles('show', t.id)) keepScroll(() => renderCodex(current)); }));
+        }
         else side.append(h('span', 'codex-state', got ? '보유' : '미획득'));
         const r = row(got, t.name, got ? t.desc : source ? `업적 [${source.name}] — ${source.hint}` : t.from === 'story' ? '본편 이야기에서 얻는다.' : '아직 얻을 방법이 알려지지 않았다.', side);
         if (t.perkText) r.querySelector('.codex-text').append(h('p', 'perk-line', `기능 — ${t.perkText}`));
@@ -1339,6 +1391,39 @@
       });
       panelBody.append(listEl);
     }
+    return runFind;
+  }
+
+  /* V.01-73 여러 아이템 담기: 찾아서 누르면 담기고, 담은 것마다 개수를 적는다(관리자 하사 · 서신 동봉이 함께 쓴다)
+   * list: [{ id, name, max?, note?, one? }] · slots: 담을 수 있는 칸 수(없으면 제한 없음) · stackOf(id): 한 칸에 드는 개수 */
+  function itemBasket({ list, slots = 0, stackOf = () => 1, label = '아이템', placeholder = '이름으로 찾기(초성도 된다)' }) {
+    const box = h('div', 'basket'), picked = new Map();
+    const q = h('input', 'basket-q'); q.type = 'search'; q.placeholder = placeholder; q.setAttribute('aria-label', `${label} 찾기`);
+    const found = h('div', 'basket-found'), cart = h('div', 'basket-cart'), sum = h('p', 'basket-sum');
+    const used = () => [...picked].reduce((n, [id, c]) => n + (list.find((x) => x.id === id)?.one ? 1 : Math.ceil(c / Math.max(1, stackOf(id)))), 0);
+    const drawFound = () => {
+      const t = q.value.toLowerCase().replace(/\s+/g, ''), cho = /^[ㄱ-ㅎ]+$/.test(t);
+      const hit = list.filter((x) => !picked.has(x.id) && (!t || (cho ? choOf(x.name.replace(/\s+/g, '')).includes(t) : x.name.toLowerCase().replace(/\s+/g, '').includes(t) || x.id.includes(t))));
+      found.replaceChildren(...hit.slice(0, 60).map((x) => { const b = btn('basket-item', `${x.name}${x.max && !x.one ? ` (${x.max})` : ''}`, () => add(x)); b.dataset.basketAdd = x.id; if (x.note) b.title = x.note; return b; }));
+      if (!hit.length) found.append(h('p', 'panel-fine', '찾는 것이 없다.')); else if (hit.length > 60) found.append(h('p', 'panel-fine', `… ${hit.length - 60}가지 더 있다. 이름으로 좁혀 찾는다.`));
+    };
+    const add = (x) => { if (slots && used() + 1 > slots) { toast(label, `${slots}칸까지 담을 수 있다.`); return; } picked.set(x.id, 1); draw(); };
+    const draw = () => {
+      cart.replaceChildren(...[...picked].map(([id, n]) => {
+        const x = list.find((y) => y.id === id), r = h('div', 'basket-row'); r.dataset.basketRow = id; r.append(h('span', '', x.name));
+        if (!x.one) {
+          const i = h('input'); i.type = 'number'; i.min = 1; i.max = x.max || 999; i.value = n; i.setAttribute('aria-label', `${x.name} 개수`);
+          i.addEventListener('change', () => { let v = Math.max(1, Math.min(x.max || 999, Math.floor(Number(i.value) || 1))); const was = picked.get(id); picked.set(id, v); if (slots && used() > slots) { const room = slots - (used() - Math.ceil(v / stackOf(id))); v = Math.max(1, Math.min(v, room * stackOf(id))); picked.set(id, room > 0 ? v : was); toast(label, `${slots}칸까지 담을 수 있다. (한 칸에 ${stackOf(id)}개)`); } draw(); });
+          r.append(i);
+        }
+        const del = btn('basket-del', '✕', () => { picked.delete(id); draw(); }); del.setAttribute('aria-label', `${x.name} 빼기`); r.append(del); return r;
+      }));
+      sum.textContent = picked.size ? `담은 것 ${picked.size}가지${slots ? ` · ${used()} / ${slots}칸` : ''}` : slots ? `아무것도 담지 않았다 (${slots}칸까지)` : '아무것도 담지 않았다';
+      drawFound();
+    };
+    q.addEventListener('input', drawFound); q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); found.querySelector('button')?.click(); } });
+    box.append(q, found, sum, cart); draw();
+    return { el: box, value: () => Object.fromEntries(picked), size: () => picked.size, clear: () => { picked.clear(); q.value = ''; draw(); } };
   }
 
   /* ───────── 주소 → 페이지 ───────── */
@@ -1450,6 +1535,22 @@
   $('#accountName').textContent = Auth.session();
   $('#accountBtn').addEventListener('click', () => { if (window.confirm('로그아웃할까요? 기록은 이 브라우저에 그대로 남습니다.')) { try { playApi()?.save(); } catch (_) { /* 무시 */ } Auth.logout(); } });
   // vD.03 관리자 도구는 메뉴 아래의 작은 단추로(그 자리에는 벼룩시장)
+  // V.01-73 스탯 밑의 퀘스트 · 이야기 칸 접기(▽ / △) — 소지품 등 단추가 바로 보이게. 고른 것은 이 브라우저에 남는다
+  {
+    const fold = $('#questFold'), boxes = [$('#questTracker'), $('#npcTracker')], KEY = 'biryeong-quest-fold';
+    let shut = false; try { shut = localStorage.getItem(KEY) === '1'; } catch (_) { /* 저장 불가 */ }
+    const paint = () => {
+      const has = boxes.some((b) => b && !b.hidden && b.childElementCount);
+      fold.hidden = !has; fold.setAttribute('aria-expanded', String(!shut));
+      const title = boxes[0]?.querySelector('strong,b')?.textContent?.trim();
+      const text = shut ? `△ ${title && title.length < 40 ? title : '퀘스트'} — 펼치기` : '▽ 퀘스트 접기';
+      if (fold.textContent !== text) fold.textContent = text;
+      boxes.forEach((b) => b?.classList.toggle('is-folded', shut));
+    };
+    fold.addEventListener('click', () => { shut = !shut; try { localStorage.setItem(KEY, shut ? '1' : '0'); } catch (_) { /* 저장 불가 */ } paint(); });
+    boxes.forEach((b) => b && new MutationObserver(paint).observe(b, { childList: true, attributes: true, attributeFilter: ['hidden'] })); paint();
+  }
+  setTimeout(pushTitle, 6000); // V.01-73 다른 기기에서 바꾼 보이는 칭호도 서버와 맞춘다
   if (Auth.isAdmin()) { const slot = $('[data-admin-slot]'); const b = btn('status-admin-btn', '', () => go('#/admin')); b.dataset.menu = 'admin'; b.append(h('i', '', '管'), h('span', '', '관리자 도구')); slot.append(b); }
   const MENU = {
     inventory: () => { const api = playApi(); if (api) api.openInventory(); else go('#/profile'); },
@@ -1487,6 +1588,7 @@
   window.BiryeongApp = {
     h, btn, para, go, back, route, openPage, setTabs, toast, ding, sfxOn, chatSoundOn, setChatSound, mark, addTo, persist, playApi, zoneHash, placeHash, renderStatus, emptyBox, needProfile,
     get save() { return save; }, get body() { return panelBody; }, get tabs() { return panelTabs; }, get chips() { return panelChips; },
+    itemBasket, titleTag, titleName: (id) => titleById[id]?.name || '', shownTitle, // V.01-73
     profile, game, isAdmin: () => Auth.isAdmin(), zones: DATA.zones, heirloomNames: Object.fromEntries(Object.entries(HEIRLOOM).map(([k, v]) => [k, v.name])),
     grantTitle(id) { if (!titleById[id] || save.titles[id]) return false; save.titles[id] = Date.now(); persist(); toast('칭호', `「${titleById[id].name}」을(를) 얻었다.`); checkAchievements(); return true; },
   };

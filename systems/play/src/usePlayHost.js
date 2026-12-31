@@ -9,7 +9,7 @@ import { ENH_STATS, canUseItem, isHuntItem, enhanceWeapon, exchangeGoblinTokens,
 import { cancelCraft, recipeOf, startCraft, buyRecipe as buyRecipeAt } from '@vault/game/crafting.js'
 import { cook } from '@vault/game/cooking.js'
 import { markLineSeen } from '@vault/game/npcLines.js'
-import { canAddInventory, claimPending, limitNewGains } from '@vault/game/inventoryCapacity.js'
+import { maxStack, canAddInventory, claimPending, limitNewGains } from '@vault/game/inventoryCapacity.js'
 import { lostFindChance, LOST_FIND_ITEMS } from './lostFind.js'
 import * as Beasts from './beasts.js'
 import * as Fishing from './fishing.js' // V.01-57 낚시
@@ -45,6 +45,7 @@ import { AIL, AILMENTS, addAilment, setAilmentSource, afterBattleAilment, huntAi
 import { spiritWinsLeft } from './spiritCap.js'
 import { SPIRIT_MAX } from '@vault/game/constants.js'
 import { sellItem } from '@vault/game/sell.js'
+import { MATERIAL_SOURCES } from '@vault/game/materialLevels.js' // V.01-73
 import { benchCraft, knownCraft, markMade, PLACE_RECIPES } from '@vault/game/freeCraft.js'
 import { ACHIEVEMENTS } from '@vault/game/achievements.js'
 import {
@@ -107,13 +108,32 @@ function onlyFraction(a, b) {
   return true
 }
 
+/** V.01-73 매화 패를 바른 무구를 찬 동안 의지력 상한 150. 벗으면 원래 상한으로 돌아오고, 넘친 의지력은 깎인다. */
+function syncPlum(p) {
+  if (!p) return p
+  const plum = p.weaponSpecial?.[equipOf(p).weapon] === 'plum'
+  if (plum && !p.plumBase) return { ...p, plumBase: p.mpMax || 100, mpMax: Math.max(150, p.mpMax || 100) }
+  if (plum && p.mpMax < 150) return { ...p, mpMax: 150 }
+  if (!plum && p.plumBase) { const { plumBase, ...rest } = p; return { ...rest, mpMax: plumBase, mp: Math.min(plumBase, p.mp ?? 0) } }
+  return p
+}
+
+/** V.01-73 「만들어 본 것」 — 기록이 생기기(v-B.18) 전에 만든 것을 되살린다: 제작으로만 얻는 물건이 도감에 있으면 만들어 본 것으로 친다(한 번만) */
+function backfillMade(p) {
+  if (!p || p.madeBackfill) return p
+  const made = { ...(p.madeRecipes ?? {}) }, all = [...PLACE_RECIPES.workshop, ...PLACE_RECIPES.kitchen], ways = {}
+  for (const r of all) ways[r.result] = (ways[r.result] || 0) + 1
+  for (const r of all) if (!made[r.id] && p.codex?.items?.[r.result] && ways[r.result] === 1 && !MATERIAL_SOURCES[r.result]?.length) made[r.id] = 1
+  return { ...p, madeRecipes: made, madeBackfill: 1 }
+}
+
 export function usePlayHost() {
   const first = useMemo(() => readSave(), [])
   const admin = useMemo(() => { try { return !!window.BiryeongAuth?.isAdmin?.() } catch { return false } }, [])
   const profile = first.profile ?? null
   const [player, setPlayerState] = useState(() => {
     if (!profile) return null
-    const restored = first.game ? sanitizeRestored(first.game, first.game.createdAt, admin) : playerFromProfile(profile)
+    const restored = first.game ? syncPlum(backfillMade(sanitizeRestored(first.game, first.game.createdAt, admin))) : playerFromProfile(profile)
     // 이름 · 한줄소개는 메인 화면의 프로필을 따른다.
     // vC.05 튜토리얼 도중에 창을 닫았으면, 다음에 들어올 때 튜토리얼 전의 체력 · 의지력으로 돌려놓는다.
     const back = restored?.tutorialSnap ? untutor(restored) : restored
@@ -169,12 +189,13 @@ export function usePlayHost() {
   const timedRegenDue = (p, now) => ['hpRegen', 'mpRegen'].some((k) => p.timed?.[k]?.until > regenFrom(p)) && now - regenFrom(p) >= 60000
   const commit = useCallback((next) => {
     const prev = playerRef.current
-    const safe = syncCodex(clampSpirit(protectBags(prev, limitNewGains(prev, next)))) // 한 번이라도 손에 넣은 아이템은 도감에 남는다
+    const safe = syncPlum(syncCodex(clampSpirit(protectBags(prev, limitNewGains(prev, next))))) // 한 번이라도 손에 넣은 아이템은 도감에 남는다
     playerRef.current = safe
     globalThis.__BRY_MPMAX = safe?.mpMax // vB.03: 빼앗은 영능력이 의지력을 되찾을 때 최대치를 넘지 않게(battle.js stolenTurn)
     setPlayerState(safe)
     peak('moneyPeak', Math.floor(safe.money || 0))
     peak('spiritPeak', Math.floor(safe.spirit || 0))
+    { const v = STAT_KEYS.map((k) => Math.floor(safe.stats?.[k] || 0)); peak('statMax', Math.max(...v)); peak('statMin', Math.min(...v)); peak('statSum', v.reduce((a, b) => a + b, 0)) } // V.01-73 어떻게 올렸든(점복학 · 숯 · 수련) 지금 보정 없는 수치로 센다
     // V.01 「서로 다른 물건 N종을 한꺼번에 가진다」: 가방 속 물건도 센다
     { const kinds = new Set(Object.keys(safe.inventory ?? {}).filter((k) => safe.inventory[k] > 0)); for (const b of safe.bags ?? []) for (const [k, q] of Object.entries(b ?? {})) if (q > 0) kinds.add(k); peak('itemKinds', kinds.size) }
     schedule()
@@ -667,7 +688,7 @@ export function usePlayHost() {
     return e
   }
   // V.01-38 매화의 특수 강화: 전투 중 의지력은 따로 센 150이라, 끝나도 내 의지력은 그대로 둔다
-  const plumMp = (cur, m) => cur.weaponSpecial?.[equipOf(cur).weapon] === 'plum' ? cur.mp : Math.max(0, Math.min(cur.mpMax, Math.round(m ?? cur.mp)))
+  const plumMp = (cur, m) => Math.max(0, Math.min(cur.mpMax, Math.round(m ?? cur.mp)))
   const finishBattle = ({ win, fled, enemy, hp: endHp, godok = false, story = null }) => {
     clearBattleBuffs()
     if (fled) { bump('fled'); addLog(`${enemy.name}과의 전투에서 물러났다. (보상도 손실도 없다)`); return }
@@ -750,6 +771,28 @@ export function usePlayHost() {
 
   // ───── 소지품 ─────
   const equip = (id) => { if (battleRef.current) return { error: '전투 중에는 장비를 바꿀 수 없다.' }; const r = equipItem(playerRef.current, id); if (r.error) return r; if (!canAddInventory(r.player.inventory)) return { error: '소지품이 가득 찼다. 공간을 확보한 뒤 바꿔 주세요.' }; commit(r.player); addLog(`[${itemOf(id).name}]을(를) 착용했다.`); bridge.quest('equip', baseIdOf(id)); return {} }
+  // V.01-73 장비 세트 3칸: 지금 찬 것을 저장해 두고 한 번에 갈아입는다(가방 속에 있으면 꺼낸다)
+  const gearSet = (kind, i) => {
+    if (battleRef.current) return { error: '전투 중에는 장비를 바꿀 수 없다.' }
+    if (!(i >= 0 && i < 3)) return { error: '그런 칸은 없다.' }
+    const cur = playerRef.current, sets = Array.from({ length: 3 }, (_, k) => cur.gearSets?.[k] ?? null)
+    if (kind === 'save') { const e = equipOf(cur); sets[i] = { weapon: e.weapon ?? null, body: e.body ?? null, trinket: e.trinket ?? null }; commit({ ...cur, gearSets: sets }); addLog(`지금 착용한 장비를 ${i + 1}번 세트에 저장했다.`); persist(); return { ok: `${i + 1}번 세트에 저장했다.` } }
+    if (kind === 'clear') { sets[i] = null; commit({ ...cur, gearSets: sets }); persist(); return { ok: `${i + 1}번 세트를 비웠다.` } }
+    const set = sets[i]; if (!set) return { error: `${i + 1}번 세트가 비어 있다.` }
+    let p = cur; const lack = []
+    for (const slot of ['weapon', 'body', 'trinket']) {
+      const id = set[slot], now = equipOf(p)[slot] ?? null
+      if (id === now) continue
+      if (!id) { if (slot === 'body') continue; const r = unequipSlot(p, slot); if (!r.error) p = r.player; continue }
+      if (!(p.inventory?.[id] > 0)) for (let b = 0; b < bagCount(p); b++) if (bagContents(p, b)[id] > 0) { const inBag = { ...bagContents(p, b), [id]: bagContents(p, b)[id] - 1 }; if (inBag[id] <= 0) delete inBag[id]; const bags = Array.from({ length: bagCount(p) }, (_, k) => bagContents(p, k)); bags[b] = inBag; p = { ...p, bags, inventory: { ...p.inventory, [id]: 1 } }; break }
+      const r = equipItem(p, id); if (r.error) { lack.push(itemOf(id)?.name ?? id); continue }
+      p = r.player
+    }
+    if (!canAddInventory(p.inventory)) return { error: '소지품이 가득 찼다. 공간을 확보한 뒤 바꿔 주세요.' }
+    commit(p); addLog(`${i + 1}번 장비 세트로 갈아입었다.`); persist()
+    for (const slot of ['weapon', 'body', 'trinket']) if (set[slot]) bridge.quest('equip', baseIdOf(set[slot]))
+    return lack.length ? { error: `${lack.join(', ')}은(는) 소지품 · 가방에 없어 빼고 갈아입었다.` } : { ok: `${i + 1}번 세트로 갈아입었다.` }
+  }
   const unequip = (slot) => { if (battleRef.current) return { error: '전투 중에는 장비를 바꿀 수 없다.' }; const cur = playerRef.current; const was = equipOf(cur)[slot]; const r = unequipSlot(cur, slot); if (r.error) return r; if (!canAddInventory(r.player.inventory)) return { error: '소지품이 가득 찼다. 공간을 확보한 뒤 벗어 주세요.' }; commit(r.player); addLog(`[${itemOf(was).name}]을(를) 벗었다.`); return {} }
   const discardItem = (itemId, qty) => { if (battleRef.current) return { error: '전투 중에는 버릴 수 없다.' }; const r = discardInventoryItem(playerRef.current, itemId, qty); if (r.error) return r; commit(r.player); addLog(`${r.name} ${r.amount}개를 버렸다.`); return r }
   const claimInventoryPending = (id, amount) => { const r = claimPending(playerRef.current, id, amount); if (r.error) { notify(r.error); return r }; commit(r.player); addLog(`수령 대기 물품 ${itemOf(id)?.name ?? id} ${amount}개를 소지품에 넣었다.`); return r }
@@ -930,7 +973,7 @@ export function usePlayHost() {
     if (!healBlocked && (e.hpFull || e.hp || giveHp)) hp = e.hpFull ? cur.hpMax : Math.min(cur.hpMax, cur.hp + (e.hp || 0) + giveHp)
     if (e.hpCost) hp = Math.max(1, hp - e.hpCost)
     // V.01-61 매화의 특수 강화로 혼자 싸우는 중이면 의지력은 판 안의 150에 든다(일행 전투와 같게) — 바깥 의지력은 그대로
-    const plumNow = battleRef.current && cur.weaponSpecial?.[equipOf(cur).weapon] === 'plum'
+    const plumNow = false // V.01-73 매화도 바깥 의지력을 그대로 쓴다(상한만 150)
     const mp = plumNow ? cur.mp : e.mpFull ? cur.mpMax : mpGain ? Math.min(cur.mpMax, cur.mp + mpGain) : cur.mp
     if (plumNow && (e.mpFull || mpGain)) parts.push(e.mpFull ? '매화의 의지력 완전 회복' : `매화의 의지력 +${mpGain}`)
     if (hp !== cur.hp) parts.push(e.hpFull ? '체력 완전 회복' : `체력 ${hp > cur.hp ? '+' : ''}${Math.round(hp - cur.hp)}`)
@@ -993,6 +1036,7 @@ export function usePlayHost() {
     bridge.toast('분실물', `[${itemOf(id).name}]을(를) 주웠다.`)
     void key
   }
+  const cafeStory = () => { commit(bumpDaily(playerRef.current, 'story')); bridge.quest('story', 'cafeteria') } // V.01-73 급식실에 사연을 투고했다
   const visitSpot = (key) => { bridge.quest('visit', key); collect('spots', key); countsRef.current = { ...countsRef.current, lastSpot: key }; schedule(); const seenWeek = playerRef.current.weekly?.exploreVisited?.[key]; let next = markWeeklySet(playerRef.current, 'exploreVisited', key); if (!(playerRef.current.daily?.visitSet ?? {})[key]) { const d0 = ensureDaily(next); next = { ...d0, daily: { ...d0.daily, visits: (d0.daily.visits || 0) + 1, visitSet: { ...(d0.daily.visitSet ?? {}), [key]: true } } } } void seenWeek; next = npcEvent(next, 'visit', key); if (next !== playerRef.current) commit(next); lostFind(key) } // vC.06 오늘의 할일: 서로 다른 탐사 지점 수
   const lockerMove = (mode, grade, id, n) => {
     const cur = playerRef.current
@@ -1512,6 +1556,7 @@ const openTierNow = () => Math.max(1, Math.min(10, Number(globalThis.BiryeongQue
     // vB.01: 시간이 드는 행동(느린 싸움 · 수업 대기 · 휴식 · 잠 · 수련 · 제작) 중인가 — 바깥(app.js)이 페이지를 떠나기 전에 묻는다
     busy: () => busyLabel(playerRef.current), busyLeft: () => busyLeftText(playerRef.current), interrupt: (why = '자리를 떠나') => interruptAll(why), // 도감: 안목으로 적 수치를 가린다
     // v1.3 본편: 아이템 이름 · 개수 · 장착한 무구 · 쓰기 · 유품 무구 · 제작법 열기 · 도감
+    stackOf: (id) => maxStack(id), // V.01-73
     itemName: (id) => itemOf(id)?.name ?? id, count: countOfId,
     // vD.03 벼룩시장: 물건 설명 · 소지품 칸 · 장착 중인 것
     itemInfo: (id) => { const it = itemOf(id); return it ? { id: it.id, name: it.name, kind: it.kind, desc: it.desc || '', effectText: it.effectText || '', price: it.price ?? null, story: !!(it.storyOnly || String(it.id).startsWith('st-') || (it.tags || []).includes('본편')) } : null },
@@ -1540,7 +1585,7 @@ const openTierNow = () => Math.max(1, Math.min(10, Number(globalThis.BiryeongQue
       buyItem, nurseBuy, buyRecipe, sellToStore, craftItem, endCraft, cookItem, benchCraftAct, knownCraftAct,
       enhance, specialEnhance, tokenExchange, removeSpecial, gardenAction, huntAction, finishHuntBattle, finishBattle,
       investigate, investigateShrine, visitSpot, lockerMove, lockerOpen, exploreAct, holjjak, applyClub, fetchClubMembers, adminGive,
-      meetNpc, lineSeen, giveNpc, equip, unequip, discardItem, claimInventoryPending, bagAction, nameBagAt, reorderSlots, useItem,
+      meetNpc, lineSeen, giveNpc, equip, unequip, gearSet, cafeStory, discardItem, claimInventoryPending, bagAction, nameBagAt, reorderSlots, useItem,
     },
     battleProps,
   }

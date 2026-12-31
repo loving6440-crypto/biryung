@@ -14,6 +14,8 @@
   const Auth = window.BiryeongAuth, App = window.BiryeongApp;
   if (!Auth || !App) { window.BiryeongPartyError = '화면 기본 파일(app.js · auth.js)을 먼저 불러오지 못했다.'; return; }
   const { h, btn, para, toast } = App;
+  const withTitle = (el, id) => { const t = App.titleTag?.(id); if (t) el.append(' ', t); return el; }; // V.01-73 이름 옆의 보이는 칭호
+  let roomTitles = {};
   const $ = (s) => document.querySelector(s);
   const live = () => !!(Auth.server && Auth.token());
   const call = (name, args) => Auth.call(name, args);
@@ -61,7 +63,7 @@
         const li = h('li', `online-row${u.me ? ' is-me' : ''}`);
         const av = h('span', 'online-avatar', u.avatar_symbol || '✦'); av.style.color = u.accent || '';
         const who = h('button', 'online-who'); who.type = 'button'; who.title = '프로필 보기';
-        who.append(h('b', '', u.display_name || u.username), h('small', '', `@${u.username}${u.chat_title ? ` · ${u.chat_title}` : ''}${u.in_room ? ' · 일행 중' : ''}`));
+        who.append(withTitle(h('b', '', u.display_name || u.username), u.title || (u.me ? App.shownTitle?.()?.id : null)), h('small', '', `@${u.username}${u.chat_title ? ` · ${u.chat_title}` : ''}${u.in_room ? ' · 일행 중' : ''}`));
         who.addEventListener('click', () => openCard(u)); av.addEventListener('click', () => openCard(u)); av.style.cursor = 'pointer';
         li.append(av, who);
         if (u.me) li.append(h('span', 'online-me', '나'));
@@ -128,7 +130,7 @@
       if (pr.photo) { const img = new Image(); img.src = pr.photo; img.alt = `${pr.name || c.display_name} 프로필 사진`; ph.append(img); }
       else { const s0 = h('span', '', (pr.name || c.display_name || '人').slice(0, 1)); ph.append(s0); }
       const info = h('div', 'pcard-info');
-      const title = TITLES.find((t) => t.id === pr.title);
+      const title = TITLES.find((t) => t.id === (c.title || pr.title));
       info.append(h('b', '', pr.name || c.display_name || c.username), h('small', '', `@${c.username}${c.role === 'admin' ? ' · 운영자' : ''}${c.me ? ' · 나' : ''}`));
       if (title) info.append(h('span', 'pcard-title', `「${title.name}」`));
       top.append(ph, info);
@@ -158,7 +160,32 @@
     const money = h('input', 'gift-num'); money.type = 'number'; money.min = '0'; money.value = '0';
     const note = letter ? h('textarea', 'gift-note letter-note') : h('input', 'gift-note'); note.maxLength = letter ? 500 : 200; note.placeholder = letter ? '서신 내용 (500자까지)' : '한마디(선택)'; if (letter) { note.rows = 6; note.dataset.letterNote = ''; }
     const row = (label, el) => { const l = h('label', 'gift-row'); l.append(h('span', '', label), el); return l; };
+    // V.01-73 서신은 다섯 칸만큼 여러 가지를 동봉한다(선물은 지금처럼 한 번에 한 가지)
+    const basket = letter && App.itemBasket ? App.itemBasket({ label: '동봉', slots: 5, stackOf: (id) => api.stackOf?.(id) || 9, list: [...inv.map((x) => ({ id: x.id, name: x.name, max: x.n })), ...wl.map((w) => ({ id: `w:${w.id}`, name: `[무구] ${w.label}`, note: w.detail, one: true }))] }) : null;
+    const sendLetter = async () => {
+      const m = Math.max(0, Math.floor(Number(money.value) || 0)), v = Object.entries(basket.value());
+      if (!note.value.trim()) { toast('서신', '서신 내용을 적는다.'); return; }
+      if (m > (api.player.money || 0)) { toast('서신', '냥이 모자라다.'); return; }
+      const items = Object.fromEntries(v.filter(([id]) => !id.startsWith('w:')));
+      if (Object.entries(items).some(([id, n]) => n > (api.player.inventory?.[id] || 0))) { toast('서신', '가진 것보다 많이 보낼 수 없다.'); return; }
+      const has = Object.keys(items).length > 0;
+      if ((has || m) && !api.giveAway({ items, money: m })) { toast('서신', '소지품이 바뀌었다. 다시 골라 준다.'); return; }
+      const weapons = []; let bad = false;
+      for (const [id] of v.filter(([x]) => x.startsWith('w:'))) { const w = api.packWeapon?.(id.slice(2)); if (w) weapons.push(w); else bad = true; }
+      const back = (log) => { if (has || m || weapons.length) api.grant({ items, money: m, weapons, log }); };
+      if (bad) { back('보낼 수 없는 무구가 있어 동봉한 것을 되돌려 받았다.'); toast('서신', '보낼 수 없는 무구가 있다(장착했거나 유품 무구이거나 소지품에 없다).'); return; }
+      send.disabled = true;
+      try {
+        const gr = await call('bry_gift', { p_username: u.username, p_payload: { letter: true, money: m, items, ...(weapons.length ? { weapons } : {}) }, p_note: note.value.trim() });
+        const what = [...Object.entries(items).map(([id, n]) => `${api.itemName(id)} ×${n}`), ...weapons.map((w) => `[${api.weaponPackLabel(w)}]`), m ? `${m}냥` : ''].filter(Boolean).join(' · ');
+        api.grant({ log: `${u.display_name || u.username}에게 서신을 보냈다.${what ? ` (동봉: ${what})` : ''}` });
+        toast('서신', gr?.friend ? `우정 편지를 동봉한 서신을 보냈다. 이제 ${u.display_name || u.username}와(과) 친구다! (내 기록 → 친구 목록)` : '서신을 보냈다. 받는 사람이 접속하면 우편함에 들어간다.');
+        if (gr?.friend) window.dispatchEvent(new CustomEvent('biryeong:friends-changed'));
+        Auth.pushSave?.(); App.renderStatus?.(); gift.d.close(); window.dispatchEvent(new CustomEvent('biryeong:letter-sent'));
+      } catch (e) { back('서신을 보내지 못해 동봉한 것을 되돌려 받았다.'); toast('서신', errText(e)); send.disabled = false; }
+    };
     const send = btn('flat-btn gift-send', '보낸다', async () => {
+      if (basket) { await sendLetter(); return; }
       const wId = pick.value.startsWith('w:') ? pick.value.slice(2) : '';
       const id = wId ? '' : pick.value, n = Math.max(1, Math.floor(Number(qty.value) || 1)), m = Math.max(0, Math.floor(Number(money.value) || 0));
       const have = id ? (p.inventory?.[id] || 0) : 0;
@@ -183,7 +210,7 @@
         toast('선물', errText(e)); send.disabled = false;
       }
     });
-    if (letter) body.replaceChildren(para(`${u.display_name || u.username}(@${u.username})에게 서신을 보낸다. 접속하지 않았어도 다음에 들어오면 우편함으로 받는다.`), row('내용', note), para('동봉(선택) — 장착한 무구 · 유품 무구는 넣을 수 없다.'), row('물건', pick), row('개수', qty), row('냥', money), send);
+    if (letter) body.replaceChildren(para(`${u.display_name || u.username}(@${u.username})에게 서신을 보낸다. 접속하지 않았어도 다음에 들어오면 우편함으로 받는다.`), row('내용', note), para('동봉(선택) — 다섯 칸까지 여러 가지를 담을 수 있다(재료 99개 · 그 밖 9개 · 무구 한 벌이 한 칸). 장착한 무구 · 유품 무구는 넣을 수 없다.'), ...(basket ? [basket.el] : [row('물건', pick), row('개수', qty)]), row('냥', money), send);
     else body.replaceChildren(para(`${u.display_name || u.username}(@${u.username})에게 보낸다. 장착한 무구 · 유품 무구는 보낼 수 없다. 무구는 강화 · 특수 강화가 붙은 채로 간다.`), row('물건', pick), row('개수', qty), row('냥', money), row('한마디', note), send);
     openDlg(gift.d);
   }
@@ -313,6 +340,14 @@
       const unread = room?.unread || 0;
       // vD.01 일행 대화의 새 말: 숫자는 언제나, 띠링은 [알림 소리]가 켜져 있을 때만
       if (unread > lastUnread && (document.hidden || !(party.d.open && partyTab === 'room' && !party.d.classList.contains('is-min')))) App.ding?.('chat'); // vD.02 탭을 내려 둬도 울린다
+      // V.01-73 다른 화면을 보고 있어도 누가 무슨 말을 했는지 알린다(짧은 알림 + 읽을 때까지 남는 표)
+      const reading = party.d.open && partyTab === 'room' && !party.d.classList.contains('is-min');
+      if (unread > 0 && !reading) {
+        const lm = room.last_msg, say = lm ? `${lm.name || '알림'}: ${window.BiryeongAlerts?.short(lm.body) ?? ''}` : `새 말 ${unread}개`;
+        if (unread > lastUnread) toast('도깨비들의 터', say);
+        window.BiryeongAlerts?.put('party', { label: `도깨비들의 터 · 새 말 ${unread}`, text: say, open: () => openParty('room') });
+      } else window.BiryeongAlerts?.clear('party');
+      window.BiryeongAlerts?.replies(r.replies);
       lastUnread = unread;
       paintButtons(unread);
       if (was && !room && party.d.open && partyTab === 'room') renderParty();
@@ -371,7 +406,7 @@
     partyTab = tab || (room ? 'room' : 'others');
     if (!party.d.open) { try { party.d.show(); } catch (_) { party.d.setAttribute('open', ''); } }
     party.d.classList.remove('is-min'); party.d.querySelector('.party-fold') && (party.d.querySelector('.party-fold').textContent = '접기'); stickBottom(party.d.querySelector('.party-log:not(.is-read)'));
-    App.addTo?.('community', 'party'); renderParty();
+    App.addTo?.('community', 'party'); renderParty(); window.BiryeongAlerts?.clear('party');
   }
   async function saveRoomLog(meta, button) {
     if (!meta?.id || !window.BiryeongPartyLog) { toast('도깨비들의 터', '로그 저장 기능을 불러오지 못했다.'); return; }
@@ -385,7 +420,7 @@
   }
   function msgLine(m) {
     const li = h('li', `party-msg${m.u ? '' : ' is-notice'}${m.u && m.u === me() ? ' is-me' : ''}`);
-    if (m.u) { const nm = h('b', '', m.name || m.u); const lead = room?.leader ?? room?.members?.[0]?.u; if (lead && m.u === lead) nm.append(h('small', 'party-leader-tag', ' 파티장')); li.append(nm, h('span', '', m.body), h('time', '', kst(m.at))); } // vD.02 파티장 표시
+    if (m.u) { const nm = withTitle(h('b', '', m.name || m.u), roomTitles[m.u]); const lead = room?.leader ?? room?.members?.[0]?.u; if (lead && m.u === lead) nm.append(h('small', 'party-leader-tag', ' 파티장')); li.append(nm, h('span', '', m.body), h('time', '', kst(m.at))); } // vD.02 파티장 표시
     else li.append(h('span', '', m.body));
     return li;
   }
@@ -426,6 +461,7 @@
       if (!room || viewing !== room.id) return;
       try {
         const r = await call('bry_room_msgs', { p_room: room.id, p_after: lastId });
+        if (r.room?.titles) roomTitles = r.room.titles;
         (r.msgs || []).forEach((m) => { list.append(msgLine(m)); lastId = Math.max(lastId, m.id); });
         if ((r.msgs || []).length) stickBottom(list); // V.01 새 말이 오면 언제나 가장 아래(최신)를 보여 준다
         lastSeen = Math.max(lastSeen, lastId); try { localStorage.setItem(seenKey(), String(lastSeen)); } catch (_) { /* 괜찮다 */ }

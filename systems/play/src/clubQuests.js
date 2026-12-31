@@ -50,8 +50,9 @@ export const DAILY = [
   { id: 'd_win2', label: '전투에서 2번 이기기', key: 'wins', goal: 2, reward: R(10) },
   { id: 'd_lesson3', label: '수업 3번 마치기', key: 'lesson', goal: 3, reward: R(10) },
   { id: 'd_visit3', label: '탐사 지점 3곳 살피기', key: 'visits', goal: 3, reward: R(10) },
+  { id: 'd_story1', label: '급식실에 의견 투고하기', key: 'story', goal: 1, reward: R(10) }, // V.01-73
 ]
-export const DAILY_META = { id: 'd_all', label: '오늘의 할일 5개를 모두 받기', reward: R(20, 10) }
+export const DAILY_META = { id: 'd_all', label: '오늘의 할일 6개를 모두 받기', reward: R(20, 10) }
 export const WEEKLY_META = [
   { id: 'club5', label: '이번주에 할일 5개 받기', need: 5, reward: R(20, 10) },
   { id: 'club10', label: '이번주에 할일 10개 받기', need: 10, reward: R(40, 20) },

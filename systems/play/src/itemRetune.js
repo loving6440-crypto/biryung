@@ -7,6 +7,7 @@
 // 적용: reskin.js(실행 화면) · systems/sheets/export.mjs(표 · 도감)
 const H = 3 // 짧은 기운의 시간(시간)
 export const ITEM_RETUNE = {
+  'red-fox-charm': { effectText: '전투 중(일행 전투에서만): 일행 한 사람을 고르고, 그 사람이 이번 전투에 지닌 영능력 하나를 골라 전투가 끝날 때까지 내 것처럼 쓴다(의지력은 똑같이 든다). 한 전투에 한 번.' }, // V.01-73
   // V.01 쇠약이 12시간으로 줄어 핫바도 「15분으로 단축」
   // V.01 누군가의 가방: 일반 완성품만
   'someones-bag': { effect: { randomProduct: true }, effectText: "사용하면 일반 완성품 아이템 중 하나를 랜덤으로 얻는다(중요한 아이템 · 본편 물건은 나오지 않는다). 엄청난 게 들어올 수도 있지만, 시시한 게 들어와도 책임 안 진다." },
