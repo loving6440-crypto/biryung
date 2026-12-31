@@ -74,7 +74,7 @@ test('V.01: 산출물은 소스에서 다시 만든 것 — 화면 묶음 · 도
   assert.ok(codex.includes('무구보관소에서 무구를 일반 강화(10~12)할 때 쓰는 재료(2·3·4개 필요).'));
   assert.ok(light.includes('.party-call-bell'), '일행 호출 종도 화이트 모드');
   const html = read('index.html');
-  assert.ok(!/\?v=D\.06/.test(html) && html.includes('?v=V.01-75'));
+  assert.ok(!/\?v=D\.06/.test(html) && html.includes('?v=V.01-76'));
 });
 
 test('V.01: 매점 판매가는 개척 터 레벨로 — 같은 터 같은 종류는 같은 값, 터가 어려울수록 비싸다', () => {
@@ -507,4 +507,22 @@ test('V.01-75: 전설은 움직임 개수가 정해져 있고 순서만 섞인�
   const w = {}; for (const f of ['titles.js', 'titles2.js', 'titles3.js']) new Function('window', read(f))(w)
   assert.ok(w.BIRYEONG_ACHIEVEMENTS.filter((a) => a.group === 'fishing').length >= 10)
   assert.ok(w.BIRYEONG_TITLES.every((t) => t.perkText))
+})
+
+test('V.01-76 내 기숙사: 놓기 · 거두기가 소지품과 맞고, 도전과제는 칭호 기능 갈래를 모두 덮는다', async () => {
+  const R = await import('../systems/play/src/roomRules.js'), { FURN } = await import('../systems/play/src/furniture.js')
+  assert.ok(FURN.length >= 50 && FURN.some((f) => f[5] === 4 && f[6] === 3) && FURN.every((f) => f[5] <= 4 && f[6] <= 3))
+  let p = { inventory: { 'deco-pot-fern': 9, 'deco-hall-bed': 1 }, money: 25000 }
+  for (let i = 0; i < 8; i++) { const r = R.place(p, { k: 'i', id: 'deco-pot-fern', x: i, y: 0, d: 2 }); assert.ok(!r.error, r.error); p = r.player }
+  assert.equal(p.inventory['deco-pot-fern'], 1)
+  assert.deepEqual(R.featsNow(R.roomOf(p)), ['dirN', 'plants'])
+  assert.ok(R.place(p, { k: 'i', id: 'deco-hall-bed', x: 5, y: 1, d: 0 }).error && R.place(p, { k: 'i', id: 'deco-frame', x: 0, y: 0 }).error)
+  p = R.liftAll(p).player; assert.equal(p.inventory['deco-pot-fern'], 9)
+  assert.deepEqual(Object.keys(p.room.feats).sort(), ['dirN', 'plants'], '한 번 이룬 것은 남는다'); assert.equal(R.roomPerks(p).length, 0)
+  p = R.widen(p, 'w').player; assert.equal(p.room.w, 10); assert.equal(p.money, 15000); assert.ok(R.widen(p, 'w').error)
+  const types = new Set(R.FEATS.map((f) => f.perk.type)), src = read('titles2.js')
+  for (const t of ['winMoney', 'winSpirit', 'lessonSpirit', 'craftBonus', 'cookBonus', 'gatherBonus', 'harvestBonus', 'discount', 'sell', 'statRefund', 'trainSpirit', 'wakeSpirit', 'regen', 'dailyMoney', 'itemSave', 'stat']) assert.ok(types.has(t) && src.includes(t), t)
+  assert.equal(R.FEATS.length, 21); assert.ok(read('titles3.js').includes("{ count: 'roomFeats', n: 21 }") && read('titles3.js').includes('개집살이'))
+  const evil = R.cleanShare({ w: 99, h: 6, items: [{ k: 'i', id: '<img>', x: 0, y: 0 }, { k: 'i', id: 'deco-bed-wood', x: 0, y: 0, d: 0 }, { k: 'i', id: 'deco-bed-wood', x: 0, y: 0, d: 0 }] })
+  assert.equal(evil.w, 8); assert.equal(evil.items.length, 1)
 })

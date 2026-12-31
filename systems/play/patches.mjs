@@ -1446,3 +1446,23 @@ SOURCE_PATCHES.push({ file: "game/battleItems.js", edits: [
 SOURCE_PATCHES.push({ file: "game/mbattle.js", edits: [
   ["${e.dmgCut <= 0.5 ? '절반으로' : '1/3 줄어든다'}", "${e.dmgCut === 0.5 ? '절반이 된다' : `${Math.round((1 - e.dmgCut) * 100)}% 줄어든다`}"]
 ] })
+// V.01-76 [기숙사] 문 · 방 꾸미기
+SOURCE_PATCHES.push({ file: "ui/components/locations/Dormitory.jsx", edits: [
+  ["{[['sleep', '휴식'], ['train', '수련'], ['decorate', '기숙사 꾸미기']]", "{[['decorate', '기숙사 꾸미기'], ['sleep', '휴식'], ['train', '수련']]"],
+  ["<div className=\"ink-panel rounded-xl p-6 text-sm text-paper/70\">기숙사 꾸미기는 준비 중입니다.</div>", "<><DormRoom sleeping={sleeping} training={training} /><DormDoor /></>"],
+  ["if (view === 'my-room') return <section><h2 className=\"font-serif text-2xl text-gold\">내 기숙사</h2>", "if (view === 'my-room' && door === 'hall') return <section><h2 className=\"font-serif text-2xl text-gold\">다른 기숙사 구경하기</h2>{doors}<div className=\"mt-4\"><DormHall key={visit} go={visit} /></div></section>\n  if (view === 'my-room') return <section><h2 className=\"font-serif text-2xl text-gold\">내 기숙사</h2>{doors}"],
+  ["  const [roomTab, setRoomTab] = useState('sleep')\n", "  const [roomTab, setRoomTab] = useState(training ? 'train' : sleeping ? 'sleep' : 'decorate')\n  // V.01-76 [기숙사] 문: 내 기숙사 · 다른 기숙사 구경하기\n  const [door, setDoor] = useState(() => (globalThis.__BRY_DORM_VISIT ? 'hall' : 'mine')), [visit, setVisit] = useState(() => { const v = globalThis.__BRY_DORM_VISIT || ''; globalThis.__BRY_DORM_VISIT = ''; return v })\n  useEffect(() => { const f = () => { const v = globalThis.__BRY_DORM_VISIT; if (v) { globalThis.__BRY_DORM_VISIT = ''; setVisit(v); setDoor('hall') } }; window.addEventListener('biryeong:dorm-visit', f); return () => window.removeEventListener('biryeong:dorm-visit', f) }, [])\n  const doors = <div className=\"mt-3 flex flex-wrap gap-2\" data-dorm-doors>{[['mine', '내 기숙사'], ['hall', '다른 기숙사 구경하기']].map(([id, label]) => <button type=\"button\" key={id} aria-pressed={door === id} onClick={() => { setVisit(''); setDoor(id) }} className={door === id ? 'flat-btn' : 'flat-btn-ghost'}>{label}</button>)}</div>\n"],
+  ["import LocationIntro from '../LocationIntro'\n", "import LocationIntro from '../LocationIntro'\nimport DormRoom, { DormDoor, DormHall } from '@story/DormRoom.jsx' // V.01-76\n"]
+] })
+// V.01-76 [기숙사] 문
+SOURCE_PATCHES.push({ file: "game/activities.js", edits: [
+  ["{ id: 'my-room', label: '내 기숙사',", "{ id: 'my-room', label: '기숙사',"]
+] })
+// V.01-76 #가구
+SOURCE_PATCHES.push({ file: "game/itemSearch.js", edits: [
+  ["'#개척', '#텃밭',", "'#개척', '#가구', '#텃밭',"]
+] })
+// V.01-76 가구
+SOURCE_PATCHES.push({ file: "game/items.js", edits: [
+  ["  if (item.kind === 'tool' && !item.effect?.gardenSpeed", "  if (item.deco) return { ok: false, why: '가구다. 생활관 → 기숙사 → 내 기숙사 → [고치기]에서 놓는다' } // V.01-76\n  if (item.kind === 'tool' && !item.effect?.gardenSpeed"]
+] })

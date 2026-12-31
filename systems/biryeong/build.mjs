@@ -28,7 +28,7 @@ const textSwaps = [
 // pixel-templates.txt · pixel-templates-2.txt : 12×12 도트 틀 108개 (k 외곽선 · a 바탕 · b 그늘 · c 빛 · d 포인트)
 // pixels.txt : 아이템 id|틀|색 — 312개 모두 손으로 정했다. 같은 (틀 · 색) 조합을 두 아이템이 쓰면 빌드가 멈춘다.
 const templates = {}
-for (const f of ['pixel-templates.txt', 'pixel-templates-2.txt', 'pixel-templates-story.txt', 'pixel-templates-new.txt']) {
+for (const f of ['pixel-templates.txt', 'pixel-templates-2.txt', 'pixel-templates-story.txt', 'pixel-templates-new.txt', 'pixel-templates-furniture.txt']) {
   for (const block of readFileSync(join(HERE, f), 'utf8').trim().split('#').slice(1)) {
     const [name, ...grid] = block.trim().split('\n')
     if (grid.length !== 12 || grid.some((r) => r.length !== 12)) throw new Error('도트 틀 크기 오류: ' + name)

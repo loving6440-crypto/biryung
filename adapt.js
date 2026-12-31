@@ -31,7 +31,7 @@
   const TO_ANNEX = [MAP, ZONE('east'), PB('별관'), PB('별관 탐사')];
   const TO_CLASS = [MAP, ZONE('east'), PB('본관'), PB('수업')];
   const TO_BATTLE = [MAP, ZONE('south'), PB('퇴마 실습')];
-  const TO_DORM = [MAP, ZONE('west'), PB('내 기숙사')];
+  const TO_DORM = [MAP, ZONE('west'), PB('기숙사')];
   const TO_ARMORY = [MAP, ZONE('south'), PB('뒷산 탐사'), PLAY('왼길'), PLAY('무구보관소'), { sel: '[data-armory]' }];
 
   /* ───────── 퀘스트 원고 ─────────

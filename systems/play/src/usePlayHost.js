@@ -14,6 +14,11 @@ import { lostFindChance, LOST_FIND_ITEMS } from './lostFind.js'
 import * as Beasts from './beasts.js'
 import * as Fishing from './fishing.js' // V.01-57 낚시
 import { legendOf } from './legends.js' // V.01-75
+import * as Room from './roomRules.js' // V.01-76 기숙사 꾸미기
+import { shareOf as roomShare } from './roomRules.js'
+import { kst as kstOf } from './weather.js'
+const ROOM_BUFF = 'dorm-room'
+globalThis.__BRY_ITEM_NAME = (id) => itemOf(id)?.name ?? id
 import { sfx as __sfx } from '@vault/game/sfx.js' // vD.06.1 [테마 관리]의 효과음 끄기가 실행 화면에도 닿게
 globalThis.BiryeongSfx = __sfx
 try { if (localStorage.getItem('biryeong-sfx') === 'off') __sfx.setMuted(true) } catch { /* 저장소 없음 */ } // vD.05 신수들의 터: 새끼 신수 기르기
@@ -68,7 +73,7 @@ const COOK_IDS = { has: (id) => COOKS_ALL.some((r) => r.id === id) }
 const resultOf = (recipeId) => [...PLACE_RECIPES.workshop, ...PLACE_RECIPES.kitchen].find((r) => r.id === recipeId)?.result ?? null
 /** 지금 단 칭호의 기능(메인 화면 app.js 가 알려 준다): { type, v, key? } 또는 null */
 const perkOf = () => { try { return window.BiryeongPerk?.() ?? null } catch { return null } }
-const perkV = (type) => { const p = perkOf(); return p && p.type === type ? p.v : 0 }
+const perkV = (type) => { const p = perkOf(); return (p && p.type === type ? p.v : 0) + (globalThis.__BRY_ROOM_PERKS ?? []).reduce((n, x) => n + (x.type === type ? x.v : 0), 0) } // V.01-76 칭호 + 내 기숙사 도전과제
 const roll = (pct) => pct > 0 && Math.random() * 100 < pct
 const TITLE_BUFF = 'title-perk' // 칭호의 육조 보정은 버프 한 줄로 얹는다
 const FAR = 4102444800000 // 2100년
@@ -184,6 +189,7 @@ export function usePlayHost() {
   }, [schedule])
 
   /** 모든 변경은 여기를 거친다(소지품 칸 수 · 가방 · 영력 상한을 마지막으로 지킨다). */
+  const roomSeen = useRef(undefined) // V.01-76
   const regenAt = useRef(0) // vD.02 시간 기운(1분마다 회복)의 마지막 때
   // V.01 시간 기운은 기록(timedAt)에 남긴 때부터 센다 — 화면을 꺼 두었다 다시 켜도 그동안의 회복이 한꺼번에 들어온다
   const regenFrom = (p) => p?.timedAt ?? regenAt.current ?? 0
@@ -223,6 +229,7 @@ export function usePlayHost() {
   // ── 1초 틱: 영력 회복 · 수련/휴식/수면 · 수업 대기 · 제작 ──
   useEffect(() => {
     if (!playerRef.current) return undefined
+    roomSeen.current = undefined
     let last = Math.max(Date.now() - 30 * 86400000, playerRef.current.savedAt ?? Date.now())
     let timer = null
     const tick = () => {
@@ -236,6 +243,15 @@ export function usePlayHost() {
       if ((want?.key ?? null) !== (has?.stat ?? null) || (want?.v ?? 0) !== (has?.amount ?? 0)) {
         const rest = (cur.buffs ?? []).filter((b) => b.src !== TITLE_BUFF)
         cur = { ...cur, buffs: want ? [...rest, { src: TITLE_BUFF, stat: want.key, amount: want.v, until: FAR }] : rest }
+      }
+      // V.01-76 내 기숙사 도전과제의 기능(방이 그 모양인 동안) — 육조는 버프 한 줄로, 나머지는 perkV 가 더한다
+      if (roomSeen.current !== cur.room) { roomSeen.current = cur.room; globalThis.__BRY_ROOM_PERKS = Room.roomPerks(cur) }
+      {
+        const st = (globalThis.__BRY_ROOM_PERKS ?? []).filter((x) => x.type === 'stat'), had = (cur.buffs ?? []).filter((b) => b.src === ROOM_BUFF)
+        const sig = (l, a, b) => l.map((x) => `${x[a]}${x[b]}`).sort().join()
+        if (sig(st, 'key', 'v') !== sig(had, 'stat', 'amount')) cur = { ...cur, buffs: [...(cur.buffs ?? []).filter((b) => b.src !== ROOM_BUFF), ...st.map((x) => ({ src: ROOM_BUFF, stat: x.key, amount: x.v, until: FAR }))] }
+        const pay = (globalThis.__BRY_ROOM_PERKS ?? []).find((x) => x.type === 'dailyMoney')
+        if (pay && countsRef.current.roomPayDay !== today()) { countsRef.current = { ...countsRef.current, roomPayDay: today() }; cur = { ...cur, money: (cur.money || 0) + pay.v }; addLog(`방의 기능: 벽 틈에서 ${pay.v}냥이 나왔다.`) }
       }
       // 칭호 기능: 하루 첫 접속 용돈
       if (pk?.type === 'dailyMoney' && countsRef.current.perkDay !== today()) {
@@ -268,7 +284,11 @@ export function usePlayHost() {
       if (np !== cur) {
         const gain = (np.spirit || 0) - (cur.spirit || 0)
         if (cur.training && !np.training && gain > 0) { const ea = effortAilment(np); if (ea.got.length) { np = ea.player; gotText(ea.got, np).forEach(addLog) } } // vC.06 수련을 마치면 가끔 근육통
-        if (cur.training && !np.training && gain > 0) { const pct = perkV('trainSpirit'); if (pct) { const more = Math.ceil(gain * pct / 100); np = { ...np, spirit: np.spirit + more }; addLog(`칭호의 기능: 수련으로 영력을 ${more} 더 얻었다.`) } }
+        const giLv = cur.room?.items?.length && ((cur.training && !np.training) || (cur.sleeping && !np.sleeping) || (cur.resting && !np.resting)) ? Room.giOf(Room.roomOf(cur)).level : 0 // V.01-76 오방 기운
+        if (giLv >= 1 && cur.resting && !np.resting) { const dh = (np.hp || 0) - (cur.hp || 0), dm = (np.mp || 0) - (cur.mp || 0), a = Math.ceil(Math.max(0, dh) * 0.05), b = Math.ceil(Math.max(0, dm) * 0.05); np = { ...np, hp: Math.min(np.hpMax, np.hp + a), mp: Math.min(np.mpMax, np.mp + b) } }
+        if (giLv >= 4 && cur.training && !np.training && np.weakUntil > now) np = { ...np, weakUntil: Math.max(np.curseUntil > now ? np.curseUntil : 0, np.weakUntil - cur.training.minutes * 6000) }
+        if (giLv >= 5 && (cur.training || cur.sleeping) && np.room?.wakeDay !== today()) { np = { ...np, mp: Math.min(np.mpMax, np.mp + 20), room: { ...np.room, wakeDay: today() } }; addLog('오방 조화: 방의 기운이 고르게 돌아 의지력 +20.') }
+        if (cur.training && !np.training && gain > 0) { const pct = perkV('trainSpirit') + (giLv >= 2 ? 5 : 0); if (pct) { const more = Math.ceil(gain * pct / 100); np = { ...np, spirit: np.spirit + more }; addLog(`칭호의 기능: 수련으로 영력을 ${more} 더 얻었다.`) } }
         else if (cur.sleeping && !np.sleeping) { const v = perkV('wakeSpirit'); if (v) { np = { ...np, spirit: (np.spirit || 0) + v }; addLog(`칭호의 기능: 개운하게 일어나 영력 +${v}.`) } }
         else if (gain > 0 && !cur.training) { const pct = perkV('regen'); if (pct) np = { ...np, spirit: np.spirit + gain * pct / 100 } }
       }
@@ -373,7 +393,7 @@ export function usePlayHost() {
   // ───── 수련 · 수면 · 휴식 ─────
   const beginTraining = (minutes) => guard(() => { bump('trainings'); const n = commit(startTraining(playerRef.current, minutes)); addLog(`기숙사에서 ${minutes}분 수련을 시작했다. (끝까지 마치면 영력 +${n.training.reward})`) })
   const endTraining = () => { if (!playerRef.current.training) return; commit({ ...playerRef.current, training: null }); addLog('스스로 멈춰 수련을 포기했다. (보상 없음)') }
-  const beginSleep = () => guard(() => { bump('sleeps'); commit(startSleep(playerRef.current)); addLog('기숙사에서 잠들었다. (5시간 · 일어나면 체력과 의지력이 가득 찬다)') })
+  const beginSleep = () => guard(() => { bump('sleeps'); { const n = startSleep(playerRef.current); commit(Room.giOf(Room.roomOf(n)).level >= 3 ? { ...n, sleeping: { ...n.sleeping, minutes: n.sleeping.minutes - 10 } } : n) } addLog('기숙사에서 잠들었다. (5시간 · 일어나면 체력과 의지력이 가득 찬다)') })
   const endSleep = () => { if (!playerRef.current.sleeping) return; commit({ ...playerRef.current, sleeping: null }); addLog('스스로 일어났다. (회복 없음)') }
   const beginRest = (kind, minutes) => guard(() => { commit(startRest(playerRef.current, kind, minutes)); addLog(`양호실에서 ${minutes}분 동안 ${REST_KINDS[kind].label}를 시작했다.`) })
   const endRest = () => { if (!playerRef.current.resting) return; commit({ ...playerRef.current, resting: null }); addLog('스스로 멈춰 휴식을 그만뒀다. (회복 없음)') }
@@ -706,6 +726,7 @@ export function usePlayHost() {
   // V.01-38 매화의 특수 강화: 전투 중 의지력은 따로 센 150이라, 끝나도 내 의지력은 그대로 둔다
   const plumMp = (cur, m) => Math.max(0, Math.min(cur.mpMax, Math.round(m ?? cur.mp)))
   const finishBattle = ({ win, fled, enemy, hp: endHp, godok = false, story = null }) => {
+    roomFightEnd(enemy?.id, !!win) // V.01-76
     clearBattleBuffs()
     if (fled) { bump('fled'); addLog(`${enemy.name}과의 전투에서 물러났다. (보상도 손실도 없다)`); return }
     const cur = playerRef.current
@@ -1512,6 +1533,61 @@ const openTierNow = () => Math.max(1, Math.min(10, Number(globalThis.BiryeongQue
   }
   // V.01-57 낚시 — Fishing.jsx 가 부른다. 상태는 player.fishing(계정 기록과 함께 저장). 규칙은 fishing.js
   const chapterDone = (n) => { try { return !!globalThis.BiryeongQuest?.state?.()?.chapters?.[n] } catch { return false } }
+  // V.01-76 내 기숙사 — DormRoom.jsx 가 부른다. 상태는 player.room(계정 기록과 함께 저장)
+  const roomOpt = () => ({ chapterDone, tierMax: countsRef.current.tierMax || 0, weapons: weaponListRef() })
+  const weaponListRef = () => [...new Set([...Object.keys(playerRef.current?.inventory ?? {}).filter((id) => id.startsWith('w-')).map(baseIdOf), baseIdOf(equipOf(playerRef.current ?? {}).weapon ?? '')])].filter((id) => id && itemOf(id))
+  const roomDirty = useRef(false)
+  const roomSend = () => { // 남이 볼 수 있게 서버에 올린다(고친 뒤 [저장] 때만)
+    const A = globalThis.BiryeongAuth
+    if (!A?.server || !A.token?.()) return
+    A.call('bry_dorm_save', { p_data: roomShare(playerRef.current) }).catch(() => {})
+  }
+  const roomPeaks = (p) => { const rm = Room.roomOf(p); if (rm.items.length) bumpOnce('roomPlaced'); peak('roomFeats', Object.keys(rm.feats ?? {}).length); if (rm.feats?.obang) bumpOnce('roomObang'); if (rm.w >= Room.MAX && rm.h >= Room.MAX) bumpOnce('roomWide'); peak('roomOlds', rm.olds.length) }
+  const bumpOnce = (k) => peak(k, 1)
+  const roomAct = (kind, a = {}) => {
+    const cur = playerRef.current, now = Date.now()
+    if (!cur) return { error: '아직 준비 중이다.' }
+    if (battleRef.current) return { error: '전투 중에는 방을 고칠 수 없다.' }
+    let r
+    if (kind === 'save') { if (roomDirty.current || !cur.room?.sent) { commit({ ...playerRef.current, room: { ...Room.roomOf(playerRef.current), sent: now } }); roomSend(); roomDirty.current = false } persist(); return {} }
+    if (kind === 'enter') {
+      const t = Room.roomOf(cur); if (now - (t.enterAt || 0) < 20000) return {} // 드나들기로 다시 굴리지 않게
+      const hour = kstOf(now).getUTCHours()
+      r = Room.enter(cur, { night: hour >= 19 || hour < 6 })
+      r.player = { ...r.player, room: { ...Room.roomOf(r.player), enterAt: now } }
+      if (r.found) addLog('[기숙사] 방 구석에서 천에 덮인 전 주인의 물건을 발견했다.')
+      if (r.ghost != null) {
+        const tier = Math.max(1, Math.min(10, countsRef.current.tierMax || 1)), pool = BESTIARY_ENEMIES.filter((e) => e.tier === tier && !e.boss && (e.partySize || 1) <= 1), en = pool[Math.floor(Math.random() * pool.length)]
+        if (en) { r.player = { ...r.player, room: { ...Room.roomOf(r.player), fight: { old: r.ghost, enemy: en.id, at: now } } }; addLog(`[기숙사] 저주 받은 가구에서 ${en.name}이(가) 기어 나왔다!`); globalThis.__BRY_BATTLE_RETURN = location.hash; setTimeout(() => bridge.nav(`battle/${en.id}`), 1400) }
+      }
+    } else if (kind === 'place') r = Room.place(cur, a.it, roomOpt())
+    else if (kind === 'change') r = Room.change(cur, a.i, a.patch)
+    else if (kind === 'lift') r = Room.lift(cur, a.i)
+    else if (kind === 'liftAll') r = Room.liftAll(cur)
+    else if (kind === 'widen') r = Room.widen(cur, a.axis, admin)
+    else if (kind === 'theme') r = Room.theme(cur, a.kind, a.id, admin)
+    else if (kind === 'print') r = Room.makePrint(cur, a.f, now)
+    else if (kind === 'fill') r = Room.fill(cur, a.i, a)
+    else if (kind === 'inspect') r = Room.inspect(cur, effectiveStats(cur))
+    else if (kind === 'decide') r = Room.decide(cur, a.how)
+    else if (kind === 'purify') r = Room.purify(cur, a.id)
+    else return { error: '모르는 동작이다.' }
+    if (r.error) return { error: r.error }
+    if (!canAddInventory(r.player.inventory || {}, {}) && Object.keys(r.player.inventory || {}).length > Object.keys(cur.inventory || {}).length) return { error: '소지품이 가득 차서 거둘 수 없다.' }
+    commit(r.player); roomDirty.current = roomDirty.current || kind !== 'enter'
+    roomPeaks(playerRef.current)
+    if (kind === 'widen') addLog(`[기숙사] 방을 ${playerRef.current.room.w}×${playerRef.current.room.h}으로 넓혔다.`)
+    if (r.feats?.length) for (const k of r.feats) { const f = Room.FEATS.find((x) => x.key === k); addLog(`[기숙사] 도전과제 「${f.name}」 — ${Room.perkText(f.perk)} (방이 이 모양인 동안)`) }
+    persist()
+    return { ...r, player: undefined }
+  }
+  /** 저주 가구에서 나온 괴이를 이기면 저주가 풀린다 */
+  const roomFightEnd = (enemyId, win) => {
+    const f = playerRef.current?.room?.fight; if (!f || f.enemy !== enemyId || Date.now() - f.at > 3600_000) return
+    const { fight: _f, ...rest } = Room.roomOf(playerRef.current); let p = { ...playerRef.current, room: rest }
+    if (win) { const r = Room.purify(p, f.old, true); if (!r.error) { p = r.player; addLog('[기숙사] 괴이가 사라진 자리에 문장이 남았다. 저주가 풀린 가구다.') } }
+    commit(p)
+  }
   /** V.01-75 낚시 업적: 어보에서 바로 센다(예전에 낚은 것까지) */
   const fishPeaks = (p) => {
     const f = Fishing.stateOf(p), dex = Object.entries(f.dex ?? {})
@@ -1589,6 +1665,7 @@ const openTierNow = () => Math.max(1, Math.min(10, Number(globalThis.BiryeongQue
     itemName: (id) => itemOf(id)?.name ?? id, count: countOfId,
     // vD.03 벼룩시장: 물건 설명 · 소지품 칸 · 장착 중인 것
     itemInfo: (id) => { const it = itemOf(id); return it ? { id: it.id, name: it.name, kind: it.kind, desc: it.desc || '', effectText: it.effectText || '', price: it.price ?? null, story: !!(it.storyOnly || String(it.id).startsWith('st-') || (it.tags || []).includes('본편')) } : null },
+    roomAct, roomDrawer: () => (playerRef.current ? Room.drawer(playerRef.current, roomOpt()) : []),
     beastView: () => Beasts.view(playerRef.current), beastAct, fishAct, fishChapterDone: chapterDone, fishAdmin: admin, fishStats: () => (playerRef.current ? effectiveStats(playerRef.current) : {}), beastFoods: () => [...new Set([...Beasts.FOODS, ...Beasts.KIND_IDS.flatMap((k) => Beasts.KINDS[k].likes)])].filter((id) => countOfId(id) > 0).map((id) => ({ id, name: itemOf(id)?.name ?? id, n: countOfId(id) })),
     weaponList, packWeapon, weaponPackLabel, weaponPackDetail, // V.01-43 강화한 무구 주고받기
     canAdd: (items) => canAddInventory(playerRef.current?.inventory || {}, items), equippedIds: () => Object.values(equipOf(playerRef.current) || {}).filter(Boolean), equippedBase: () => baseIdOf(equipOf(playerRef.current).weapon ?? '') || null,

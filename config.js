@@ -33,5 +33,6 @@ window.BIRYEONG_PORTRAITS = {
   '서열하': { base: 'assets/portraits/seoyeolha-base.webp' }, // V.01-70 5 · 6장
   '제유훤': { base: 'assets/portraits/jeyuhwon-base.webp' },
   '주연림': { base: 'assets/portraits/juyeonrim-base.webp' },
+  '홍련화': { base: 'assets/portraits/hongryeonhwa-base.webp', sorry: 'assets/portraits/hongryeonhwa-sorry.webp', smile: 'assets/portraits/hongryeonhwa-smile.webp' }, // V.01-76 6장(원고 줄의 e: 'sorry' · 'smile')
   '강도원': { base: 'assets/portraits/kangdowon-base.webp', panic: 'assets/portraits/kangdowon-panic.webp' }, // 6장 원고 줄의 e: 'panic' 부터 당황한 얼굴
 };

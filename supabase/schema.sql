@@ -3186,7 +3186,160 @@ begin
        from room_bells b where b.room_id = r.id order by b.id desc limit 1) end);
 end $$;
 
--- ════════ V.01-73 알림 · 보이는 칭호 · 우편함(보낸 것 · 시스템 나눔) · 서신 다섯 칸 ════════
+-- ════════ V.01-73 알림 · 보이는 칭호 · 우편함(보낸 것 · 시스템 나눔) · 서신 다섯 칸 · 내 기숙사 ════════
+-- ── 5) V.01-76 내 기숙사: 방 · 문 잠그기 · 초대(5분) · 향(하루 한 번) · 함께 있는 사람과 짧은 말 ──
+create table if not exists biryeong_private.dorm_rooms (
+  account_id bigint primary key references biryeong_private.accounts on delete cascade,
+  data       jsonb       not null default '{}'::jsonb,
+  locked     boolean     not null default false,
+  updated_at timestamptz not null default now()
+);
+create table if not exists biryeong_private.dorm_incense (
+  host_id bigint not null references biryeong_private.accounts on delete cascade,
+  from_id bigint not null references biryeong_private.accounts on delete cascade,
+  day     date   not null,
+  primary key (host_id, from_id, day)
+);
+create index if not exists dorm_incense_day on biryeong_private.dorm_incense (day);
+-- 초대장: 5분 안에 들어가야 한다. 들어간 뒤(used)에는 나갈 때까지 유효하다
+create table if not exists biryeong_private.dorm_invites (
+  id         bigint generated always as identity primary key,
+  host_id    bigint not null references biryeong_private.accounts on delete cascade,
+  guest_id   bigint not null references biryeong_private.accounts on delete cascade,
+  created_at timestamptz not null default now(),
+  used       boolean not null default false,
+  seen_at    timestamptz,
+  unique (host_id, guest_id)
+);
+create table if not exists biryeong_private.dorm_talk (
+  id      bigint generated always as identity primary key,
+  host_id bigint not null references biryeong_private.accounts on delete cascade,
+  sender  text   not null,
+  name    text   not null,
+  body    text   not null,
+  at      timestamptz not null default now()
+);
+create index if not exists dorm_talk_host on biryeong_private.dorm_talk (host_id, id);
+alter table biryeong_private.dorm_rooms enable row level security; alter table biryeong_private.dorm_incense enable row level security;
+alter table biryeong_private.dorm_invites enable row level security; alter table biryeong_private.dorm_talk enable row level security;
+revoke all on biryeong_private.dorm_rooms, biryeong_private.dorm_incense, biryeong_private.dorm_invites, biryeong_private.dorm_talk from anon, authenticated;
+
+create or replace function biryeong_private.dorm_week(p_host bigint) returns int language sql stable set search_path = biryeong_private as $$
+  select count(*)::int from dorm_incense where host_id = p_host and day >= date_trunc('week', now() at time zone 'Asia/Seoul')::date $$;
+create or replace function biryeong_private.dorm_invited(p_host bigint, p_guest bigint) returns boolean language sql stable set search_path = biryeong_private as $$
+  select exists (select 1 from dorm_invites i join accounts h on h.id = i.host_id where i.host_id = p_host and i.guest_id = p_guest and h.last_seen > now() - interval '3 minutes'
+    and (i.created_at > now() - interval '5 minutes' or (i.used and i.seen_at > now() - interval '2 minutes'))) $$;
+
+create or replace function public.bry_dorm_save(p_token text, p_data jsonb) returns jsonb
+  language plpgsql security definer set search_path = biryeong_private, public, extensions as $$
+declare a biryeong_private.accounts := who(p_token);
+begin
+  if p_data is null or jsonb_typeof(p_data) <> 'object' or octet_length(p_data::text) > 60000 then raise exception 'invalid_value'; end if;
+  perform throttle_do('dormsave:' || a.id, 30, 600);
+  insert into dorm_rooms (account_id, data) values (a.id, p_data) on conflict (account_id) do update set data = excluded.data, updated_at = now();
+  return jsonb_build_object('ok', true);
+end $$;
+create or replace function public.bry_dorm_mine(p_token text) returns jsonb
+  language plpgsql security definer set search_path = biryeong_private, public, extensions as $$
+declare a biryeong_private.accounts := who(p_token);
+begin
+  return jsonb_build_object('locked', coalesce((select locked from dorm_rooms where account_id = a.id), false), 'incense', dorm_week(a.id));
+end $$;
+create or replace function public.bry_dorm_lock(p_token text, p_locked boolean) returns jsonb
+  language plpgsql security definer set search_path = biryeong_private, public, extensions as $$
+declare a biryeong_private.accounts := who(p_token);
+begin
+  insert into dorm_rooms (account_id, locked) values (a.id, coalesce(p_locked, false)) on conflict (account_id) do update set locked = excluded.locked;
+  return jsonb_build_object('locked', coalesce(p_locked, false));
+end $$;
+-- 방 목록(가구 자료는 빼고). 한 번도 꾸미지 않은 방은 보이지 않는다
+create or replace function public.bry_dorm_list(p_token text) returns jsonb
+  language plpgsql security definer set search_path = biryeong_private, public, extensions as $$
+declare a biryeong_private.accounts := who(p_token);
+begin
+  perform throttle_do('dormlist:' || a.id, 30, 60);
+  return jsonb_build_object('rooms', (select coalesce(jsonb_agg(jsonb_build_object('username', x.username, 'name', x.display_name, 'locked', r.locked, 'invited', r.locked and dorm_invited(x.id, a.id),
+      'w', r.data->'w', 'h', r.data->'h', 'gi', coalesce(r.data->'gi', '0'::jsonb), 'incense', dorm_week(x.id), 'updated_at', r.updated_at) order by r.updated_at desc), '[]'::jsonb)
+    from (select * from dorm_rooms where data ? 'items' order by updated_at desc limit 300) r join accounts x on x.id = r.account_id
+    where x.id <> a.id and (x.banned_until is null or x.banned_until < now())));
+end $$;
+create or replace function public.bry_dorm_view(p_token text, p_username text) returns jsonb
+  language plpgsql security definer set search_path = biryeong_private, public, extensions as $$
+declare a biryeong_private.accounts := who(p_token); h biryeong_private.accounts; r biryeong_private.dorm_rooms; inv boolean;
+begin
+  perform throttle_do('dormview:' || a.id, 60, 60);
+  select * into h from accounts where username = lower(btrim(coalesce(p_username, '')));
+  if not found then raise exception 'not_found'; end if;
+  select * into r from dorm_rooms where account_id = h.id;
+  inv := dorm_invited(h.id, a.id);
+  if h.id <> a.id and coalesce(r.locked, false) and not inv then raise exception 'locked'; end if;
+  if r.account_id is null and not inv then raise exception 'not_found'; end if;
+  if inv then update dorm_invites set used = true, seen_at = now() where host_id = h.id and guest_id = a.id; end if;
+  return jsonb_build_object('username', h.username, 'name', h.display_name, 'data', coalesce(r.data, '{}'::jsonb), 'locked', coalesce(r.locked, false), 'invited', inv, 'incense', dorm_week(h.id));
+end $$;
+create or replace function public.bry_dorm_incense(p_token text, p_username text) returns jsonb
+  language plpgsql security definer set search_path = biryeong_private, public, extensions as $$
+declare a biryeong_private.accounts := who(p_token); h bigint; n int;
+begin
+  select x.id into h from accounts x join dorm_rooms r on r.account_id = x.id where x.username = lower(btrim(coalesce(p_username, '')));
+  if h is null then raise exception 'not_found'; end if;
+  if h = a.id then raise exception 'self'; end if;
+  insert into dorm_incense (host_id, from_id, day) values (h, a.id, (now() at time zone 'Asia/Seoul')::date) on conflict do nothing;
+  get diagnostics n = row_count;
+  if n = 0 then raise exception 'already'; end if;
+  delete from dorm_incense where day < (now() at time zone 'Asia/Seoul')::date - 30;
+  return jsonb_build_object('ok', true, 'incense', dorm_week(h));
+end $$;
+create or replace function public.bry_dorm_invite(p_token text, p_username text) returns jsonb
+  language plpgsql security definer set search_path = biryeong_private, public, extensions as $$
+declare a biryeong_private.accounts := who(p_token); g bigint;
+begin
+  perform throttle_do('dorminv:' || a.id, 20, 300);
+  select id into g from accounts where username = lower(btrim(coalesce(p_username, ''))) and last_seen > now() - interval '3 minutes';
+  if g is null or g = a.id then raise exception 'not_found'; end if;
+  insert into dorm_invites (host_id, guest_id) values (a.id, g) on conflict (host_id, guest_id) do update set created_at = now(), used = false, seen_at = null;
+  delete from dorm_invites where created_at < now() - interval '1 day';
+  return jsonb_build_object('ok', true);
+end $$;
+create or replace function public.bry_dorm_kick(p_token text, p_username text) returns jsonb
+  language plpgsql security definer set search_path = biryeong_private, public, extensions as $$
+declare a biryeong_private.accounts := who(p_token);
+begin
+  delete from dorm_invites where host_id = a.id and guest_id = (select id from accounts where username = lower(btrim(coalesce(p_username, ''))));
+  return jsonb_build_object('ok', true);
+end $$;
+create or replace function public.bry_dorm_leave(p_token text, p_host text) returns jsonb
+  language plpgsql security definer set search_path = biryeong_private, public, extensions as $$
+declare a biryeong_private.accounts := who(p_token);
+begin
+  delete from dorm_invites where guest_id = a.id and used and host_id = (select id from accounts where username = lower(btrim(coalesce(p_host, ''))));
+  return jsonb_build_object('ok', true);
+end $$;
+-- 함께 있기: 주인과 초대받은 손님만. 몇 초마다 부른다(말이 있으면 함께 남긴다)
+create or replace function public.bry_dorm_sync(p_token text, p_host text, p_after bigint default 0, p_body text default '') returns jsonb
+  language plpgsql security definer set search_path = biryeong_private, public, extensions as $$
+declare a biryeong_private.accounts := who(p_token); h biryeong_private.accounts; b text := left(btrim(coalesce(p_body, '')), 120);
+begin
+  select * into h from accounts where username = lower(btrim(coalesce(p_host, '')));
+  if not found then raise exception 'not_found'; end if;
+  if h.id <> a.id and not dorm_invited(h.id, a.id) then raise exception 'left'; end if;
+  if h.id <> a.id then update dorm_invites set used = true, seen_at = now() where host_id = h.id and guest_id = a.id; end if;
+  if b <> '' then
+    perform throttle_do('dormtalk:' || a.id, 20, 60);
+    insert into dorm_talk (host_id, sender, name, body) values (h.id, a.username, a.display_name, b);
+    delete from dorm_talk where at < now() - interval '1 day';
+  end if;
+  return jsonb_build_object(
+    'people', (select coalesce(jsonb_agg(jsonb_build_object('username', x.username, 'name', x.display_name, 'title', x.title_id)), '[]'::jsonb) from accounts x
+      where x.id = h.id or x.id in (select i.guest_id from dorm_invites i where i.host_id = h.id and i.used and i.seen_at > now() - interval '30 seconds')),
+    'msgs', (select coalesce(jsonb_agg(jsonb_build_object('id', m.id, 'u', m.sender, 'name', m.name, 'body', m.body, 'at', m.at) order by m.id), '[]'::jsonb)
+      from (select * from dorm_talk where host_id = h.id and id > coalesce(p_after, 0) and at > now() - interval '2 hours' order by id desc limit 40) m));
+end $$;
+do $$ declare f text; begin
+  foreach f in array array['bry_dorm_save(text, jsonb)', 'bry_dorm_mine(text)', 'bry_dorm_lock(text, boolean)', 'bry_dorm_list(text)', 'bry_dorm_view(text, text)', 'bry_dorm_incense(text, text)', 'bry_dorm_invite(text, text)', 'bry_dorm_kick(text, text)', 'bry_dorm_leave(text, text)', 'bry_dorm_sync(text, text, bigint, text)'] loop
+    execute 'revoke all on function public.' || f || ' from public'; execute 'grant execute on function public.' || f || ' to anon, authenticated';
+  end loop; end $$;
+
 -- ── 1) 알림: 일행 대화의 마지막 말 · 내 글에 달린 새 댓글 ─────────────────
 do $$ begin
   if not exists (select 1 from information_schema.columns where table_schema = 'biryeong_private' and table_name = 'accounts' and column_name = 'reply_seen') then
@@ -3212,6 +3365,9 @@ begin
       from (select c.id, c.parent_id, c.body, f.display_name as name, row_number() over (order by c.id desc) as rn
         from posts p join posts c on c.parent_id = p.id join accounts f on f.id = c.author
         where p.author = a.id and p.parent_id is null and c.author <> a.id and c.id > a.reply_seen) x),
+    -- V.01-76 방 초대장(5분)
+    'dorm', (select coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'at', i.created_at, 'from', card(h)) order by i.id), '[]'::jsonb) from dorm_invites i join accounts h on h.id = i.host_id
+      where i.guest_id = a.id and not i.used and i.created_at > now() - interval '5 minutes'),
     'mail', (select count(*) from grants g where (g.target = a.id or g.target is null) and g.created_at > now() - interval '30 days' and not exists (select 1 from grant_claims c where c.grant_id = g.id and c.account_id = a.id)),
     -- vD.01 안 읽은 밀담 수도 여기서 — 밀담 알림(띠링)이 25~30초 안에 온다
     'dm', (select count(*) from dm_threads t where a.id in (t.user_low, t.user_high) and t.last_by is not null and t.last_by <> a.id and t.last_at > case when t.user_low = a.id then t.seen_low else t.seen_high end),

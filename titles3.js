@@ -26,5 +26,15 @@
     ['f-mercy', '돌려보내는 손', '전설을 열 번 물로 돌려보냈다.', '전설 물고기를 10번 놓아준다.', { count: 'fishLegendRel', n: 10 }, '물의 은인', '물가에 서면 잔물결이 먼저 인사한다.', 4, 'stat:comprehension', 3],
     ['f-legend24', '살아 있는 어보', '비령의 전설 스물넷을 모두 만났다.', '전설 물고기 24종을 모두 낚는다.', { count: 'fishLegends', n: 24 }, '용왕의 벗', '용왕이 술상을 차려 두었다는 소문이 있다.', 5, 'stat:insight', 5],
   ]);
+  // V.01-76 내 기숙사
+  G.push({ id: 'dorm', name: '내 기숙사' });
+  add('dorm', [
+    ['r-first', '첫 살림', '빈 방에 처음으로 무언가를 놓았다.', '내 기숙사에 가구를 하나 놓는다.', { count: 'roomPlaced', n: 1 }, '방 주인', '이름표를 붙이지 않아도 내 방이다.', 1, 'dailyMoney', 3],
+    ['r-obang', '오방이 깃든 방', '다섯 방위가 제 색을 찾았다.', '방의 다섯 방위에 제 색의 가구를 모두 놓는다.', { count: 'roomObang', n: 1 }, '오방이 깃든 방', '문을 열면 공기가 고르다.', 3, 'regen', 5],
+    ['r-wide', '더는 넓힐 수 없는 방', '사감이 이제 벽이 없다고 했다.', '방을 10×10까지 넓힌다.', { count: 'roomWide', n: 1 }, '사감의 단골', '자를 들고 다니는 사감이 먼저 인사한다.', 3, 'sell', 5],
+    ['r-feat10', '별난 방', '방 도전과제를 열 가지 이루었다.', '방 도전과제 10가지를 한 번씩 이룬다.', { count: 'roomFeats', n: 10 }, '별난 방 주인', '구경 온 사람이 문 앞에서 한참 서 있다.', 4, 'stat:control', 3],
+  ]);
+  // 모든 도전과제를 한 번씩: 기능 없는 칭호
+  { const text = '기능은 없다. 이것은 자신을 증명할 수단일 뿐이다.'; T.push({ id: 't-r-all', name: '개집살이', desc: text, from: 'achievement', tier: 6, noPerk: true, perkText: text }); A.push({ id: 'r-all', group: 'dorm', name: '이게 사람집이여?', desc: '사람이 할 수 있는 모든 방을 만들어 보았다.', hint: '방 도전과제 21가지를 모두 한 번씩 이룬다.', when: { count: 'roomFeats', n: 21 }, title: 't-r-all' }); }
   window.BIRYEONG_ADD_ACHIEVEMENTS = add;
 })();

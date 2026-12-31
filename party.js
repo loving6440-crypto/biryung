@@ -237,6 +237,17 @@
     inviteBox.append(card);
     App.ding?.('invite'); // vD.01 파티 초대는 언제나 띠링
   }
+  /* V.01-76 방 초대장(5분) */
+  function showDorm(inv) {
+    const key = `dorm:${inv.id}:${inv.at}`;
+    if (answered.has(key) || inviteBox.querySelector(`[data-invite="${key}"]`)) return;
+    const card = h('div', 'invite-card'); card.dataset.invite = key; const name = inv.from?.display_name || inv.from?.username;
+    card.append(h('p', '', `${name}님이 자기 방으로 초대했다. (5분 안에)`),
+      btn('flat-btn', '간다', () => { answered.add(key); card.remove(); window.__BRY_DORM_VISIT = inv.from.username; App.go('#/zone/west/dorm/my-room'); setTimeout(() => window.dispatchEvent(new CustomEvent('biryeong:dorm-visit')), 400); }),
+      btn('ghost-btn', '나중에', () => { answered.add(key); card.remove(); }));
+    inviteBox.append(card); App.ding?.('invite');
+    setTimeout(() => card.remove(), Math.max(1000, Date.parse(inv.at) + 300000 - Date.now()));
+  }
   function showFight(f) {
     const key = `fight:${f.id}`;
     if (answered.has(key) || inviteBox.querySelector(`[data-invite="${key}"]`)) return;
@@ -325,6 +336,7 @@
     try {
       const r = await call('bry_presence', { p_seen: lastSeen });
       (r.invites || []).forEach(showInvite);
+      (r.dorm || []).forEach(showDorm); // V.01-76
       if (r.fight) showFight(r.fight); // vC.07.3 같은 일행이 추가전투 · 실습 파티를 열었다
       if (r.popup) showPopup(r.popup); // vD.02.3 관리자의 팝업 공지
       if (r.bell) receiveBell(r.bell); // D.06.12 채팅을 접어도, 다른 탭에서도 호출을 처리

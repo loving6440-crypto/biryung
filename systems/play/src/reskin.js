@@ -96,7 +96,7 @@ COOK_RECIPES.push(...NEW_RECIPES.K.map(withNote))
 // vD.02 새 영물 5종의 전리품으로 만드는 물건
 for (const r0 of NEW_SPIRIT_RECIPES) {
   const { place, ...r } = r0 // V.01-74 조리실(K) 것도
-  const note = place === 'K' ? withNote(r).note.replace('4단계 · 영물 공정(아래 단의 장비를 다시 벼린다)', '4단계 · 잔칫상(3단 요리에 한 번 더 손을 댄다)') : /^tp-/.test(r.result) ? withNote(r).note : `${withNote(r).note} · 영물의 전리품`
+  const note = place === 'K' ? withNote(r).note.replace('4단계 · 영물 공정(아래 단의 장비를 다시 벼린다)', '4단계 · 잔칫상(3단 요리에 한 번 더 손을 댄다)') : /^tp-/.test(r.result) ? withNote(r).note : /^deco-/.test(r.result) ? `${withNote(r).note} · 내 기숙사 가구` : `${withNote(r).note} · 영물의 전리품`
   ;(place === 'K' ? COOK_RECIPES : RECIPES).push({ ...withNote(r), note })
 }
 // V.01 재료 조합이 다른 레시피와 겹치던 것 고침(쑥물 부적과 같은 한지 · 쑥 · 부적 먹물 → 금줄은 노끈으로 꼰다)

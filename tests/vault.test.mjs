@@ -332,7 +332,7 @@ test('v1.7: 배포되는 파일 어디에도 옛 이름이 없다 · 도감 자�
   const window = {}
   new Function('window', readFileSync(new URL('../codex-data.js', import.meta.url), 'utf8'))(window)
   const C = window.BIRYEONG_CODEX
-  assert17.equal(C.items.length, 584) // V.01-74 하늘못 벼랑 재료 10 · 물건 30 · 4단 요리 20 · 장비 5 // V.01-68 낚시 14종 // V.01-68 고급진 거름 // V.01-68 텃밭 거름 // V.01-68 2권 본편 물건 4 // vD.06 괴담 수칙서 · vC.06: 몸의 이상을 낫게 하는 물건 28가지; assert17.equal(C.psychics.filter((p) => !p.stolen).length, 13); assert17.equal(C.psychics.filter((p) => p.stolen).length, 69); assert17.ok(C.enemies.length >= 62)
+  assert17.equal(C.items.length, 646) // V.01-74 하늘못 벼랑 재료 10 · 물건 30 · 4단 요리 20 · 장비 5 // V.01-68 낚시 14종 // V.01-68 고급진 거름 // V.01-68 텃밭 거름 // V.01-68 2권 본편 물건 4 // vD.06 괴담 수칙서 · vC.06: 몸의 이상을 낫게 하는 물건 28가지; assert17.equal(C.psychics.filter((p) => !p.stolen).length, 13); assert17.equal(C.psychics.filter((p) => p.stolen).length, 69); assert17.ok(C.enemies.length >= 62)
   // 「」 는 본편 장면 · 유품 이름에만 쓴다(v1.9.7). 개척 영물 · 요괴 이름은 짧은 획득처에 넣지 않는다.
   for (const i of C.items) { assert17.ok(i.from, i.id); for (const part of i.from.split(' / ')) assert17.ok(!/「/.test(part) || /^본편/.test(part), `${i.id} 획득처에 영물 · 요괴 이름이 들어갔다: ${part}`) }
   assert17.ok(C.enemies.some((e) => e.specials.length === 2), '영능력이 둘인 적')
@@ -737,7 +737,7 @@ test('vD.02: 단계 보상은 언제나 위가 많다 · 느린 싸움 · 2명�
   const S = await import('../systems/play/src/newSpirits.js')
   const sp = Object.values(S.SITE_SPIRIT).map(([s]) => s)
   assert.equal(new Set(sp).size, sp.length, '영물이 모두 다르다')
-  assert.equal(S.NEW_SPIRIT_RECIPES.length, 67) // V.01-68 영물 재료로 만드는 장비 7종이 더해졌다
+  assert.equal(S.NEW_SPIRIT_RECIPES.length, 129) // V.01-68 영물 재료로 만드는 장비 7종이 더해졌다
   for (const r of S.NEW_SPIRIT_RECIPES.filter((x) => /^sp-r-/.test(x.id) && !x.result.startsWith('nw-'))) assert.ok(S.NEW_SPIRIT_ITEMS.some((i) => i.id === r.result) && S.NEW_SPIRIT_ITEMS.some((i) => i.id === r.inputs[0][0]))
   const A = await import('../systems/play/src/ailments.js')
   assert.equal(A.NURSE_STOCK.length, 12) // vD.02.1 응급 처치 상자
@@ -1032,7 +1032,7 @@ test('vD.06: 이벤트 「학생 괴담 수칙」 — 관리자 공개 · 신수
   assert.ok(ev.includes("key: 'beast'") && ev.includes('6: \'이름 없는 것에게는 이름을 불러 주어라\''))
   const q = readFileSync(join(ROOT, 'quest.js'), 'utf8')
   assert.ok(q.includes("sync.adminRoute(adminCode(), 'BEAST_EVENT'") && q.includes('최초에 이름을 정하면 이름을 바꿀 수 없습니다. 확인하셨습니까?'))
-  assert.ok(readFileSync(join(ROOT, 'index.html'), 'utf8').includes('beast-event.js?v=V.01-75'))
+  assert.ok(readFileSync(join(ROOT, 'index.html'), 'utf8').includes('beast-event.js?v=V.01-76'))
   const pt = readFileSync(join(ROOT, 'systems/play/patches.mjs'), 'utf8'); assert.ok(pt.includes('data-beast-locked') && pt.includes('아직 공개되지 않았다.'))
   const sp = readFileSync(join(ROOT, 'systems/play/src/StoryParty.jsx'), 'utf8'); assert.ok(sp.includes("st.p === 'smear' && act === 'call'"))
   const bc = readFileSync(join(ROOT, 'systems/play/src/BeastCare.jsx'), 'utf8'); assert.ok(!bc.includes('이름 바꾸기') && !bc.includes('아기 ') && bc.includes('NAME_NOTICE'))
