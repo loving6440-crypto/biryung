@@ -64,26 +64,25 @@ button:has(> svg[data-item-kind]) > .truncate, div:has(> svg[data-item-kind]) > 
 .yn-btn:hover:not(:disabled){filter:brightness(1.12)}
 
 /* V.01-76 내 기숙사 */
-.play-scope .room-frame { border: 3px solid #5b7a86; background: #07101b; padding: 4px; margin-top: 12px; max-width: 640px; }
-.play-scope .room-svg { display: block; width: 100%; height: auto; touch-action: pan-x pan-y pinch-zoom; user-select: none; }
-.play-scope .room-dir { border: 1px solid currentColor; padding: 1px 5px; font-size: 10.5px; opacity: .45; }
-.play-scope .room-dir.is-on { opacity: 1; font-weight: 700; }
-.play-scope .room-dir.is-c { color: #6fb0e6 } .play-scope .room-dir.is-r { color: #ec7d7d } .play-scope .room-dir.is-y { color: #e6c04f } .play-scope .room-dir.is-w { color: #e9edf2 } .play-scope .room-dir.is-k { color: #9aa7bd }
-html[data-theme="light"] .play-scope .room-dir.is-c { color: #1d5f9b } html[data-theme="light"] .play-scope .room-dir.is-r { color: #a82f2f } html[data-theme="light"] .play-scope .room-dir.is-y { color: #7d6000 } html[data-theme="light"] .play-scope .room-dir.is-w { color: #59636e } html[data-theme="light"] .play-scope .room-dir.is-k { color: #222b38 }
-.play-scope .room-input, .play-scope .room-select { background: rgb(0 0 0 / .2); border: 1px solid #6b7f8a; color: inherit; padding: 7px 9px; font-size: 13px; max-width: 100%; }
-html[data-theme="light"] .play-scope .room-input, html[data-theme="light"] .play-scope .room-select { background: #f6faf4; border-color: #94ab96; }
-.play-scope .room-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; max-height: 320px; overflow-y: auto; }
-.play-scope .room-card { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 4px; border: 1px solid #6b7f8a; font-size: 11.5px; text-align: center; color: inherit; }
-.play-scope .room-card.is-on { border-color: #ffd873; background: rgb(255 216 115 / .16); }
-.play-scope .room-card small { font-size: 10px; opacity: .7; }
-.play-scope .room-card.is-theme { width: 92px; } .play-scope .room-card.is-theme i { width: 40px; height: 26px; border: 1px solid #07101b; }
-.play-scope .room-feat { display: grid; gap: 1px; padding: 7px 10px; border-left: 3px solid #6b7f8a; font-size: 12px; background: rgb(127 160 140 / .08); }
-.play-scope .room-feat.is-on { border-left-color: #ffd873; } .play-scope .room-feat span { opacity: .8; } .play-scope .room-feat small { color: #d3b173; }
-html[data-theme="light"] .play-scope .room-feat small { color: #7a5a14; }
-.play-scope .room-list { display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow-y: auto; } .play-scope .room-list.is-tall { max-height: 460px; }
-.play-scope .room-row { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 9px 12px; border: 1px solid #6b7f8a; text-align: left; color: inherit; }
-.play-scope .room-row small { font-size: 11px; opacity: .75; }
-.play-scope .room-talk { height: 120px; overflow-y: auto; border: 1px dashed #6b7f8a; padding: 7px 9px; font-size: 12.5px; }
+.room-frame { border: 3px solid #5b7a86; background: #07101b; padding: 4px; margin-top: 12px; max-width: 640px; }
+.room-svg { display: block; width: 100%; height: auto; touch-action: pan-x pan-y pinch-zoom; user-select: none; }
+.room-dir { border: 1px solid currentColor; padding: 1px 5px; font-size: 10.5px; opacity: .45; }
+.room-dir.is-on { opacity: 1; font-weight: 700; }
+.room-dir.is-c { color: #6fb0e6 } .room-dir.is-r { color: #ec7d7d } .room-dir.is-y { color: #e6c04f } .room-dir.is-w { color: #e9edf2 } .room-dir.is-k { color: #9aa7bd }
+html[data-theme="light"] & .room-dir.is-c { color: #1d5f9b } html[data-theme="light"] & .room-dir.is-r { color: #a82f2f } html[data-theme="light"] & .room-dir.is-y { color: #7d6000 } html[data-theme="light"] & .room-dir.is-w { color: #59636e } html[data-theme="light"] & .room-dir.is-k { color: #222b38 }
+.room-input, .room-select { background: rgb(0 0 0 / .2); border: 1px solid #6b7f8a; color: inherit; padding: 7px 9px; font-size: 13px; max-width: 100%; }
+html[data-theme="light"] & .room-input, html[data-theme="light"] & .room-select { background: #f6faf4; border-color: #94ab96; }
+.room-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; max-height: 320px; overflow-y: auto; }
+.room-card { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 4px; border: 1px solid #6b7f8a; font-size: 11.5px; text-align: center; color: inherit; }
+.room-card.is-on { border-color: #ffd873; background: rgb(255 216 115 / .16); }
+.room-card small { font-size: 10px; opacity: .7; }
+.room-card.is-theme { width: 92px; } .room-card.is-theme i { width: 40px; height: 26px; border: 1px solid #07101b; }
+.room-feat { display: grid; gap: 1px; padding: 7px 10px; border-left: 3px solid #6b7f8a; font-size: 12px; background: rgb(127 160 140 / .08); }
+.room-feat.is-on { border-left-color: #ffd873; } .room-feat span { opacity: .8; } .room-feat small { color: #d3b173; }
+html[data-theme="light"] & .room-feat small { color: #7a5a14; }
+.room-list { display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow-y: auto; } .room-list.is-tall { max-height: 460px; }
+.room-row { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 9px 12px; border: 1px solid #6b7f8a; text-align: left; color: inherit; }
+.room-row small { font-size: 11px; opacity: .75; }
+.room-talk { height: 120px; overflow-y: auto; border: 1px dashed #6b7f8a; padding: 7px 9px; font-size: 12.5px; }
 .room-curse { animation: roomBlink 1.6s steps(2) infinite; } .room-found { animation: roomShake 2.4s steps(4) infinite; } .room-rain { animation: roomRain .7s linear infinite; } .room-fish { animation: roomSwim 4s ease-in-out infinite alternate; }
-@keyframes roomBlink { 50% { opacity: .2 } } @keyframes roomShake { 5% { transform: translateX(.4px) } 10% { transform: translateX(-.4px) } 15% { transform: none } } @keyframes roomRain { to { transform: translateY(5px); opacity: 0 } } @keyframes roomSwim { from { transform: translateX(-3px) } to { transform: translateX(3px) } }
 @media (prefers-reduced-motion: reduce) { .room-curse, .room-found, .room-rain, .room-fish { animation: none } }

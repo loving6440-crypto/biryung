@@ -206,3 +206,5 @@ html[data-theme="light"] .basket-q,html[data-theme="light"] .basket-row input{ba
 .basket-cart{display:flex;flex-direction:column;gap:4px}
 .basket-row{display:flex;align-items:center;gap:8px;font-size:13px}.basket-row>span{flex:1;min-width:0}.basket-row input{width:76px}
 .basket-del{width:34px;height:32px;color:inherit;background:transparent;border:1px solid #687257;cursor:pointer}
+/* V.01-76 내 기숙사의 움직임 */
+@keyframes roomBlink { 50% { opacity: .2 } } @keyframes roomShake { 5% { transform: translateX(.4px) } 10% { transform: translateX(-.4px) } 15% { transform: none } } @keyframes roomRain { to { transform: translateY(5px); opacity: 0 } } @keyframes roomSwim { from { transform: translateX(-3px) } to { transform: translateX(3px) } }
