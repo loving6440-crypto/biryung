@@ -12,6 +12,7 @@ import { reconceptPractice } from './practiceEnemies.js'
 import { retuneItems, NEW_STORE } from './itemRetune.js'
 import { applyDualStat, applySoloParity } from './dualStat.js'
 import { applyBalance } from './itemBalance.js'
+import { EXTRA as ROOM_EXTRA } from './roomRules.js'
 // vC.01 추가전투 6~10단계를 주 단위 공개 기준으로 다시 맞춘다(tierScale.js). 본편 보스 · 산길 요괴도 이 수치를 바탕으로 쓴다.
 for (const e of BESTIARY_ENEMIES) rescaleEnemy(e)
 raiseBossFloors(BESTIARY_ENEMIES) // V.01-66 보스 · 다인 전투 적은 같은 단계 개인 전투 적보다 세다
@@ -35,6 +36,7 @@ for (const item of ITEMS) {
 retuneItems(ITEMS) // vD.01 아이템 효과 겹침 정리(itemRetune.js)
 applySoloParity(ITEMS) // V.01-53
 applyDualStat(ITEMS) // V.01-42 육조 아이템: 전투 중엔 전투용, 개척 중엔 개척용
+for (const it of ITEMS) if (ROOM_EXTRA[it.id] && !(it.tags ?? []).includes('#가구')) it.tags = [...(it.tags ?? []), '#가구'] // V.01-79 방에 놓을 수 있는 것은 모두 #가구
 applyBalance(ITEMS) // V.01-74 난이도(적정 레벨 · 단)에 맞춰 효과 · 태그를 다시 정한다(전투용 · 개척용은 하나로 나눈다)
 for (const id of Object.keys(NEW_STORE)) { const it = ITEMS.find((i) => i.id === id); if (it && !STORE_ITEMS.includes(it)) STORE_ITEMS.push(it) } // vD.04 매점에 새로 들인 물건(우정 편지)
 for (const e of ALL_ENEMIES) {

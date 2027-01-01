@@ -124,6 +124,7 @@ const useText = (i) => {
   if (t.includes('가방')) out.push('소지품 칸을 늘린다')
   if (!out.length && (t.includes('완성품') || (i.kind !== 'material' && Object.keys(i.effect ?? {}).length))) out.push('소지품에서 사용') // V.01 몸의 이상 약 등
   if (usedIn[i.id]) { const a = [...usedIn[i.id]]; out.push(`제작 재료 — ${a.slice(0, 6).join(', ')}${a.length > 6 ? ` 등 ${a.length}종` : ''}`) }
+  if (i.id.startsWith('deco-') || (i.tags ?? []).includes('#가구')) out.push('내 기숙사에 놓는다') // V.01-79
   if (!out.length) out.push(i.id.startsWith('seed-') ? '비닐하우스에 심는다' : '아직 쓰이는 곳이 없다(판매 · 보관)')
   return out.join(' / ')
 }

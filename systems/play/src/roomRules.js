@@ -149,12 +149,21 @@ const settle = (p, room, now = Date.now()) => { // 도전과제: 처음 이룬 �
   return { player: withRoom(p, got.length ? { ...room, feats: { ...room.feats, ...Object.fromEntries(got.map((k) => [k, now])) } } : room), feats: got }
 }
 const addInv = (inv, id, n) => { const o = { ...inv }; o[id] = (o[id] || 0) + n; if (o[id] <= 0) delete o[id]; return o }
-/** 서랍: 지금 놓을 수 있는 것들 */
+// V.01-79 가방 속 물건도 함께 센다. 쓸 때는 소지품에서 먼저, 모자라면 가방에서 꺼낸다
+const inBags = (p, id) => (p.bags ?? []).reduce((n, b) => n + Math.max(0, Number(b?.[id]) || 0), 0)
+export const haveOf = (p, id) => Math.max(0, p.inventory?.[id] || 0) + inBags(p, id)
+const take = (p, id, n = 1) => {
+  const inv = Math.min(n, Math.max(0, p.inventory?.[id] || 0)); let left = n - inv
+  const q = inv ? { ...p, inventory: addInv(p.inventory, id, -inv) } : p
+  if (!left) return q
+  return { ...q, bags: (p.bags ?? []).map((b) => { const k = Math.min(left, Math.max(0, Number(b?.[id]) || 0)); if (!k) return b; left -= k; return addInv(b, id, -k) }) }
+}
+/** 서랍: 지금 놓을 수 있는 것들. bag: 그 가운데 가방 속에 있는 수 */
 export function drawer(p, { chapterDone = () => false, tierMax = 0, weapons = [] } = {}) {
-  const room = roomOf(p), inv = p.inventory ?? {}, used = new Set(room.items.filter((x) => x.k !== 'i').map((x) => `${x.k}|${x.id}`)), out = []
-  const push = (it, n = 1) => { const d = defOf(it, room); if (d) out.push({ it, d, n }) }
-  for (const f of FURN) if (inv[f[0]] > 0) push({ k: 'i', id: f[0] }, inv[f[0]])
-  for (const id of Object.keys(EXTRA)) if (inv[id] > 0) push({ k: 'i', id }, inv[id])
+  const room = roomOf(p), used = new Set(room.items.filter((x) => x.k !== 'i').map((x) => `${x.k}|${x.id}`)), out = []
+  const push = (it, n = 1, bag = 0) => { const d = defOf(it, room); if (d) out.push({ it, d, n, bag }) }
+  for (const f of FURN) if (haveOf(p, f[0]) > 0) push({ k: 'i', id: f[0] }, haveOf(p, f[0]), inBags(p, f[0]))
+  for (const id of Object.keys(EXTRA)) if (haveOf(p, id) > 0) push({ k: 'i', id }, haveOf(p, id), inBags(p, id))
   const junk = p.fishing?.junk ?? {}, kinds = Object.keys(p.fishing?.dex ?? {}).length
   for (const s of Object.values(SOUV)) {
     if (used.has(`s|${s.id}`)) continue
@@ -169,10 +178,10 @@ export function drawer(p, { chapterDone = () => false, tierMax = 0, weapons = []
 const clean = (it, room) => { const d = defOf(it, room); return { k: it.k, id: it.id, x: it.x | 0, y: it.y | 0, d: d.l === 'w' ? 0 : (it.d | 0) % 4, ...(it.f ? { f: it.f, cm: it.cm } : {}), ...(it.k === 'p' ? { cm: it.cm } : {}) } }
 export function place(p, it, opt = {}) {
   const room = roomOf(p)
-  if (it.k === 'i') { if (!((p.inventory ?? {})[it.id] > 0)) return { error: '가지고 있지 않은 물건이다.' } } else if (!drawer(p, opt).some((x) => x.it.k === it.k && x.it.id === it.id)) return { error: '이미 놓았거나 놓을 수 없는 물건이다.' }
+  if (it.k === 'i') { if (!(haveOf(p, it.id) > 0)) return { error: '가지고 있지 않은 물건이다.' } } else if (!drawer(p, opt).some((x) => x.it.k === it.k && x.it.id === it.id)) return { error: '이미 놓았거나 놓을 수 없는 물건이다.' }
   const e = placeErr(room, it); if (e) return { error: e }
   const r = settle(p, { ...room, items: [...room.items, clean(it, room)] })
-  return { ...r, player: it.k === 'i' ? { ...r.player, inventory: addInv(p.inventory ?? {}, it.id, -1) } : r.player }
+  return { ...r, player: it.k === 'i' ? take(r.player, it.id) : r.player }
 }
 export function change(p, i, patch) { // 옮기기 · 돌리기
   const room = roomOf(p), cur = room.items[i]; if (!cur) return { error: '그 자리에는 아무것도 없다.' }
@@ -206,8 +215,8 @@ export function theme(p, kind, id, free = false) {
 export function makePrint(p, f, now = Date.now()) {
   const room = roomOf(p), rec = p.fishing?.dex?.[f]; if (!rec?.big || !FISH[f]) return { error: '대물(★★)을 낚은 물고기만 어탁으로 뜰 수 있다.' }
   if (room.prints[f]) return { error: '이미 뜬 어탁이다.' }
-  const inv = p.inventory ?? {}; if (!(inv.hanji > 0 && inv.inkstick > 0)) return { error: '한지 1장과 먹 1개가 있어야 한다.' }
-  return { player: { ...withRoom(p, { ...room, prints: { ...room.prints, [f]: { cm: rec.best, at: now, spots: rec.spots } } }), inventory: addInv(addInv(inv, 'hanji', -1), 'inkstick', -1) } }
+  if (!(haveOf(p, 'hanji') > 0 && haveOf(p, 'inkstick') > 0)) return { error: '한지 1장과 먹 1개가 있어야 한다.' }
+  return { player: take(take(withRoom(p, { ...room, prints: { ...room.prints, [f]: { cm: rec.best, at: now, spots: rec.spots } } }), 'hanji'), 'inkstick') }
 }
 /** 틀에 어탁을 끼우거나, 어항에 물고기를 넣는다(f 가 없으면 비운다) */
 export function fill(p, i, { f = null, basket = null } = {}) {
@@ -250,20 +259,20 @@ export function inspect(p, stats = {}, rng = Math.random) {
 }
 export const PURIFY = ['nurse-salt-pouch', 'green-charm', 'exorcism-gate', 'cinnabar-charm']
 const SCRAP = ['fine-woodchip', 'nail', 'twine', 'cloth-scrap', 'hanji']
-const purifyWith = (inv) => PURIFY.find((id) => inv[id] > 0)
+const purifyWith = (p) => PURIFY.find((id) => haveOf(p, id) > 0)
 export function decide(p, how, rng = Math.random) {
   const room = roomOf(p), f = room.found; if (!f?.seen) return { error: '먼저 천을 걷고 살피자.' }
   if (how === 'keep') return { player: withRoom(p, { ...room, found: null, olds: [...room.olds, { o: f.o, mark: f.mark, known: f.known }] }) }
   if (how === 'drop') { const id = pick(SCRAP, rng), n = 1 + Math.floor(rng() * 3); return { player: { ...withRoom(p, { ...room, found: null }), inventory: addInv(p.inventory ?? {}, id, n) }, gain: { [id]: n } } }
-  const use = purifyWith(p.inventory ?? {}); if (!use) return { error: '정화할 것이 없다. (정화 소금 봉투 · 녹색 부적 · 축귀문 · 주사 호신부)' }
-  return { player: { ...withRoom(p, { ...room, found: null, olds: [...room.olds, { o: f.o, mark: f.mark === 'curse' ? 'seal' : f.mark, known: true }] }), inventory: addInv(p.inventory ?? {}, use, -1) }, used: use, was: f.mark }
+  const use = purifyWith(p); if (!use) return { error: '정화할 것이 없다. (정화 소금 봉투 · 녹색 부적 · 축귀문 · 주사 호신부)' }
+  return { player: take(withRoom(p, { ...room, found: null, olds: [...room.olds, { o: f.o, mark: f.mark === 'curse' ? 'seal' : f.mark, known: true }] }), use), used: use, was: f.mark }
 }
 /** 놓아 둔(또는 서랍 속) 전 주인의 가구를 정화한다. free: 괴이를 이겼을 때 */
 export function purify(p, oldIdx, free = false) {
   const room = roomOf(p), o = room.olds[oldIdx]; if (!o) return { error: '없는 가구다.' }
-  const use = free ? null : purifyWith(p.inventory ?? {}); if (!free && !use) return { error: '정화할 것이 없다. (정화 소금 봉투 · 녹색 부적 · 축귀문 · 주사 호신부)' }
+  const use = free ? null : purifyWith(p); if (!free && !use) return { error: '정화할 것이 없다. (정화 소금 봉투 · 녹색 부적 · 축귀문 · 주사 호신부)' }
   const q = withRoom(p, { ...room, olds: room.olds.map((x, i) => (i === oldIdx ? { ...x, mark: x.mark === 'curse' ? 'seal' : x.mark, known: true } : x)) })
-  return { player: use ? { ...q, inventory: addInv(p.inventory ?? {}, use, -1) } : q, used: use, was: o.mark }
+  return { player: use ? take(q, use) : q, used: use, was: o.mark }
 }
 /** 남에게 보여 줄 방 자료(소지품 등은 빠진다) */
 export const shareOf = (p) => { const r = roomOf(p); return { v: 1, w: r.w, h: r.h, wall: r.wall, floor: r.floor, items: r.items, olds: r.olds.map((o) => (o ? { o: o.o, mark: o.known ? o.mark : 'plain' } : null)), gi: giOf(r).level, feats: Object.keys(r.feats ?? {}).length, prints: Object.fromEntries(Object.entries(r.prints ?? {}).filter(([f]) => r.items.some((x) => x.id === f || x.f === f))) } }

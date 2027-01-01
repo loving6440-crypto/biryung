@@ -53,7 +53,7 @@ const Kid = ({ x, y, lie, hue = '#c9a5d8', name }) => (
     {name && !lie && <text x="5" y="-1.5" textAnchor="middle" fontSize="4.4" fill="#fff6dd" stroke="#07101b" strokeWidth="1" paintOrder="stroke">{name}</text>}
   </g>
 )
-export function RoomView({ room, edit = false, layer = null, sel = -1, ghost = null, onCell, onPiece, people = [], sleeping = false, training = false, found = false, onFound }) {
+export function RoomView({ room, edit = false, layer = null, sel = -1, ghost = null, onCell, onPiece, people = [], sleeping = false, training = false, found = false, onFound, compass = false }) {
   const now = Date.now(), hour = kst(now).getUTCHours(), night = hour >= 19 || hour < 6, w = weatherAt(now).weather
   const wall = R.WALLS.find((x) => x[0] === room.wall) ?? R.WALLS[0], floor = R.FLOORS.find((x) => x[0] === room.floor) ?? R.FLOORS[0]
   const W = room.w * C, wh = 2 * C, H = wh + room.h * C, wx = R.windowX(room) * C
@@ -78,6 +78,7 @@ export function RoomView({ room, edit = false, layer = null, sel = -1, ghost = n
       {list.map(({ it, d, i }) => <Piece key={`${i}-${it.k}-${it.id}`} it={it} d={d} oy={d.l === 'w' ? 0 : wh} sel={sel === i} edit={edit} dim={edit && layer && layer !== d.l} onTap={onPiece ? (e) => { if (onPiece(i, d) !== false) e.stopPropagation() } : undefined} />)}
       {ghost && ghost.map(([x, y, bad], i) => <rect key={i} x={x * C} y={y * C + wh} width={C} height={C} fill={bad ? '#d2455a' : '#7ee0a0'} opacity=".35" />)}
       {found && <g onClick={(e) => { e.stopPropagation(); onFound?.() }} style={{ cursor: 'pointer' }} data-room-found><path className="room-found" d={`M${W - 14} ${H - 2}v-7l2 -3h7l2 3v7z`} fill="#b9b3a3" stroke="#07101b" strokeWidth=".8" /><text x={W - 8.5} y={H - 14} textAnchor="middle" fontSize="6" fill="#ffe7a8" stroke="#07101b" strokeWidth=".8" paintOrder="stroke">?</text></g>}
+      {compass && [['북', W / 2, wh + 6, 'k'], ['남', W / 2, H - 2, 'r'], ['서', 5, wh + room.h * C / 2 + 2, 'w'], ['동', W - 5, wh + room.h * C / 2 + 2, 'c'], ['중', W / 2, wh + room.h * C / 2 + 2, 'y']].map(([t, x, y, k]) => <text key={t} x={x} y={y} textAnchor="middle" fontSize="6" fontWeight="700" fill={{ c: '#8cc6f5', r: '#ff9a9a', y: '#ffe08a', w: '#ffffff', k: '#b9c4d8' }[k]} stroke="#07101b" strokeWidth="1.2" paintOrder="stroke" pointerEvents="none" data-room-compass={t}>{t}</text>)}
       {sleeping && <Kid lie x={bed ? (bed.it.x + bw / 2) * C : W / 2} y={wh + (bed ? (bed.it.y + bh / 2) * C : room.h * C / 2)} />}
       {training && <Kid x={W / 2} y={wh + room.h * C / 2 + 6} hue="#8ab6a6" />}
       {people.map((p, i) => <Kid key={p.username} x={(i + 1) * W / (people.length + 1)} y={H - 6 - (i % 2) * 8} hue={['#c9a5d8', '#e0a27a', '#8ab6d8', '#a8c98a', '#d8c37a'][i % 5]} name={p.name} />)}
@@ -99,7 +100,7 @@ export default function DormRoom({ sleeping, training }) {
   const api = bridge.api, player = api?.player, room = R.roomOf(player)
   const [edit, setEdit] = useState(false), [tab, setTab] = useState('f'), [hand, setHand] = useState(null), [dir, setDir] = useState(0), [sel, setSel] = useState(-1), [msg, setMsg] = useState(''), [moving, setMoving] = useState(false), [q, setQ] = useState(''), [seen, setSeen] = useState(false)
   const [, bump] = useState(0), say = (r, ok = '') => { setMsg(r?.error || ok || ''); if (r?.feats?.length) setMsg(`도전과제 달성 — ${r.feats.map((k) => R.FEATS.find((f) => f.key === k)?.name).join(' · ')}`); bump((n) => n + 1); return !r?.error }
-  const items = useMemo(() => (edit ? api.roomDrawer() : []), [edit, player]) // eslint-disable-line react-hooks/exhaustive-deps
+  const items = useMemo(() => api?.roomDrawer?.() ?? [], [player?.inventory, player?.bags, player?.room, player?.fishing, player?.equip]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const r = act('enter'); if (r?.found) setMsg('방 구석에 천으로 덮인 무언가가 놓여 있다. 어제까지는 없던 것이다.'); if (r?.ghost) setMsg('방의 불이 깜빡인다. 저주 받은 가구가 살짝 떨린다⋯⋯.') }, [])
   if (!player) return null
   const gi = R.giOf(room), on = R.featsNow(room), cur = room.items[sel], cd = cur && R.defOf(cur, room)
@@ -117,15 +118,14 @@ export default function DormRoom({ sleeping, training }) {
   const prints = Object.entries(player.fishing?.dex ?? {}).filter(([, r]) => r.big).map(([id, r]) => ({ id, r, name: FISH[id]?.name })).filter((x) => x.name)
   return (
     <section data-dorm-room>
-      <div className="room-frame"><RoomView room={room} edit={edit} layer={edit && ['f', 'g', 'w'].includes(tab) ? tab : null} sel={sel} onCell={onCell} onPiece={onPiece} sleeping={!!sleeping} training={!!training} found={!!f} onFound={() => setSeen(true)} /></div>
+      <div className="room-frame"><RoomView room={room} edit={edit} layer={edit && ['f', 'g', 'w'].includes(tab) ? tab : null} sel={sel} onCell={onCell} onPiece={onPiece} sleeping={!!sleeping} training={!!training} found={!!f} compass onFound={() => setSeen(true)} /></div>
       <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-paper/75" data-room-gi>
         <span>오방 기운 <b className="text-gold">{gi.level}</b> / 5</span>
         {Object.entries(R.COLOR).map(([k, [c, z]]) => <span key={k} className={`room-dir is-${k}${gi.hit[k] ? ' is-on' : ''}`} title={`${z}쪽에 ${c}색 가구`}>{z}{c}</span>)}
         {gi.curse && <span className="text-crimson">저주 −1</span>}{gi.seal && <span className="text-gold">문장 +1</span>}
         <span className="ml-auto">{room.w}×{room.h}</span>
       </div>
-      {gi.level > 0 && <p className="mt-1 text-[11px] text-paper/60">{R.GI_TEXT.slice(1, gi.level + 1).join(' / ')}</p>}
-      {on.length > 0 && <p className="mt-1 text-[11px] text-jade" data-room-perks>지금 듣는 방의 기능: {R.FEATS.filter((x) => on.includes(x.key)).map((x) => `${x.name}(${R.perkText(x.perk)})`).join(' · ')}</p>}
+      <Status room={room} gi={gi} on={on} />
       {msg && <p className="mt-2 rounded-lg bg-gold-fill/15 px-3 py-2 text-sm text-paper" role="status" data-room-msg>{msg}</p>}
       {f && seen && (
         <div className="ink-panel mt-3 rounded-xl p-4 text-sm text-paper/85" data-room-old>
@@ -159,18 +159,42 @@ export default function DormRoom({ sleeping, training }) {
             <div className="mt-3 flex flex-wrap items-center gap-2"><input className="room-input" type="search" placeholder="서랍에서 찾기" value={q} onChange={(e) => setQ(e.target.value)} aria-label="서랍에서 찾기" />
               {tab !== 'w' && <span className="text-xs text-paper/70" data-room-dirs>방위 {R.DIR.map((n, i) => <button key={n} type="button" aria-pressed={dir === i} onClick={() => setDir(i)} className={`mx-0.5 rounded px-2 py-1 ${dir === i ? 'bg-gold-fill/40 text-paper' : 'bg-edge/[0.08]'}`}>{R.DIR_ARROW[i]} {n}</button>)}</span>}</div>
             <p className="mt-2 text-[11px] text-paper/60">물건을 고르고 방의 칸(왼쪽 위 모서리)을 누르면 놓인다. 놓인 것을 누르면 돌리기 · 옮기기 · 거두기. 동 · 서로 돌리면 가로와 세로가 바뀐다.</p>
-            <div className="room-grid mt-2">{shown.map((x) => { const sel2 = hand && pickKey(hand.it) === pickKey(x.it), s = dots(pxOf(x.d)); return (
-              <button key={pickKey(x.it)} type="button" aria-pressed={!!sel2} onClick={() => { setHand(sel2 ? null : x); setSel(-1); setMoving(false) }} className={`room-card${sel2 ? ' is-on' : ''}`} data-room-pick={x.it.id}>
-                <svg viewBox="0 0 12 12" width="34" height="34" shapeRendering="crispEdges" aria-hidden>{s.paths}</svg><span>{x.d.name}{x.n > 1 ? ` ×${x.n}` : ''}</span><small>{x.d.w}×{x.d.h}{x.d.c ? ` · ${R.COLOR[x.d.c][0]}` : ''}</small>
-              </button>) })}{!shown.length && <p className="text-xs text-paper/60">놓을 것이 없다. 공작소의 #가구 제작법으로 만들거나 개척 · 낚시에서 모은다.</p>}</div></>}
+            <div className="room-grid mt-2">{shown.map((x) => { const sel2 = !!hand && pickKey(hand.it) === pickKey(x.it); return <Card key={pickKey(x.it)} x={x} sel={sel2} on={() => { setHand(sel2 ? null : x); setSel(-1); setMoving(false) }} /> })}{!shown.length && <p className="text-xs text-paper/60" data-room-none><b>{q ? '찾는 가구가 없습니다.' : '[가구가 없습니다.]'}</b> 공작소의 #가구 제작법으로 만들거나 개척 · 낚시에서 모은다.</p>}</div></>}
           {tab === 'theme' && [['wall', '벽지', R.WALLS], ['floor', '바닥재', R.FLOORS]].map(([kind, label, list]) => <div key={kind} className="mt-3"><p className="text-xs text-paper/70">{label}</p><div className="mt-1 flex flex-wrap gap-2">{list.map(([id, name, price, a, b]) => { const own = room.own[kind]?.includes(id); return <button key={id} type="button" className={`room-card is-theme${room[kind] === id ? ' is-on' : ''}`} onClick={() => { const r = act('theme', { kind, id }); say(r, r.bought ? `${r.bought}을(를) 샀다.` : '') }}><i style={{ background: `linear-gradient(135deg,${a} 50%,${b} 50%)` }} /><span>{name}</span><small>{own ? (room[kind] === id ? '쓰는 중' : '가지고 있다') : `${price.toLocaleString()}냥`}</small></button> })}</div></div>)}
           {tab === 'size' && <div className="mt-3 text-sm text-paper/80"><p>생활관 사감에게 부탁해 한 번에 두 칸씩 넓힌다. (10×10까지 · 한 번에 {R.WIDEN_COST.toLocaleString()}냥 · 가진 냥 {Math.floor(player.money || 0).toLocaleString()})</p><div className="mt-3 flex gap-2"><Btn on={() => say(act('widen', { axis: 'w' }), '방이 옆으로 넓어졌다.')} disabled={room.w >= R.MAX}>가로 {room.w} → {Math.min(R.MAX, room.w + 2)}</Btn><Btn on={() => say(act('widen', { axis: 'h' }), '방이 앞으로 넓어졌다.')} disabled={room.h >= R.MAX}>세로 {room.h} → {Math.min(R.MAX, room.h + 2)}</Btn></div></div>}
           {tab === 'print' && <div className="mt-3 text-sm text-paper/80"><p className="text-xs text-paper/70">대물(★★)을 낚은 물고기를 한지 1장과 먹 1개로 뜬다. 뜬 어탁은 벽 칸에 걸거나 어탁 틀에 끼운다. 30cm가 넘으면 두 칸을 쓴다.</p><div className="room-list mt-2">{prints.map((x) => <div key={x.id} className="flex items-center gap-2"><span className="flex-1">{x.name} <small className="text-paper/60">{x.r.best}cm</small></span>{room.prints[x.id] ? <small className="text-paper/60">떠 두었다</small> : <Btn ghost on={() => say(act('print', { f: x.id }), `${x.name}의 어탁을 떴다.`)}>어탁 뜨기</Btn>}</div>)}{!prints.length && <p className="text-xs text-paper/60">아직 대물이 없다.</p>}</div></div>}
           {tab === 'feats' && <Feats room={room} on={on} />}
         </div>
       )}
+      {!edit && <div className="mt-5" data-room-owned><p className="text-sm text-gold">놓을 수 있는 가구 <small className="text-paper/60">소지품과 가방을 모두 살폈다 · 누르면 바로 놓을 수 있다</small></p>
+        {!items.length ? <p className="mt-2 text-sm text-paper/70" data-room-none>[가구가 없습니다.]</p> : ['f', 'g', 'w'].map((l) => { const mine = items.filter((x) => x.d.l === l); return <div key={l} className="mt-3"><p className="text-xs text-paper/70">{R.LAYER[l]} {mine.length}가지</p>{mine.length ? <div className="room-grid mt-1">{mine.map((x) => <Card key={pickKey(x.it)} x={x} on={() => { setEdit(true); setTab(l); setHand(x); setSel(-1); setMoving(false); setMsg(`「${x.d.name}」을(를) 들었다. 방의 칸을 누르면 놓인다.`) }} />)}</div> : <p className="mt-1 text-xs text-paper/60">[가구가 없습니다.]</p>}</div> })}</div>}
       {!edit && <details className="mt-4"><summary className="cursor-pointer text-sm text-gold">방 도전과제 {Object.keys(room.feats ?? {}).length} / {R.FEATS.length}</summary><Feats room={room} on={on} /></details>}
     </section>
+  )
+}
+/** 놓을 수 있는 것 한 장 */
+const Card = ({ x, sel = false, on }) => { const c = x.d.c && R.COLOR[x.d.c]; return (
+  <button type="button" aria-pressed={sel} onClick={on} className={`room-card${sel ? ' is-on' : ''}`} data-room-pick={x.it.id}>
+    <svg viewBox="0 0 12 12" width="34" height="34" shapeRendering="crispEdges" aria-hidden>{dots(pxOf(x.d)).paths}</svg><span>{x.d.name}{x.n > 1 ? ` ×${x.n}` : ''}</span>
+    <small>{x.d.w}×{x.d.h}{c ? ` · ${c[0]}(${c[1] === '중' ? '가운데' : `${c[1]}쪽`})` : ''}{x.bag ? ` · 가방 ${x.bag}` : ''}</small>
+  </button>) }
+/** V.01-79 방위마다 무엇이 맞았는지 · 가구가 보는 쪽 · 지금 듣는 효과 */
+function Status({ room, gi, on }) {
+  const list = room.items.map((it) => ({ it, d: R.defOf(it, room) })).filter((x) => x.d), face = [0, 0, 0, 0]
+  list.forEach((x) => { if (x.d.l === 'f') face[x.it.d || 0]++ })
+  const perks = R.FEATS.filter((x) => on.includes(x.key))
+  return (
+    <div className="ink-panel mt-3 rounded-xl p-3 text-xs text-paper/85" data-room-status>
+      <p className="text-sm text-gold">방위</p>
+      <div className="mt-1 grid gap-1">{['c', 'r', 'y', 'w', 'k'].map((k) => { const [c, z] = R.COLOR[k], hit = list.filter((x) => x.d.c === k && R.zoneOf(room, x.it, x.d) === k).map((x) => x.d.name); return <p key={k} data-room-zone={z}><span className={`room-dir is-${k} is-on`}>{z}</span> {hit.length ? <>◆ {[...new Set(hit)].slice(0, 3).join(', ')}{new Set(hit).size > 3 ? ` 외 ${new Set(hit).size - 3}` : ''}</> : <span className="text-paper/60">◇ {c}색 가구를 {z === '중' ? '한가운데' : z === '북' ? '북쪽이나 벽' : `${z}쪽`}에 놓으면 맞는다</span>}</p> })}</div>
+      <p className="mt-2 text-paper/75" data-room-faces>바닥 가구가 보는 쪽 — {[3, 1, 0, 2].map((i) => `${R.DIR[i]} ${face[i]}`).join(' · ')}</p>
+      <p className="mt-3 text-sm text-gold">지금 듣는 효과</p>
+      <div className="mt-1 grid gap-1" data-room-perks>
+        {gi.level > 0 && R.GI_TEXT.slice(1, gi.level + 1).map((t) => <p key={t}>· {t} <small className="text-paper/60">오방 기운</small></p>)}
+        {perks.map((x) => <p key={x.key}>· {R.perkText(x.perk)} <small className="text-paper/60">{x.name}</small></p>)}
+        {!gi.level && !perks.length && <p className="text-paper/60">아직 없다. 방위에 맞는 색의 가구를 놓거나 아래 도전과제를 이루면 생긴다.</p>}
+      </div>
+    </div>
   )
 }
 const Feats = ({ room, on }) => (

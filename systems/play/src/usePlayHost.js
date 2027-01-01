@@ -1535,7 +1535,7 @@ const openTierNow = () => Math.max(1, Math.min(10, Number(globalThis.BiryeongQue
   const chapterDone = (n) => { try { return !!globalThis.BiryeongQuest?.state?.()?.chapters?.[n] } catch { return false } }
   // V.01-76 내 기숙사 — DormRoom.jsx 가 부른다. 상태는 player.room(계정 기록과 함께 저장)
   const roomOpt = () => ({ chapterDone, tierMax: countsRef.current.tierMax || 0, weapons: weaponListRef() })
-  const weaponListRef = () => [...new Set([...Object.keys(playerRef.current?.inventory ?? {}).filter((id) => id.startsWith('w-')).map(baseIdOf), baseIdOf(equipOf(playerRef.current ?? {}).weapon ?? '')])].filter((id) => id && itemOf(id))
+  const weaponListRef = () => [...new Set([...[playerRef.current?.inventory ?? {}, ...(playerRef.current?.bags ?? [])].flatMap((b) => Object.keys(b ?? {}).filter((id) => b[id] > 0)).filter((id) => id.startsWith('w-')).map(baseIdOf), baseIdOf(equipOf(playerRef.current ?? {}).weapon ?? '')])].filter((id) => id && itemOf(id))
   const roomDirty = useRef(false)
   const roomSend = () => { // 남이 볼 수 있게 서버에 올린다(고친 뒤 [저장] 때만)
     const A = globalThis.BiryeongAuth

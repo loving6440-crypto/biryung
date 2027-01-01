@@ -74,7 +74,7 @@ test('V.01: 산출물은 소스에서 다시 만든 것 — 화면 묶음 · 도
   assert.ok(codex.includes('무구보관소에서 무구를 일반 강화(10~12)할 때 쓰는 재료(2·3·4개 필요).'));
   assert.ok(light.includes('.party-call-bell'), '일행 호출 종도 화이트 모드');
   const html = read('index.html');
-  assert.ok(!/\?v=D\.06/.test(html) && html.includes('?v=V.01-77'));
+  assert.ok(!/\?v=D\.06/.test(html) && html.includes('?v=V.01-79'));
 });
 
 test('V.01: 매점 판매가는 개척 터 레벨로 — 같은 터 같은 종류는 같은 값, 터가 어려울수록 비싸다', () => {
@@ -525,4 +525,14 @@ test('V.01-76 내 기숙사: 놓기 · 거두기가 소지품과 맞고, 도전�
   assert.equal(R.FEATS.length, 21); assert.ok(read('titles3.js').includes("{ count: 'roomFeats', n: 21 }") && read('titles3.js').includes('개집살이'))
   const evil = R.cleanShare({ w: 99, h: 6, items: [{ k: 'i', id: '<img>', x: 0, y: 0 }, { k: 'i', id: 'deco-bed-wood', x: 0, y: 0, d: 0 }, { k: 'i', id: 'deco-bed-wood', x: 0, y: 0, d: 0 }] })
   assert.equal(evil.w, 8); assert.equal(evil.items.length, 1)
+})
+
+test('V.01-79: 방의 서랍은 가방 속 물건까지 세고, 소지품이 없으면 가방에서 꺼내 놓는다', async () => {
+  const R = await import('../systems/play/src/roomRules.js')
+  let p = { inventory: { 'deco-chair-wood': 0, 'deco-pot-fern': 1 }, bags: [{ 'deco-pot-fern': 1, hanji: 1 }, { inkstick: 1 }], fishing: { dex: { f084: { big: 1, best: 50 } } } }
+  const d = R.drawer(p).find((x) => x.it.id === 'deco-pot-fern'); assert.equal(d.n, 2); assert.equal(d.bag, 1)
+  for (const x of [0, 1]) { const r = R.place(p, { k: 'i', id: 'deco-pot-fern', x, y: 0, d: 0 }); assert.ok(!r.error, r.error); p = r.player }
+  assert.ok(!p.inventory['deco-pot-fern'] && !p.bags[0]['deco-pot-fern']); assert.ok(R.place(p, { k: 'i', id: 'deco-pot-fern', x: 3, y: 0 }).error)
+  const pr = R.makePrint(p, 'f084'); assert.ok(!pr.error, pr.error); assert.ok(!pr.player.bags[0].hanji && !pr.player.bags[1].inkstick)
+  assert.ok(read('index.html').includes('第二卷'))
 })

@@ -1147,8 +1147,8 @@
   function renderDexItems(body) {
     const p = dexPlayer(), known = (id) => dexAll() || !!p.codex?.items?.[id];
     const got = CODEX.items.filter((i) => known(i.id)).length;
-    const KINDS = ['전체', '재료', '완성품', '장비', '본편'];
-    const kindOf = (i) => (i.id.startsWith('st-') ? '본편' : i.kind === '재료' ? '재료' : /무구|장비|장신구/.test(i.kind) ? '장비' : '완성품');
+    const KINDS = ['전체', '재료', '완성품', '장비', '가구', '본편'];
+    const kindOf = (i) => (i.id.startsWith('st-') ? '본편' : i.id.startsWith('deco-') ? '가구' : i.kind === '재료' ? '재료' : /무구|장비|장신구/.test(i.kind) ? '장비' : '완성품');
     const f = save.dexItemKind && KINDS.includes(save.dexItemKind) ? save.dexItemKind : '전체';
     const chips = h('div', 'dex-chips');
     KINDS.forEach((k) => { const b = btn(`dex-chip${k === f ? ' is-on' : ''}`, k, () => { save.dexItemKind = k; persist(); renderCodex('items'); }); chips.append(b); });
