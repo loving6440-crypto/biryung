@@ -480,6 +480,10 @@
     later();
   });
 
+  // V.01-80 이름 견주기: 휴대폰 자판이 섞어 넣는 것(풀어쓴 한글 · 보이지 않는 글자 · 빈칸 · 자동 대문자 · 자동 마침표)은 같은 이름으로 본다
+  const plainName = (v) => { const t = String(v ?? '').normalize('NFKC').replace(/[\s\u200b-\u200f\u2060\ufe0e\ufe0f\ufeff]+/g, '').toLowerCase(); return t.replace(/[.,·。'"’‘“”]+/g, '') || t; };
+  let sayDraft = { key: '', v: '' };
+
   /* ───────── 행동 단추(이야기 전투 · 행동) ───────── */
   function actions(scene, st) {
     const out = [];
@@ -499,16 +503,27 @@
         // V.01-22 기록실: 이름을 직접 입력한다(내 이름 = 프로필 이름)
         const want = n.arg === '@me' ? playerName() : n.arg;
         const form = h('form', 'quest-say'); form.dataset.questSay = n.arg;
-        const inp = h('input'); inp.placeholder = n.arg === '@me' ? '내 이름을 입력' : '열람할 이름을 입력'; inp.maxLength = 20; inp.setAttribute('aria-label', '열람할 이름');
+        const inp = h('input'); inp.type = 'text'; inp.name = 'record'; inp.placeholder = n.arg === '@me' ? `내 이름 — ${want}` : `${want}`; inp.maxLength = 40; inp.setAttribute('aria-label', '열람할 이름');
+        // V.01-80 휴대폰: 자동 대문자 · 자동 고침을 끄고, 적던 글자는 화면이 다시 그려져도 남긴다
+        [['autocomplete', 'off'], ['autocapitalize', 'off'], ['autocorrect', 'off'], ['spellcheck', 'false'], ['enterkeyhint', 'done']].forEach(([k, v]) => inp.setAttribute(k, v));
+        const draftKey = `${scene.id}.${q.step}.${n.arg}`;
+        if (sayDraft.key === draftKey) inp.value = sayDraft.v;
+        inp.addEventListener('input', () => { sayDraft = { key: draftKey, v: inp.value }; });
         const go = btn('solid-btn quest-act', '입력', () => {});
         go.type = 'submit';
         form.append(inp, go);
         form.addEventListener('submit', (e) => {
           e.preventDefault();
-          const v = inp.value.replace(/\s+/g, '');
-          if (!v) return;
-          if (v !== String(want).replace(/\s+/g, '')) { toast('비령', `「${inp.value.trim()}」 — 열람 가능한 기록이 없습니다. 다시 입력해 주세요.`); inp.select(); return; }
-          q.prog[n.i] = (q.prog[n.i] || 0) + 1; persist(); later(); drawTracker();
+          const shown = inp.value.trim();
+          if (!shown) { inp.focus(); return; }
+          if (plainName(shown) !== plainName(want)) {
+            // 한글을 조합하던 중에 글자를 골라 잡으면 휴대폰 자판이 마지막 글자를 두 번 적는다 — 고르지 않고 그대로 둔다
+            toast('비령', `「${shown}」 — 열람 가능한 기록이 없습니다. 「${want}」${hasBatchim(want) ? '을' : '를'} 그대로 입력해 주세요.`); return;
+          }
+          inp.blur(); sayDraft = { key: '', v: '' };
+          const now = Q(); // 그 사이 다른 기기의 기록을 받아 왔을 수 있다 — 지금 쓰는 기록에 적는다
+          if (now.cur === scene.id && activeStep(scene) === st) { now.prog[n.i] = (now.prog[n.i] || 0) + 1; persist(); }
+          later(); drawTracker();
         });
         out.push(form);
       } else if (n.type === 'rescue') {
@@ -566,10 +581,19 @@
     const scene = current(), st = scene && activeStep(scene); const n = st && needState(scene, st).find((x) => x.type === 'rescue');
     return n ? { have: n.have, count: n.count, done: n.done } : null;
   }
+  // V.01-80 이름을 적는 중에는 같은 모양이면 다시 그리지 않는다(다시 그리면 자판이 내려가고 적던 글자가 사라졌다)
+  function swapBox(el) {
+    const box = trackerBox(), old = el.querySelector('.quest-box'), had = old?.querySelector('.quest-say input');
+    if (had && old.outerHTML === box.outerHTML) { if (document.activeElement !== had && box.querySelector('.quest-say input')) had.value = box.querySelector('.quest-say input').value; return false; }
+    const focus = !!had && document.activeElement === had;
+    el.replaceChildren(box);
+    if (focus) { const i = box.querySelector('.quest-say input'); if (i) { i.focus({ preventScroll: true }); try { i.setSelectionRange(i.value.length, i.value.length); } catch (_) { /* 무시 */ } } }
+    return true;
+  }
   function drawTracker() {
     const side = document.getElementById('questTracker');
-    if (side) { side.replaceChildren(trackerBox()); const ev = window.BiryeongBeastEvent?.trackerBox?.(); if (ev) side.append(ev); const hb = helpButton(); if (hb) side.append(hb); } // vD.06 이벤트 진행도 함께
-    document.querySelectorAll('.quest-inline').forEach((el) => el.replaceChildren(trackerBox()));
+    if (side) { swapBox(side); [...side.children].slice(1).forEach((x) => x.remove()); const ev = window.BiryeongBeastEvent?.trackerBox?.(); if (ev) side.append(ev); const hb = helpButton(); if (hb) side.append(hb); } // vD.06 이벤트 진행도 함께
+    document.querySelectorAll('.quest-inline').forEach(swapBox);
     const b = document.getElementById('statusQuest'); if (b) b.textContent = progressText();
   }
   const progressText = () => (App.profile() ? `${doneCount()} / ${SCENES.length}` : '');
@@ -788,7 +812,7 @@
       box.append(h('p', 'scene-question', fill(ln.q)), h('p', 'scene-name-note', fill(ln.x)));
       const inp = document.createElement('input');
       inp.type = 'text'; inp.className = 'scene-name-input'; inp.maxLength = 12; inp.value = st.godName || ln.def || '무명'; inp.setAttribute('aria-label', '지어 줄 이름'); inp.dataset.godName = '1';
-      const go = () => { const v = inp.value.replace(/\s+/g, ' ').trim().slice(0, 12); st.godName = v || ln.def || '무명'; q.picked[key] = 1; persist(); at += 1; show(); };
+      const go = () => { const v = inp.value.normalize('NFC').replace(/\s+/g, ' ').trim().slice(0, 12); st.godName = v || ln.def || '무명'; q.picked[key] = 1; persist(); at += 1; show(); };
       inp.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); go(); } });
       box.append(inp); body.append(box);
       foot.append(btn('solid-btn scene-next', '이 이름으로 부른다', go));
@@ -804,7 +828,7 @@
       inp.type = 'text'; inp.className = 'scene-name-input'; inp.maxLength = 6; inp.value = st.beastName || ''; inp.placeholder = '한글 네 글자까지'; inp.setAttribute('aria-label', '신수에게 지어 줄 이름'); inp.dataset.beastFateName = '';
       const warn = h('p', 'scene-name-note is-warn', ''); box.append(inp, warn); body.append(box);
       const ask = () => {
-        const v = inp.value.replace(/\s+/g, '');
+        const v = inp.value.normalize('NFC').replace(/[\s\u200b-\u200f\u2060\ufeff]+/g, '');
         if (!/^[가-힣]{1,4}$/.test(v)) { warn.textContent = '이름은 한글로 네 글자까지 지을 수 있다.'; inp.focus(); return; }
         body.replaceChildren(); foot.replaceChildren();
         const c = h('div', 'vn-choice vn-name'); c.append(h('p', 'scene-question', `「${v}」`), h('p', 'scene-name-note', '최초에 이름을 정하면 이름을 바꿀 수 없습니다. 확인하셨습니까?')); body.append(c);

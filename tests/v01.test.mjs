@@ -74,7 +74,7 @@ test('V.01: 산출물은 소스에서 다시 만든 것 — 화면 묶음 · 도
   assert.ok(codex.includes('무구보관소에서 무구를 일반 강화(10~12)할 때 쓰는 재료(2·3·4개 필요).'));
   assert.ok(light.includes('.party-call-bell'), '일행 호출 종도 화이트 모드');
   const html = read('index.html');
-  assert.ok(!/\?v=D\.06/.test(html) && html.includes('?v=V.01-79'));
+  assert.ok(!/\?v=D\.06/.test(html) && html.includes('?v=V.01-80'));
 });
 
 test('V.01: 매점 판매가는 개척 터 레벨로 — 같은 터 같은 종류는 같은 값, 터가 어려울수록 비싸다', () => {
@@ -535,4 +535,12 @@ test('V.01-79: 방의 서랍은 가방 속 물건까지 세고, 소지품이 없
   assert.ok(!p.inventory['deco-pot-fern'] && !p.bags[0]['deco-pot-fern']); assert.ok(R.place(p, { k: 'i', id: 'deco-pot-fern', x: 3, y: 0 }).error)
   const pr = R.makePrint(p, 'f084'); assert.ok(!pr.error, pr.error); assert.ok(!pr.player.bags[0].hanji && !pr.player.bags[1].inkstick)
   assert.ok(read('index.html').includes('第二卷'))
+})
+
+test('V.01-80: 기록실 이름 입력 — 휴대폰 자판의 풀어쓴 한글 · 숨은 글자 · 자동 대문자도 같은 이름으로 본다', () => {
+  const src = read('quest.js'), line = src.match(/const plainName = (.*);\n/)[1]
+  const plain = new Function(`return ${line}`)()
+  for (const v of ['연호수'.normalize('NFD'), '연호수\u200b', ' 연 호수. ']) assert.equal(plain(v), '연호수')
+  assert.equal(plain('Kim'), plain('kim')); assert.notEqual(plain('연호'), plain('연호수')); assert.ok(plain('...'))
+  assert.ok(src.includes("document.querySelectorAll('.quest-inline').forEach(swapBox)")) // 적는 중에 입력칸을 갈아 치우지 않는다
 })

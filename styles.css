@@ -466,6 +466,11 @@ body.is-scene{overflow:hidden}
 .quest-box-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
 .quest-box-acts button{padding:7px 10px;font-size:11.5px}
 .quest-inline{margin-bottom:6px}
+.quest-say{display:flex;gap:6px;flex:1 1 100%;min-width:0;max-width:420px}
+.quest-say input{flex:1 1 0;min-width:0;min-height:44px;padding:8px 11px;border:1px solid #c9a961;border-radius:0;background:#0a1725;color:#f3e6c8;font:inherit;font-size:16px;text-align:left}
+.quest-say input::placeholder{color:#8fa3a6;opacity:1}
+.quest-say input:focus{outline:2px solid #e3bf6a;outline-offset:1px}
+.quest-box-acts .quest-say button{flex:none;min-height:44px;min-width:64px;font-size:13px}
 .quest-inline .quest-box-step{font-size:13.5px}.quest-inline .quest-box-title{font-size:13.5px}.quest-inline .quest-box-place{font-size:11.5px}
 .quest-vol{margin:0 0 16px}
 .quest-vol-title{margin:0 0 3px;font-size:16px;letter-spacing:.06em;color:#f3dfb2}
