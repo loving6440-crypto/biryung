@@ -1308,6 +1308,21 @@ begin
 end $$;
 -- ════════ /V.01-73 ════════
 
+-- ════════ V.01-78 집계 보기 두 개의 Supabase 보안 경고(Security Definer View) 없애기 ════════
+--   표 수 · 기여 합계만 돌려주는 함수를 거쳐 읽는다. 누가 무엇을 골랐는지는 지금처럼 밖에서 볼 수 없다.
+create or replace function public.bry_story_tally_rows() returns table (branch text, option smallint, votes int)
+  language sql stable security definer set search_path = pg_catalog, public, biryeong_private as $$
+  select c.branch, c.option, count(*)::int from public.story_choices c join biryeong_private.accounts a on a.username = c.account group by c.branch, c.option $$;
+create or replace function public.bry_story_contrib_rows() returns table (event text, total int, players int)
+  language sql stable security definer set search_path = pg_catalog, public as $$
+  select c.event, sum(c.amount)::int, count(distinct c.player_id)::int from public.story_contrib c group by c.event $$;
+revoke all on function public.bry_story_tally_rows(), public.bry_story_contrib_rows() from public;
+grant execute on function public.bry_story_tally_rows(), public.bry_story_contrib_rows() to anon, authenticated;
+create or replace view public.story_tally with (security_invoker = on) as select branch, option, votes from public.bry_story_tally_rows();
+create or replace view public.story_contrib_totals with (security_invoker = on) as select event, total, players from public.bry_story_contrib_rows();
+grant select on public.story_tally, public.story_contrib_totals to anon, authenticated;
+-- ════════ /V.01-78 ════════
+
 -- ── 7) 버전 ───────────────────────────────────────────────────────
 create or replace function public.bry_status() returns jsonb language sql stable security definer set search_path = biryeong_private as $$
   select jsonb_build_object('ok', true, 'version', 'V.01', 'admin_code_set', exists (select 1 from admin_secret),
